@@ -334,6 +334,52 @@
     return null;
   }
 
+  // ---------- Lo que de verdad se lee en voz alta ----------
+  // Sin las notas en español («(m.)», «(+ acusativo)», «+ genitivo»), con pausas en vez de «/» y paréntesis,
+  // y las entradas griegas como se recitan: «κόσμος, -ου, ὁ» → «ὁ κόσμος»; «διδακτός, -ή, -όν» → «διδακτός».
+  const GREEK = /[Ͱ-Ͽἀ-῿]/;
+  function spokenText(lang, t) {
+    let s = String(t || '');
+    s = s.replace(/\s*\(\s*\+[^)]*\)/g, '').replace(/\s*\+\s*[^,;()]*/g, '');
+    s = s.replace(/\s*\((?:m|f|n|pl|sg|m\.\/f|f\.\/m)\.?(?:[;,][^)]*)?\)/g, '');
+    if (lang === 'grc') {
+      s = s.replace(/\(([^)]*)\)/g, (m, x) => (GREEK.test(x) ? '(' + x.replace(/[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+\s*/g, '').trim() + ')' : ''));
+      const d = dictForm('grc', s.trim());
+      if (d) {
+        const art = d.length === 3 && /^(ὁ|ἡ|τό)/.test(d[2][0]) ? d[2][0].split('/')[0] : '';
+        if (art) s = art + ' ' + d[0][0] + (d[1][0][0] === '-' ? '' : ', ' + d[1][0]);
+        else if (d.some(x => x[0][0] === '-')) s = d[0][0];
+      }
+    }
+    return s.replace(/\s*\/\s*/g, ', ').replace(/\s*\(\s*/g, ', ').replace(/\s*\)/g, '').replace(/(,\s*)+/g, ', ').replace(/\s+/g, ' ').replace(/^[,\s]+|[,\s]+$/g, '').trim();
+  }
+  // Cómo suena (con la voz que usa la app): k exacto; flat sin acento; mono si es de una sílaba.
+  function soundKey(lang, t) {
+    const s = spokenText(lang, t), lw = x => (String(x).toLowerCase().match(/[\p{L}\p{M}]+/gu) || []).join(' ');
+    let k;
+    if (lang === 'grc') k = lw(greekToSpanish(s));
+    else if (lang === 'la') k = lw(latinToSpanish(s));
+    else if (lang === 'pl') k = lw(s).replace(/ó/g, 'u').replace(/rz/g, 'ż').replace(/ch/g, 'h').split(' ').map(w => w.replace(/dź$/, 'ć').replace(/dz$/, 'c').replace(/dż$/, 'cz').replace(/ż$/, 'sz').replace(/ź$/, 'ś')
+      .replace(/b$/, 'p').replace(/d$/, 't').replace(/g$/, 'k').replace(/w$/, 'f').replace(/z$/, 's').replace(/ę$/, 'e')).join(' ');
+    else k = lw(s).normalize('NFD').replace(/\p{M}/gu, '').split(' ').map(w => w.replace(/^h/, '')).join(' ');
+    const flat = k.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
+    return { k, flat, mono: (flat.match(/[aeiouy]+/g) || []).length <= 1 };
+  }
+  function sameSound(lang, a, b) { const x = soundKey(lang, a), y = soundKey(lang, b); return x.k === y.k || (x.flat === y.flat && (x.mono || y.mono)); }
+
+  // ---------- Significados que se solapan ----------
+  // «orden; mundo, universo» → orden · mundo · universo. Una frase («Tienes razón.») es un solo sentido.
+  function senses(es) {
+    const t = String(es || '').trim(), norm = x => x.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC')
+      .replace(/[«»"“”¡!¿?.:]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(el|la|los|las|lo|un|una|unos|unas) /, '');
+    if (/^[¡¿«A-ZÁÉÍÓÚÑ]/.test(t) || /[.!?»]$/.test(t)) return new Set([norm(t)]);
+    const out = []; let d = 0, cur = '';
+    for (const ch of t) { if (ch === '(') d++; if (ch === ')') d--; if (d === 0 && /[;,/]/.test(ch)) { out.push(cur); cur = ''; } else cur += ch; }
+    out.push(cur);
+    return new Set(out.map(norm).filter(x => x.length >= 2));
+  }
+  function shareSense(a, b) { const A = senses(a); for (const x of senses(b)) if (A.has(x)) return x; return ''; }
+
   // ---------- JSON dentro de una respuesta ----------
   function extractJSON(text) {
     let t = String(text || '').trim();
@@ -347,6 +393,6 @@
 
   const api = { DAY_MS, localDateStr, dayNum, dayStr, todayNum, weekOf, weekRange, dayLabel, schedule, intervalLabel,
     tokenizeLatin, latinWordToSpanish, latinToSpanish, greekToSpanish, modernizeLatin, stripMacrons, normKey, foldKey, words, normSentence,
-    shuffle, hash, wordCount, lev, similarity, bestMatch, typedMatch, dictForm, extractJSON };
+    shuffle, hash, wordCount, lev, similarity, bestMatch, typedMatch, dictForm, spokenText, soundKey, sameSound, senses, shareSense, extractJSON };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);
