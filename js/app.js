@@ -360,6 +360,7 @@
   function say(c, text, o) {
     o = Object.assign({ rate: P().ajustes.rate }, o || {});
     const co = courseOf(c);
+    text = K.spokenText(c, text) || text;
     if (co.voz === 'la-clasico') {
       o.voice = P().ajustes.voces.es;
       VO.TTS.speak(K.latinToSpanish(o.antiguo ? K.modernizeLatin(text) : text), 'es-ES', o);
@@ -1008,7 +1009,7 @@
     if (it.t === 'orden') {
       const toks = it.x.split(' '), pool = K.shuffle(toks.map((_, j) => j), K.hash(it.x).length + 7 + (salt || 0)), used = new Set(st.built);
       const tone = ans ? (st.res === 'ok' ? ' ok' : ' bad') : '';
-      return `<p class="itype">Ordena</p><p class="q">«${esc(it.es)}»</p><div class="built t${tone}" ${lg} aria-live="polite">${st.built.map((j, n) => `<button class="chip on" data-act="ex-unbuild" data-k="${ke}" data-n="${n}" aria-disabled="${ans}">${esc(toks[j])}</button>`).join('') || '<span class="muted ph">Toca las palabras en orden</span>'}</div>
+      return `<p class="itype">Ordena</p><p class="q">«${esc(it.es)}»</p>${c === 'la' || c === 'grc' ? '<p class="small muted">Como en el original.</p>' : ''}<div class="built t${tone}" ${lg} aria-live="polite">${st.built.map((j, n) => `<button class="chip on" data-act="ex-unbuild" data-k="${ke}" data-n="${n}" aria-disabled="${ans}">${esc(toks[j])}</button>`).join('') || '<span class="muted ph">Toca las palabras en orden</span>'}</div>
         <div class="pool t" ${lg}>${pool.map(j => `<button class="chip" data-act="ex-build" data-k="${ke}" data-j="${j}" ${used.has(j) || ans ? 'disabled' : ''}>${esc(toks[j])}</button>`).join('')}</div>`;
     }
     if (it.t === 'decir') {
@@ -1030,6 +1031,7 @@
       return `<p class="fb-msg ${v[0]}">${st.res === 'ok' ? I.check : I.cross}${esc(v[1])}</p><p class="small heard">Te he oído: «<span class="t">${esc(st.heard || '')}</span>»</p>` + line(it.x, true) + (st.res === 'bad' && inPlayer ? '<p class="small muted">Te lo vuelvo a poner al final.</p>' : '');
     }
     if (st.res === 'ok') return `<p class="fb-msg okmsg">${I.check}${['¡Bien!', '¡Correcto!', '¡Eso es!'][(salt || 0) % 3]}</p>` + (au ? line(au, true) : '');
+    if (it.t === 'orden' && (c === 'la' || c === 'grc')) return `<p class="fb-msg midmsg">${I.cross}En ${c === 'la' ? 'latín' : 'griego'} el orden es libre, pero el original lo dice así:</p>` + line(ans, tgt) + (inPlayer ? '<p class="small muted">Te lo vuelvo a poner al final.</p>' : '');
     return `<p class="fb-msg badmsg">${I.cross}No es eso</p>` + line(ans, tgt) + (it.nota ? `<p class="small muted">${esc(it.nota)}</p>` : '') + (inPlayer ? '<p class="small muted">Te lo vuelvo a poner al final.</p>' : '');
   }
   function plyBar(s) {
@@ -1112,14 +1114,17 @@
   function practiceBank(c) {
     const cards = [], sents = [], exs = [], seenS = new Set(), words = new Map();
     const addWords = t => String(t).split(' ').forEach(tk => { const m = WORD_RE.exec(tk); if (m && m[0].length >= 2 && m[0] === m[0].toLowerCase()) words.set(K.foldKey(m[0]), m[0]); });
+    const tidy = x => String(x || '').replace(/\s+/g, ' ').trim();
     for (const d of cardDefs(c).values()) {
-      const t = cleanT(d.t), es = cleanT(d.es);
+      const t = tidy(d.t), es = tidy(d.es);
       if (!t || !es) continue;
       // Las entradas de diccionario («ζωή, -ῆς, ἡ», «puer, puerī (m.)») no son frases: cuentan como su palabra principal.
-      const head = dictHead(c, t), x = { id: d.id, t, es, wc: head ? head.split(' ').length : t.split(' ').length, head };
-      cards.push(x); addWords(head || t);
-      const ns = K.normSentence(t);
-      if (x.wc >= 3 && !seenS.has(ns)) { seenS.add(ns); sents.push({ key: 'card:' + d.id, t, es, card: x }); }
+      // plain: lo que se puede decir, escribir u ordenar tal cual ('' si hay alternativas «/», plantillas «…» o notas «+ …»).
+      const head = dictHead(c, t) || dictHead(c, plainOf(d.t)), plain = head ? '' : plainOf(d.t);
+      const x = { id: d.id, t, es, head, plain, wc: (head || plain || t).split(' ').length };
+      cards.push(x); addWords(head || plain || t);
+      const ns = K.normSentence(plain);
+      if (plain && x.wc >= 3 && !seenS.has(ns)) { seenS.add(ns); sents.push({ key: 'card:' + d.id, t: plain, es, card: x }); }
     }
     for (const l of allLessons(c)) {
       if (!L(c).lec[l.id]) continue;
@@ -1127,9 +1132,9 @@
       (l.bloques || []).forEach((b, bi) => {
         if (b.t !== 'ej') return;
         b.items.forEach((it, ii) => {
-          const t = cleanT(it[0]), ns = K.normSentence(t);
-          if (!t || !it[1] || t.split(' ').length < 3 || seenS.has(ns)) return;
-          seenS.add(ns); sents.push({ key: 'ej:' + l.id + '#' + bi + '#' + ii, t, es: cleanT(it[1]) }); addWords(t);
+          const t = plainOf(it[0]), ns = K.normSentence(t);
+          if (!t || !it[1] || t.split(' ').length < 3 || seenS.has(ns) || dictHead(c, t)) return;
+          seenS.add(ns); sents.push({ key: 'ej:' + l.id + '#' + bi + '#' + ii, t, es: tidy(it[1]) }); addWords(t);
         });
       });
     }
@@ -1148,13 +1153,31 @@
   }
   const sameMeaning = (a, b) => K.normSentence(a.es) === K.normSentence(b.es);
   const sameText = (a, b) => K.normSentence(a.t) === K.normSentence(b.t);
+  // «Ordena»: las piezas son palabras (la raya de un diálogo no es una pieza); de 3 a 9.
+  function mkOrden(k, es, x) {
+    const t = String(x || '').split(' ').filter(tk => /[\p{L}\p{N}]/u.test(tk)).join(' '), n = t ? t.split(' ').length : 0;
+    return n >= 3 && n <= 9 ? { t: 'orden', k, es, x: t } : null;
+  }
+  // Texto que se puede decir tal cual: sin paréntesis; '' si lleva alternativas, plantillas o notas.
+  function plainOf(raw) {
+    if (/[\/…+=]|\.\.\./.test(String(raw || ''))) return '';
+    const t = cleanT(String(raw).replace(/\s*\([^)]*\)/g, ''));
+    return /[()]/.test(t) || !/\p{L}/u.test(t) ? '' : t;
+  }
+  // La traducción ya contiene la palabra («barszcz (sopa de remolacha)», «amor»): «Significado» y «Al revés» no sirven.
+  function giveaway(d) {
+    const hw = K.foldKey(d.head || d.plain || d.t).replace(/[^\p{L}\s]+/gu, ' ').trim();
+    if (hw.length < 3) return false;
+    return (' ' + K.foldKey(d.es).replace(/[^\p{L}]+/gu, ' ') + ' ').indexOf(' ' + hw + ' ') >= 0;
+  }
+  const sameHead = (a, b) => K.normSentence(a.head || a.t) === K.normSentence(b.head || b.t);
   function dictHead(c, t) {
-    const list = (c === 'grc' || c === 'la') && /,/.test(t) && t.split(/,\s*/).every(x => x && !/\s/.test(x.trim()));
+    const list = (c === 'grc' || c === 'la') && /,/.test(t) && !/[«»“”".!?;·]/.test(t) && t.split(/,\s*/).every(x => x && !/\s/.test(x.trim()));
     if (!K.dictForm(c, t) && !list && !/\((m|f|n)\.[^)]*\)/.test(t)) return '';
     return t.split(/[,(]/)[0].trim();
   }
   function sentFor(bank, d) {
-    if (d.wc >= 3) return bank.sents.find(s => s.card === d) || { key: 'card:' + d.id, t: d.t, es: d.es };
+    if (d.wc >= 3) return d.plain ? bank.sents.find(s => s.card === d) || { key: 'card:' + d.id, t: d.plain, es: d.es } : null;
     const fk = K.foldKey(d.head || d.t);
     return bank.sents.find(s => s.t.split(' ').some(tk => { const m = WORD_RE.exec(tk); return m && K.foldKey(m[0]) === fk; })) || null;
   }
@@ -1176,22 +1199,25 @@
   }
   function makeItem(c, ty, d, bank, R) {
     const k = 'card:' + d.id + ':' + ty, seed = Math.floor(R() * 9000) + 1;
+    // Fuera las opciones que también serían correctas: misma palabra, mismo significado o (al oído) mismo sonido.
     if (ty === 'sig') {
-      const ds = distract(bank.cards, d, x => x.es, 3, R, x => -Math.abs(x.wc - d.wc) * 0.4, x => sameText(x, d));
+      if (giveaway(d)) return null;
+      const ds = distract(bank.cards, d, x => x.es, 3, R, x => -Math.abs(x.wc - d.wc) * 0.4, x => sameText(x, d) || sameHead(x, d) || !!K.shareSense(x.es, d.es));
       return ds.length >= 2 ? { t: 'mc', tipo: 'sig', k, show: d.t, say: d.t, q: '¿Qué significa?', ops: [d.es].concat(ds), ok: 0, seed } : null;
     }
     if (ty === 'inv') {
-      const ds = distract(bank.cards, d, x => x.t, 3, R, x => -Math.abs(x.wc - d.wc) * 0.4, x => sameMeaning(x, d));
+      if (giveaway(d)) return null;
+      const ds = distract(bank.cards, d, x => x.t, 3, R, x => -Math.abs(x.wc - d.wc) * 0.4, x => sameMeaning(x, d) || sameHead(x, d) || !!K.shareSense(x.es, d.es));
       return ds.length >= 2 ? { t: 'mc', tipo: 'inv', k, show: d.es, showEs: true, say: d.t, q: `¿Cómo se dice en ${lower(c)}?`, ops: [d.t].concat(ds), ok: 0, opsT: true, seed } : null;
     }
     if (ty === 'oir') {
       if (!VO.TTS.ok || d.t.length > 70) return null;
-      const ds = distract(bank.cards, d, x => x.t, 3, R, x => K.similarity(x.t, d.t) * 3 - Math.abs(x.wc - d.wc) * 0.3, x => sameMeaning(x, d));
+      const ds = distract(bank.cards, d, x => x.t, 3, R, x => K.similarity(x.t, d.t) * 3 - Math.abs(x.wc - d.wc) * 0.3, x => sameMeaning(x, d) || sameHead(x, d) || K.sameSound(c, x.t, d.t));
       if (ds.length < 2) return null;
       return { t: 'oir', k, x: d.t, ops: [d.t].concat(ds), ok: 0, seed };
     }
-    if (ty === 'decir') return canWrite(c) && d.t.length <= 80 ? { t: 'decir', k, es: d.es, x: d.t } : null;
-    if (ty === 'orden') return d.wc >= 3 && d.wc <= 9 ? { t: 'orden', k, es: d.es, x: d.t } : null;
+    if (ty === 'decir') return canWrite(c) && d.plain && d.plain.length <= 80 ? { t: 'decir', k, es: d.es, x: d.plain } : null;
+    if (ty === 'orden') return d.plain ? mkOrden(k, d.es, d.plain) : null;
     if (ty === 'hueco') { const s = sentFor(bank, d); return s ? mkHueco(c, s, k, bank, R, d.wc === 1 ? (d.head || d.t) : null) : null; }
     return null;
   }
@@ -1201,11 +1227,15 @@
     let m;
     if ((m = /^ex:(.+)#(\d+)$/.exec(k))) { const l = lessonById(c, m[1]), e = l && (l.ejercicios || [])[+m[2]]; if (!e) return false; const it = lessonItem(l, e, +m[2]); it.seed += Math.floor(R() * 50); return it; }
     if ((m = /^rq:(.+)#(\d+)$/.exec(k))) { const r = readingById(c, m[1]), q = r && (r.preguntas || [])[+m[2]]; return q ? { t: 'mc', k, q: q.q, ops: q.ops, ok: q.ok, seed: Math.floor(R() * 9000) + 1 } : false; }
-    if ((m = /^card:(.+):(\w+)$/.exec(k))) { const d = bank.cards.find(x => x.id === m[1]); return d ? makeItem(c, m[2], d, bank, R) : false; }
+    if ((m = /^card:(.+):(\w+)$/.exec(k))) {
+      const d = bank.cards.find(x => x.id === m[1]); if (!d) return false;
+      // Si ya no se puede construir (p. ej. era un ejercicio mal hecho que se ha retirado), se olvida; si solo falta la voz, espera.
+      return makeItem(c, m[2], d, bank, R) || (m[2] === 'oir' && !VO.TTS.ok ? null : false);
+    }
     if ((m = /^ej:(.+)#(\d+)#(\d+):(\w+)$/.exec(k))) {
       const s = bank.sents.find(x => x.key === 'ej:' + m[1] + '#' + m[2] + '#' + m[3]);
       if (!s) return false;
-      return m[4] === 'orden' ? (s.t.split(' ').length <= 9 ? { t: 'orden', k, es: s.es, x: s.t } : null) : mkHueco(c, s, k, bank, R);
+      return m[4] === 'orden' ? mkOrden(k, s.es, s.t) : mkHueco(c, s, k, bank, R);
     }
     if (/^err:/.test(k)) { const e = errItems(c).find(x => errOf(x) === k); return e ? errItem(e, R) : null; }
     return null;
@@ -1255,7 +1285,7 @@
     // 4) frases de ejemplo, si aún faltan
     for (const s of shuf(bank.sents, R)) {
       if (out.length >= n) break;
-      if (s.key.indexOf('ej:') === 0) add(R() < 0.5 && s.t.split(' ').length <= 9 ? { t: 'orden', k: s.key + ':orden', es: s.es, x: s.t } : mkHueco(c, s, s.key + ':hueco', bank, R));
+      if (s.key.indexOf('ej:') === 0) add((R() < 0.5 && mkOrden(s.key + ':orden', s.es, s.t)) || mkHueco(c, s, s.key + ':hueco', bank, R));
     }
     return spread(shuf(out, R));
   }
@@ -2515,6 +2545,8 @@
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloaded) return; reloaded = true; location.reload(); });
   }
+  // Pruebas (tools/auditar.py): con ?prueba en la dirección, expone los generadores de ejercicios.
+  if (/[?&]prueba\b/.test(location.search)) window.GlossaPrueba = { practiceBank, makeItem, mkHueco, mkOrden, lessonItem, allLessons, allReadings, rng, dictHead, canWrite };
   async function boot() {
     VO.TTS.load();
     VO.TTS.onvoices = () => { if (ui.view === 'ajustes') render(); };

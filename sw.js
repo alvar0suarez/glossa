@@ -1,5 +1,5 @@
 // Glossa · service worker (generado por tools/release.js: no lo edites a mano)
-const VERSION = '2026.11.30-46506ede1f';
+const VERSION = '2026.11.30-76d0b11f29';
 const CACHE = 'glossa-' + VERSION;
 const ASSETS = [
  "./",

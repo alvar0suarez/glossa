@@ -30,6 +30,8 @@ Todo vive en una sola app con un único estado: lecciones, tarjetas con repetici
 
 **Dilo, hablando o escribiendo.** En polaco e italiano los ejercicios «Dilo» se contestan con el micrófono o escribiendo (botón *Escribir*, o Ajustes › «escribir en vez de hablar»); al comprobar suena la frase correcta. Se acepta sin tildes ni letras especiales, pero lo avisa.
 
+**Voz.** Antes de leer en voz alta se quitan las notas en español (*(m.)*, *(+ acusativo)*, *+ genitivo*) y las entradas griegas se recitan con su artículo: *κόσμος, -ου, ὁ* suena «ὁ κόσμος».
+
 **Entradas de diccionario.** Griego y latín dan el vocabulario como el diccionario (*κόσμος, -ου, ὁ*; *puer, puerī (m.)*; *dīcō, dīcere, dīxī, dictum*). Al responder y en el reverso de las tarjetas la app explica cada pieza (nominativo, genitivo, género; tiempos principales).
 
 **Toques sin saltos.** La vista se actualiza en su sitio: contestar, voltear una tarjeta o pulsar un altavoz no mueve la página ni pierde el foco; solo cambiar de pantalla vuelve arriba (y «atrás» devuelve a donde estabas). En lecciones y prácticas la acción principal está abajo, al alcance del pulgar. Con teclado: 1-9 eligen, Intro sigue, espacio voltea la tarjeta.
@@ -90,6 +92,8 @@ git commit -am "..." && git push
 ```
 
 La app instalada detecta la versión nueva y muestra *Actualizar*.
+
+Auditoría de ejercicios: `python3 tools/auditar.py [pl grc la it]` marca todas las lecciones como hechas, genera todos los ejercicios posibles (unos 40 000) y busca los que no se pueden acertar: «Escucha» con opciones que suenan igual con la voz de la app (δέ/δή, może/morze), dos respuestas válidas («justicia» → δίκη y δικαιοσύνη), traducciones que delatan la respuesta, «Dilo» y «Ordena» con alternativas (/), plantillas (…) o notas (+ genitivo). Debe terminar en `PROBLEMAS: 0`; `GLOSSA_AUDIT_MUESTRA=10` imprime ejercicios al azar para leerlos.
 
 Prueba completa en navegador (necesita Python Playwright): `python3 tools/smoke.py`. Simula voz, micrófono y la API (también el generador de niveles), comprueba que los toques no mueven la página y guarda capturas en `.shots/` (móvil y Fold abierta, claro y oscuro). Debe terminar en `ERRORES: 0`.
 

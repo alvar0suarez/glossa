@@ -64,4 +64,25 @@ eq(C.dictForm('la', 'puer, puerī (m.)')[2][1], 'masculino', 'dict latín nombre
 eq(C.dictForm('la', 'dīcō, dīcere, dīxī, dictum')[1][1], 'infinitivo', 'dict latín verbo');
 eq(C.dictForm('la', 'tolle, lege'), null, 'dict latín sin forma');
 eq(C.dictForm('pl', 'dom, domu'), null, 'dict otro idioma');
+// lo que se lee en voz alta
+eq(C.spokenText('grc', 'κόσμος, -ου, ὁ'), 'ὁ κόσμος', 'voz: nombre griego con artículo');
+eq(C.spokenText('grc', 'διδακτός, -ή, -όν'), 'διδακτός', 'voz: adjetivo griego');
+eq(C.spokenText('grc', 'παύομαι + genitivo'), 'παύομαι', 'voz: sin «+ genitivo»');
+eq(C.spokenText('grc', 'ἀνίσταμαι (aoristo ἀνέστην)'), 'ἀνίσταμαι, ἀνέστην', 'voz: sin palabras españolas');
+eq(C.spokenText('la', 'contrā (+ acusativo)'), 'contrā', 'voz: latín sin nota');
+eq(C.spokenText('la', 'puer, puerī (m.)'), 'puer, puerī', 'voz: latín sin género');
+eq(C.spokenText('pl', 'kupować / kupić'), 'kupować, kupić', 'voz: barra = pausa');
+eq(C.spokenText('pl', 'rozumieć (rozumiem, rozumiesz)'), 'rozumieć, rozumiem, rozumiesz', 'voz: paréntesis = pausa');
+// suenan igual (con la voz de la app)
+eq(C.sameSound('grc', 'δέ', 'δή'), true, 'suena igual: δέ δή');
+eq(C.sameSound('grc', 'ἄρα', 'ἆρα'), true, 'suena igual: ἄρα ἆρα');
+eq(C.sameSound('grc', 'εἶ', 'εἰ'), true, 'suena igual: monosílabo sin acento');
+eq(C.sameSound('grc', 'νόμος', 'νομός'), false, 'no suena igual: cambia el acento');
+eq(C.sameSound('pl', 'może', 'morze'), true, 'suena igual: może morze');
+eq(C.sameSound('pl', 'czy', 'ci'), false, 'no suena igual: czy ci');
+eq(C.sameSound('it', 'anno', 'hanno'), true, 'suena igual: anno hanno');
+// significados que se solapan
+eq(C.shareSense('justicia; juicio; castigo', 'justicia'), 'justicia', 'sentido compartido');
+eq(C.shareSense('Sí, por favor.', 'Más despacio, por favor.'), '', 'frases distintas');
+eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el paréntesis distingue');
 process.exit(fails ? 1 : 0);
