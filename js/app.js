@@ -1115,8 +1115,9 @@
     for (const d of cardDefs(c).values()) {
       const t = cleanT(d.t), es = cleanT(d.es);
       if (!t || !es) continue;
-      const x = { id: d.id, t, es, wc: t.split(' ').length };
-      cards.push(x); addWords(t);
+      // Las entradas de diccionario («ζωή, -ῆς, ἡ», «puer, puerī (m.)») no son frases: cuentan como su palabra principal.
+      const head = dictHead(c, t), x = { id: d.id, t, es, wc: head ? head.split(' ').length : t.split(' ').length, head };
+      cards.push(x); addWords(head || t);
       const ns = K.normSentence(t);
       if (x.wc >= 3 && !seenS.has(ns)) { seenS.add(ns); sents.push({ key: 'card:' + d.id, t, es, card: x }); }
     }
@@ -1147,9 +1148,14 @@
   }
   const sameMeaning = (a, b) => K.normSentence(a.es) === K.normSentence(b.es);
   const sameText = (a, b) => K.normSentence(a.t) === K.normSentence(b.t);
+  function dictHead(c, t) {
+    const list = (c === 'grc' || c === 'la') && /,/.test(t) && t.split(/,\s*/).every(x => x && !/\s/.test(x.trim()));
+    if (!K.dictForm(c, t) && !list && !/\((m|f|n)\.[^)]*\)/.test(t)) return '';
+    return t.split(/[,(]/)[0].trim();
+  }
   function sentFor(bank, d) {
     if (d.wc >= 3) return bank.sents.find(s => s.card === d) || { key: 'card:' + d.id, t: d.t, es: d.es };
-    const fk = K.foldKey(d.t);
+    const fk = K.foldKey(d.head || d.t);
     return bank.sents.find(s => s.t.split(' ').some(tk => { const m = WORD_RE.exec(tk); return m && K.foldKey(m[0]) === fk; })) || null;
   }
   function mkHueco(c, s, k, bank, R, word) {
@@ -1186,7 +1192,7 @@
     }
     if (ty === 'decir') return canWrite(c) && d.t.length <= 80 ? { t: 'decir', k, es: d.es, x: d.t } : null;
     if (ty === 'orden') return d.wc >= 3 && d.wc <= 9 ? { t: 'orden', k, es: d.es, x: d.t } : null;
-    if (ty === 'hueco') { const s = sentFor(bank, d); return s ? mkHueco(c, s, k, bank, R, d.wc === 1 ? d.t : null) : null; }
+    if (ty === 'hueco') { const s = sentFor(bank, d); return s ? mkHueco(c, s, k, bank, R, d.wc === 1 ? (d.head || d.t) : null) : null; }
     return null;
   }
   // Rehace un ejercicio a partir de su clave. null: ahora no se puede (p. ej. «decir» sin micrófono);
