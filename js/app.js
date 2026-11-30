@@ -515,6 +515,7 @@
     afterRender();
   }
   function afterRender() {
+    if (ui.update && UPD_SAFE.has(ui.view)) updateNow(ui.update);
     if (ui.view === 'ajustes') mountVozPro();
     if (ui.view === 'chat') chatScroll();
   }
@@ -550,7 +551,7 @@
   function statusHtml() {
     let h = '';
     if (ST.error) h += `<p class="banner warn">${esc(ST.error)}</p>`;
-    if (ui.update) h += `<div class="banner row-between"><span>Hay una versión nueva de Glossa.</span><button class="btn small primary" data-act="update">Actualizar</button></div>`;
+    if (ui.update) h += `<div class="banner row-between"><span>Hay una versión nueva: se instalará sola al terminar lo que estás haciendo.</span><button class="btn small primary" data-act="update">Actualizar</button></div>`;
     return h;
   }
   function viewHtml() {
@@ -2169,7 +2170,7 @@
   // ---------------- Eventos ----------------
   document.addEventListener('pointerdown', touch, { passive: true });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { commitAct(); drillStop(); ST.flush(); applyUpdate(window.__swReg); }
+    if (document.visibilityState === 'hidden') { commitAct(); drillStop(); ST.flush(); updateNow(window.__swReg); }
     else { UPD.since = Date.now(); UPD.touched = false; if (window.__swReg) window.__swReg.update().catch(() => {}); }
   });
   window.addEventListener('pagehide', () => { commitAct(); ST.flush(); });
@@ -2477,6 +2478,18 @@
   const UPD = { since: Date.now(), touched: false };
   ['pointerdown', 'keydown'].forEach(t => window.addEventListener(t, () => { UPD.touched = true; }, true));
   const applyUpdate = reg => { if (reg && reg.waiting) reg.waiting.postMessage('skipWaiting'); };
+  // Si la versión nueva llega mientras la usas, se instala sola en cuanto sales a una pantalla sin nada a medias
+  // (Hoy, Aprender, Practicar, Hablar, Progreso, Ajustes), después de guardar tu progreso.
+  const UPD_SAFE = new Set(['hoy', 'aprender', 'practicar', 'hablar', 'progreso', 'ajustes']);
+  async function updateNow(reg) {
+    if (!reg || !reg.waiting || UPD.going) return;
+    UPD.going = true;
+    try { commitAct(); await ST.flush(); if (ST.saving || ST.dirty.size) await new Promise(r => setTimeout(r, 900)); await ST.flush(); } catch (e) { /* sigue */ }
+    try { sessionStorage.setItem('glossa-upd', '1'); } catch (e) { /* nada */ }
+    applyUpdate(reg);
+  }
+  // Con la app abierta mucho rato, busca versiones nuevas cada 20 minutos.
+  setInterval(() => { if (document.visibilityState === 'visible' && window.__swReg) window.__swReg.update().catch(() => {}); }, 20 * 60 * 1000);
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
     if (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return;
@@ -2484,7 +2497,7 @@
       window.__swReg = reg;
       const ready = () => {
         if (!navigator.serviceWorker.controller || !reg.waiting) return;
-        if (document.visibilityState === 'hidden' || (!UPD.touched && Date.now() - UPD.since < 30000)) applyUpdate(reg);
+        if (document.visibilityState === 'hidden' || (!UPD.touched && Date.now() - UPD.since < 30000) || UPD_SAFE.has(ui.view)) updateNow(reg);
         else { ui.update = reg; renderStatus(); }
       };
       ready();
@@ -2500,6 +2513,7 @@
     VO.TTS.load();
     VO.TTS.onvoices = () => { if (ui.view === 'ajustes') render(); };
     await ST.init(defaultFor);
+    try { if (sessionStorage.getItem('glossa-upd')) { sessionStorage.removeItem('glossa-upd'); setTimeout(() => toast('Glossa se ha actualizado.'), 600); } } catch (e) { /* nada */ }
     ST.onerror = () => renderStatus();
     if (window.VozPro && typeof window.VozPro.setConfigSource === 'function') { try { window.VozPro.setConfigSource(() => P().ajustes.vozpro); } catch (e) { /* VozPro no disponible */ } }
     ui.course = CONTENT[P().cursoActivo] ? P().cursoActivo : ACTIVE[0].id;
