@@ -72,6 +72,10 @@ window.CONTENT.grc.semanas.push({
         {
           t: "nota",
           x: "El acento de los nombres griegos no siempre coincide con el español, que los tomó del latín: *Σωκράτης* se lee «Sokrátes», *Πλάτων* «Pláton» y *Ἀριστοτέλης* «Aristotéles». Y los atenienses no hablaban exactamente así: la erasmiana es una convención escolar que distingue letras que el griego posterior confundió. En griego moderno, por ejemplo, η, ι y υ suenan las tres «i»."
+        },
+        {
+          t: "nota",
+          x: "**Cómo leer el vocabulario.** Los nombres vienen como en el diccionario, en tres piezas: *βίος, -ου, ὁ*. La primera es la palabra (*βίος*, «vida»), la que buscas y la que dices. La segunda, *-ου*, es el final de otro caso, el genitivo (*βίου*, «de la vida»): te dice cómo cambia la palabra y lo verás la semana que viene. La tercera es el artículo, que te da el género: *ὁ* masculino, *ἡ* femenino, *τό* neutro. Así, *ὄνομα, -ατος, τό* es «nombre», neutro, con genitivo *ὀνόματος*. Para leer en voz alta o contestar, basta la primera palabra."
         }
       ],
       vocab: [

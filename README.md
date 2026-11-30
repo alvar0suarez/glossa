@@ -23,10 +23,14 @@ Todo vive en una sola app con un único estado: lecciones, tarjetas con repetici
 | Lección | Paso a paso: **Aprende** (explicación y tablas con audio) › **Vocabulario** (escuchar todo o tarjeta a tarjeta) › **Practica** (un ejercicio cada vez; los fallos vuelven al final) › **Resumen**. Se retoma donde lo dejaste; «Ver todo» la muestra entera |
 | Practicar | **Tarjetas** SM-2 (con deshacer), **Ejercicios variados** (unos 15 con lo aprendido: significado, al revés, escucha, ordenar, huecos, decir; insisten en lo que fallas) y **Tus errores** |
 | Hablar | Conversación con Claude (también **manos libres**: escucha, envía al callar, contesta en voz alta) y corrección al terminar, audio para hablar, grabarte, sesión con tu chica, escucha nativa |
-| Progreso | Por idioma: % del nivel, palabras aprendiendo / consolidadas / total, aciertos de 7 días, minutos de 14 días, racha, hitos, errores recientes |
+| Progreso | Por idioma: % del nivel, palabras aprendiendo / consolidadas / total, aciertos de 7 días, minutos de 14 días, racha, hitos, errores recientes. **Copiar informe**: el progreso de todos los idiomas en texto, para pegarlo en una conversación con Claude y que prepare lo siguiente |
 | Ajustes | Nombres y familia, idiomas en curso o en pausa, inicio y minutos al día de cada uno, voces, clave de Claude, copia de seguridad |
 
 **Niveles.** El nivel 1 son las 8 semanas de cada curso. Los niveles 2 y 3 (`niveles[].temario` en `courses/<id>.js`) se abren al completar el 80 % del anterior, o antes con «Abrir ya». Claude prepara cada unidad cuando la necesitas (primero el plan, luego cada lección o lectura al abrirla) con tu clave; todo se valida antes de guardarse.
+
+**Dilo, hablando o escribiendo.** En polaco e italiano los ejercicios «Dilo» se contestan con el micrófono o escribiendo (botón *Escribir*, o Ajustes › «escribir en vez de hablar»); al comprobar suena la frase correcta. Se acepta sin tildes ni letras especiales, pero lo avisa.
+
+**Entradas de diccionario.** Griego y latín dan el vocabulario como el diccionario (*κόσμος, -ου, ὁ*; *puer, puerī (m.)*; *dīcō, dīcere, dīxī, dictum*). Al responder y en el reverso de las tarjetas la app explica cada pieza (nominativo, genitivo, género; tiempos principales).
 
 **Toques sin saltos.** La vista se actualiza en su sitio: contestar, voltear una tarjeta o pulsar un altavoz no mueve la página ni pierde el foco; solo cambiar de pantalla vuelve arriba (y «atrás» devuelve a donde estabas). En lecciones y prácticas la acción principal está abajo, al alcance del pulgar. Con teclado: 1-9 eligen, Intro sigue, espacio voltea la tarjeta.
 

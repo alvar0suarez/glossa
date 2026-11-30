@@ -537,3 +537,14 @@ html.wide.mid .content { padding-left: 18px; padding-right: 18px; }
    para que la ventana siga siendo la que se desplaza (y la posición se conserve). */
 html.zoomed { overflow-x: hidden; }
 html.zoomed body { overflow-x: clip; }
+
+/* «Dilo» por escrito */
+.write { margin: 14px 0 0; }
+.write input { width: 100%; min-height: 52px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); font-family: var(--font-text); font-size: 1.2rem; }
+.write input:focus { outline: none; border-color: var(--accent); }
+
+/* Entradas de diccionario explicadas («κόσμος, -ου, ὁ») */
+.dict { list-style: none; margin: 2px 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; text-align: left; }
+.dict > li, .dict > span { display: inline; }
+.dict .t { font-weight: 600; }
+.backside .dict { display: flex; justify-content: center; }
