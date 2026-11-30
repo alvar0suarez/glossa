@@ -28,6 +28,8 @@ Todo vive en una sola app con un único estado: lecciones, tarjetas con repetici
 
 **Niveles.** El nivel 1 son las 8 semanas de cada curso. Los niveles 2 y 3 (`niveles[].temario` en `courses/<id>.js`) se abren al completar el 80 % del anterior, o antes con «Abrir ya». Claude prepara cada unidad cuando la necesitas (primero el plan, luego cada lección o lectura al abrirla) con tu clave; todo se valida antes de guardarse.
 
+**Modo silencio (de noche).** La luna de arriba (también en lecciones, ejercicios y el carril lateral, y en Ajustes) apaga todo el sonido y el micrófono: nada se lee en voz alta, tocar un altavoz solo avisa, «Dilo» se contesta escribiendo, los ejercicios «Escucha» se saltan sin contar como fallo (y no se generan en los variados) y el audio para hablar y la conversación manos libres se desactivan; la conversación con Claude sigue por escrito.
+
 **Dilo, hablando o escribiendo.** En polaco e italiano los ejercicios «Dilo» se contestan con el micrófono o escribiendo (botón *Escribir*, o Ajustes › «escribir en vez de hablar»); al comprobar suena la frase correcta. Se acepta sin tildes ni letras especiales, pero lo avisa.
 
 **Voz.** Antes de leer en voz alta se quitan las notas en español (*(m.)*, *(+ acusativo)*, *+ genitivo*) y las entradas griegas se recitan con su artículo: *κόσμος, -ου, ὁ* suena «ὁ κόσμος».

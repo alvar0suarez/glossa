@@ -548,3 +548,7 @@ html.zoomed body { overflow-x: clip; }
 .dict > li, .dict > span { display: inline; }
 .dict .t { font-weight: 600; }
 .backside .dict { display: flex; justify-content: center; }
+
+/* Modo silencio: la luna encendida */
+.icon-btn.silent.lit { color: var(--accent); background: var(--accent-soft); }
+.flowhead .icon-btn.silent { margin-right: -6px; }

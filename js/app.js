@@ -70,6 +70,7 @@
     talk: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
     chart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
     mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
     check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     cross: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
@@ -92,7 +93,7 @@
     if (k === 'perfil') return {
       cursoActivo: 'pl', nombre: '', pareja: { nombre: '', familia: '' }, cursos: {},
       ajustes: {
-        nuevas: { pl: 30, la: 20 }, rate: 0.9, pausa: 4, voces: { pl: '', es: '' }, autoAudio: true, escucharme: true, escribir: false,
+        nuevas: { pl: 30, la: 20 }, rate: 0.9, pausa: 4, voces: { pl: '', es: '' }, autoAudio: true, escucharme: true, escribir: false, silencio: false,
         drill: { pl: 'producir', la: 'entender' }, ia: { key: '', modelo: 'claude-sonnet-5-5', rapido: 'claude-haiku-5-5' },
         minutos: {}, vozpro: {}
       },
@@ -376,12 +377,16 @@
   }
   const sayEs = (text, o) => VO.TTS.speak(text, 'es-ES', Object.assign({ rate: P().ajustes.rate, voice: P().ajustes.voces.es }, o || {}));
   const sayBtn = (c, text, label, antiguo, cls) => `<button class="say${cls ? ' ' + cls : ''}" type="button" data-say="${esc(text)}" data-c="${c}"${antiguo ? ' data-antiguo="1"' : ''} aria-label="${esc(label || 'Escuchar')}">${I.play}</button>`;
-  const canHear = c => VO.STT.ok && !!courseOf(c).oido;
+  // Modo silencio (de noche, con alguien durmiendo al lado): no suena nada ni se usa el micrófono.
+  const silent = () => !!P().ajustes.silencio;
+  const silentBtn = () => `<button class="icon-btn silent${silent() ? ' lit' : ''}" data-act="silencio" aria-pressed="${silent()}" aria-label="Modo silencio" title="Modo silencio">${I.moon}</button>`;
+  const silentToast = () => toast('Modo silencio: no suena nada. Quítalo con la luna de arriba.');
+  const canHear = c => VO.STT.ok && !!courseOf(c).oido && !silent();
   // Si el micrófono falla sin remedio (sin permiso, sin soporte), los «decir» pasan a «Ver respuesta» hasta recargar.
   const micOk = c => canHear(c) && !ui.noMic;
   // «Dilo» también se puede escribir (si el micrófono no te entiende o no puedes hablar): idiomas con alfabeto latino y voz.
   const canWrite = c => !!courseOf(c).oido;
-  const writeMode = c => canWrite(c) && (!!P().ajustes.escribir || !micOk(c));
+  const writeMode = c => canWrite(c) && (silent() || !!P().ajustes.escribir || !micOk(c));
   // Entradas de diccionario explicadas: «κόσμος, -ου, ὁ» = nominativo, final del genitivo, artículo
   function dictHtml(c, t) {
     const d = K.dictForm(c, t);
@@ -516,6 +521,7 @@
     afterRender();
   }
   function afterRender() {
+    VO.TTS.muted = silent();
     if (ui.update && UPD_SAFE.has(ui.view)) updateNow(ui.update);
     if (ui.view === 'ajustes') mountVozPro();
     if (ui.view === 'chat') chatScroll();
@@ -540,18 +546,19 @@
   function rail() {
     return `<aside class="rail" aria-label="Navegación"><div class="rail-brand"><img src="icons/icon-192.png" alt="" class="logo" width="38" height="38"><span>Glossa</span></div>
       <div class="rail-courses" role="group" aria-label="Idioma">${ACTIVE.map(co => `<button class="rc ${co.id === ui.course ? 'on' : ''}${enCurso(co.id) ? '' : ' paused'}" data-course="${co.id}" data-course-set="${co.id}" aria-pressed="${co.id === ui.course}" title="${esc(co.nombre)}${enCurso(co.id) ? '' : ' (en pausa)'}"><i class="dot${enCurso(co.id) ? '' : ' hollow'}"></i>${esc(corto(co.id))}</button>`).join('')}<button class="rc more" data-act="courses">Idiomas</button></div>
-      <nav class="rail-nav">${NAV.concat([['ajustes', I.gear, 'Ajustes']]).map(n => navItem(n, true)).join('')}</nav></aside>`;
+      <nav class="rail-nav">${NAV.concat([['ajustes', I.gear, 'Ajustes']]).map(n => navItem(n, true)).join('')}<button class="${silent() ? 'on' : ''}" data-act="silencio" aria-pressed="${silent()}">${I.moon}<span>Silencio</span></button></nav></aside>`;
   }
   function topbar() {
     const co = courseOf(ui.course);
     return `<header class="top"><div class="brand"><img src="icons/icon-192.png" alt="" class="logo" width="30" height="30">Glossa</div>
       <button class="course-btn" data-act="courses" aria-haspopup="dialog"><i class="dot${enCurso(co.id) ? '' : ' hollow'}"></i>${esc(co.nombre)}<span class="chev" aria-hidden="true">▾</span></button>
-      <button class="icon-btn" data-go="ajustes" aria-label="Ajustes">${I.gear}</button></header>`;
+      ${silentBtn()}<button class="icon-btn" data-go="ajustes" aria-label="Ajustes">${I.gear}</button></header>`;
   }
   function tabs() { return `<nav class="tabs" aria-label="Secciones">${NAV.map(n => navItem(n, false)).join('')}</nav>`; }
   function statusHtml() {
     let h = '';
     if (ST.error) h += `<p class="banner warn">${esc(ST.error)}</p>`;
+    if (silent() && ['hablar', 'grabar', 'escucha', 'pareja'].indexOf(ui.view) >= 0) h += `<div class="banner row-between"><span>Modo silencio: aquí casi todo usa sonido o tu voz. La conversación con Claude se puede hacer por escrito.</span><button class="btn small" data-act="silencio">Quitarlo</button></div>`;
     if (ui.update) h += `<div class="banner row-between"><span>Hay una versión nueva: se instalará sola al terminar lo que estás haciendo.</span><button class="btn small primary" data-act="update">Actualizar</button></div>`;
     return h;
   }
@@ -590,7 +597,7 @@
     return `<li class="course-li" data-course="${c}"><button class="course-row ${on ? 'on' : ''}" data-course-set="${c}" aria-pressed="${on}"><i class="dot${run ? '' : ' hollow'}"></i><span><strong>${esc(co.nombre)}</strong><span class="muted small">${esc(co.meta)} · ${info}</span></span></button>${run ? '' : startBtn(c)}</li>`;
   }
   const backBtn = (to, label, param) => `<button class="back" data-act="back" data-to="${to}"${param ? ` data-param="${esc(param)}"` : ''}>${I.back}<span>${esc(label)}</span></button>`;
-  const flowBar = (title, to, right) => `<header class="flowhead"><button class="icon-btn close" data-act="close" data-to="${to}" aria-label="Cerrar">${I.close}</button><div class="fh-main"><h1 class="fh-title">${title}</h1></div>${right || ''}</header>`;
+  const flowBar = (title, to, right) => `<header class="flowhead"><button class="icon-btn close" data-act="close" data-to="${to}" aria-label="Cerrar">${I.close}</button><div class="fh-main"><h1 class="fh-title">${title}</h1></div>${right || ''}${silentBtn()}</header>`;
   const actbar = (inner, tone) => `<div class="actbar${tone ? ' ' + tone : ''}" data-key="actbar"><div class="actbar-in">${inner}</div></div>`;
   const pausedBanner = c => `<div class="banner row-between"><span>${esc(courseOf(c).nombre)} está en pausa: no sale en Hoy.</span>${startBtn(c)}</div>`;
 
@@ -635,6 +642,7 @@
       con: aiReady() ? 'Con Claude, sobre los temas de la semana' : 'Necesita tu clave de Claude (Ajustes)'
     };
     if (c === 'it') sub.aud = 'Audio para hablar o escucha nativa';
+    if (silent()) { sub.aud = 'Necesita sonido: déjalo para cuando puedas'; sub.esc = 'Necesita sonido: déjalo para cuando puedas'; }
     const target = { leccion: nl ? nl.id : '', lectura: nr ? nr.id : '' };
     const eyebrow = lv2 ? `${esc(co.nombre)} · nivel ${nl.nv} · unidad ${nl.un}` : `${esc(co.nombre)} · semana ${w} de 8 · ${esc(K.weekRange(inicio(c), w))}`;
     let h = `<section class="hoy-col" data-course="${c}"><div class="hero"><p class="eyebrow">${eyebrow}</p><h2 class="hero-title">${esc(lv2 ? unitTitle(c, nl.uk) : semTitulo(c, w))}</h2>`;
@@ -837,7 +845,7 @@
     } else {
       body = resumenHtml(c, l); bar = resumenBar(c, l);
     }
-    const head = `<header class="flowhead"><button class="icon-btn close" data-act="close" data-to="aprender" aria-label="Cerrar la lección">${I.close}</button><div class="fh-main"><p class="eyebrow">${esc(lessonMeta(l))}${done ? ' · hecha' : ''}</p><h1 class="fh-title">${esc(l.titulo)}</h1></div><button class="btn small ghost" data-go="leccion" data-param="${esc(l.id)}/todo">Ver todo</button></header>`;
+    const head = `<header class="flowhead"><button class="icon-btn close" data-act="close" data-to="aprender" aria-label="Cerrar la lección">${I.close}</button><div class="fh-main"><p class="eyebrow">${esc(lessonMeta(l))}${done ? ' · hecha' : ''}</p><h1 class="fh-title">${esc(l.titulo)}</h1></div><button class="btn small ghost" data-go="leccion" data-param="${esc(l.id)}/todo">Ver todo</button>${silentBtn()}</header>`;
     return head + stepper(c, l, paso) + body + bar;
   }
   function stepper(c, l, paso) {
@@ -1001,6 +1009,7 @@
       if (it.show != null) h += `<div class="show">${it.showEs ? `<span class="show-es">«${esc(it.show)}»</span>` : `<span class="show-t t" ${lg}>${esc(it.show)}</span>${it.say ? sayBtn(c, it.say, 'Escuchar') : ''}`}</div>`;
       return h + `<p class="q">${fmt(it.q)}</p>` + opts(it.ops, !!it.opsT);
     }
+    if (it.t === 'oir' && silent() && !ans) return `<p class="itype">Escucha</p><p class="q">Ejercicio de oído</p><p class="muted">En modo silencio se salta sin contar como fallo. Volverá en los ejercicios variados cuando tengas sonido.</p>`;
     if (it.t === 'oir') return `<p class="itype">Escucha</p><div class="listen">${sayBtn(c, it.x, 'Escuchar', false, 'big')}<button class="btn small ghost" data-act="slow" data-text="${esc(it.x)}">Más despacio</button></div><p class="q">¿Qué has oído?</p>${opts(it.ops, true)}`;
     if (it.t === 'hueco') {
       const shown = it.x.split(' ').map((tk, i) => (i === it.w ? blankTok(tk, it, st) : esc(tk))).join(' ');
@@ -1042,9 +1051,11 @@
       btns = `<button class="btn primary big" id="main-act" data-act="ex-next">Continuar${I.next}</button>`;
     } else if (it.t === 'orden') {
       btns = `${st.built.length ? `<button class="btn" data-act="ex-clear" data-k="P">Borrar</button>` : ''}<button class="btn primary big" id="main-act" data-act="ex-check" data-k="P" aria-disabled="${!st.built.length}">Comprobar</button>`;
+    } else if (it.t === 'oir' && silent()) {
+      btns = `<button class="btn primary big" id="main-act" data-act="ex-skip">Saltar sin sonido${I.next}</button>`;
     } else if (it.t === 'decir') {
       if (st.err) fb = `<p class="fb-msg err">${esc(st.err)}</p>`;
-      const sw = micOk(c) ? `<button class="btn" data-act="ex-mode">${writeMode(c) ? 'Hablar' : 'Escribir'}</button>` : '';
+      const sw = micOk(c) && !silent() ? `<button class="btn" data-act="ex-mode">${writeMode(c) ? 'Hablar' : 'Escribir'}</button>` : '';
       btns = writeMode(c)
         ? `<button class="btn" data-act="ex-skip">Saltar</button>${sw}<button class="btn primary big" id="main-act" data-act="ex-write" data-k="P">Comprobar</button>`
         : micOk(c)
@@ -1063,7 +1074,7 @@
     let foot = '';
     if (it.t === 'orden' && !st.res) foot = `<div class="exfoot"><button class="btn small" data-act="ex-check" data-k="${ke}" aria-disabled="${!st.built.length}">Comprobar</button>${st.built.length ? `<button class="btn small ghost" data-act="ex-clear" data-k="${ke}">Borrar</button>` : ''}</div>`;
     if (it.t === 'decir' && !st.res) {
-      const wm = writeMode(c), sw = micOk(c) ? `<button class="btn small ghost" data-act="ex-mode">${wm ? 'Hablar' : 'Escribir'}</button>` : '';
+      const wm = writeMode(c), sw = micOk(c) && !silent() ? `<button class="btn small ghost" data-act="ex-mode">${wm ? 'Hablar' : 'Escribir'}</button>` : '';
       foot = `<div class="exfoot">${wm ? `<button class="btn" data-act="ex-write" data-k="${ke}">Comprobar</button>` : micOk(c) ? `<button class="btn mic${st.listening ? ' on' : ''}" data-act="ex-say" data-k="${ke}" aria-disabled="${st.listening}">${I.mic}${st.listening ? 'Te escucho…' : 'Hablar'}</button>` : ''}${sw}${st.reveal ? '' : `<button class="btn small ghost" data-act="ex-reveal" data-k="${ke}">Ver respuesta</button>`}</div>`;
       if (st.err) foot += `<p class="err small">${esc(st.err)}</p>`;
     }
@@ -1211,7 +1222,7 @@
       return ds.length >= 2 ? { t: 'mc', tipo: 'inv', k, show: d.es, showEs: true, say: d.t, q: `¿Cómo se dice en ${lower(c)}?`, ops: [d.t].concat(ds), ok: 0, opsT: true, seed } : null;
     }
     if (ty === 'oir') {
-      if (!VO.TTS.ok || d.t.length > 70) return null;
+      if (!VO.TTS.ok || silent() || d.t.length > 70) return null;
       const ds = distract(bank.cards, d, x => x.t, 3, R, x => K.similarity(x.t, d.t) * 3 - Math.abs(x.wc - d.wc) * 0.3, x => sameMeaning(x, d) || sameHead(x, d) || K.sameSound(c, x.t, d.t));
       if (ds.length < 2) return null;
       return { t: 'oir', k, x: d.t, ops: [d.t].concat(ds), ok: 0, seed };
@@ -1230,7 +1241,7 @@
     if ((m = /^card:(.+):(\w+)$/.exec(k))) {
       const d = bank.cards.find(x => x.id === m[1]); if (!d) return false;
       // Si ya no se puede construir (p. ej. era un ejercicio mal hecho que se ha retirado), se olvida; si solo falta la voz, espera.
-      return makeItem(c, m[2], d, bank, R) || (m[2] === 'oir' && !VO.TTS.ok ? null : false);
+      return makeItem(c, m[2], d, bank, R) || (m[2] === 'oir' && (!VO.TTS.ok || silent()) ? null : false);
     }
     if ((m = /^ej:(.+)#(\d+)#(\d+):(\w+)$/.exec(k))) {
       const s = bank.sents.find(x => x.key === 'ej:' + m[1] + '#' + m[2] + '#' + m[3]);
@@ -1263,7 +1274,7 @@
   function buildMix(c, n) {
     const R = rng(Date.now() % 2147483647), bank = practiceBank(c), f = L(c).fallos, out = [], used = new Set();
     if (bank.cards.length < 3 && !bank.exs.length) return [];
-    const add = it => { if (it && !used.has(it.k) && out.length < n) { out.push(it); used.add(it.k); return true; } return false; };
+    const add = it => { if (it && !(it.t === 'oir' && silent()) && !used.has(it.k) && out.length < n) { out.push(it); used.add(it.k); return true; } return false; };
     // 1) lo último que has fallado
     const fk = Object.keys(f).sort((a, b) => (f[a].d < f[b].d ? 1 : -1)).slice(0, 12);
     let nf = 0;
@@ -1295,7 +1306,7 @@
       if (out.length >= 20) break;
       const it = rebuildItem(c, k, bank, R);
       if (it === false) { delete f[k]; ST.mark(c); continue; }
-      if (it && !used.has(it.k)) { out.push(it); used.add(it.k); }
+      if (it && !(it.t === 'oir' && silent()) && !used.has(it.k)) { out.push(it); used.add(it.k); }
     }
     for (const e of errItems(c)) {
       if (out.length >= 26) break;
@@ -1371,7 +1382,7 @@
     }
     const id = ses.queue[ses.pos], d = ses.defs.get(id), st = T(c).c[id];
     h += `<div class="ply-top"><div class="bar ply-bar" role="progressbar" aria-label="Tarjetas repasadas" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${ses.pos}"><i style="width:${pct(ses.pos, total)}%"></i></div><span class="num small muted" aria-label="Quedan ${left}">${left}</span></div>`;
-    h += `<div class="review"><button class="flash${ses.flip ? ' flipped' : ''}" data-act="card-say" data-key="card-${esc(id)}-${ses.pos}" aria-label="Escuchar otra vez">${st ? '' : '<span class="tag">Nueva</span>'}<span class="front t" lang="${c}">${esc(d.t)}</span><span class="flash-play" aria-hidden="true">${I.play}</span>${ses.flip ? `<span class="backside"><span class="es">${esc(d.es)}</span>${dictHtml(c, d.t).replace(/<(\/?)(ul|li)\b/g, '<$1span')}<span class="muted small">${esc(d.src)}</span></span>` : '<span class="muted small flash-hint">¿Lo sabes? Dilo en voz alta y comprueba.</span>'}</button></div>`;
+    h += `<div class="review"><button class="flash${ses.flip ? ' flipped' : ''}" data-act="card-say" data-key="card-${esc(id)}-${ses.pos}" aria-label="Escuchar otra vez">${st ? '' : '<span class="tag">Nueva</span>'}<span class="front t" lang="${c}">${esc(d.t)}</span>${silent() ? '' : `<span class="flash-play" aria-hidden="true">${I.play}</span>`}${ses.flip ? `<span class="backside"><span class="es">${esc(d.es)}</span>${dictHtml(c, d.t).replace(/<(\/?)(ul|li)\b/g, '<$1span')}<span class="muted small">${esc(d.src)}</span></span>` : `<span class="muted small flash-hint">${silent() ? '¿Lo sabes? Piénsalo y comprueba.' : '¿Lo sabes? Dilo en voz alta y comprueba.'}</span>`}</button></div>`;
     if (!ses.flip) h += actbar(`<div class="actbar-btns"><button class="btn primary big" id="main-act" data-act="flip">Mostrar respuesta</button></div>`);
     else {
       const td = today(), lbl = g => K.intervalLabel(K.schedule(st, g, td)[1]);
@@ -1524,6 +1535,7 @@
     const it = DR.items[DR.i];
     const listen = mode === 'producir' && canHear(c);
     let h = `${backBtn('hablar', 'Hablar')}<h1 class="page">Audio para hablar</h1>`;
+    if (silent()) return h + `<div class="card center empty"><p class="big">Modo silencio</p><p class="muted">El audio para hablar necesita sonido. Mientras, repasa sin sonido con Tarjetas o Ejercicios variados.</p><div class="row-btns center"><button class="btn primary" data-go="repasar">Tarjetas</button><button class="btn" data-go="ejercicios">Ejercicios</button><button class="btn ghost" data-act="silencio">Quitar el modo silencio</button></div></div>`;
     if (!VO.TTS.ok) h += `<p class="banner warn">Este navegador no tiene voz sintética. Abre Glossa con Chrome.</p>`;
     if (!it) return h + `<div class="card center empty"><p>Aún no hay frases: aparecerán cuando tengas lecciones.</p></div>`;
     h += `<div class="seg wide" role="group" aria-label="Modo"><button aria-pressed="${mode === 'producir'}" data-act="drill-mode" data-m="producir">Español → ${esc(lower(c))}</button><button aria-pressed="${mode === 'entender'}" data-act="drill-mode" data-m="entender">${esc(courseOf(c).nombre)} → español</button></div>
@@ -1725,7 +1737,7 @@
     const scenes = ESCENAS[c] || [['libre', 'Charla libre']];
     h += `<div class="chips" role="group" aria-label="Escena">${scenes.map(e => `<button class="chip ${st.esc === e[0] ? 'on' : ''}" data-act="chat-scene" data-s="${e[0]}" aria-pressed="${st.esc === e[0]}" ${st.busy || hf ? 'disabled' : ''}>${esc(e[1])}</button>`).join('')}</div>`;
     let log = `<div class="chatlog" id="chatlog" aria-live="polite">`;
-    if (!st.turns.length) log += `<p class="muted">Elige una escena y pulsa Empezar.${hear ? ' Con «Manos libres» hablas sin tocar la pantalla.' : ''}</p>`;
+    if (!st.turns.length) log += `<p class="muted">Elige una escena y pulsa Empezar.${hear ? ' Con «Manos libres» hablas sin tocar la pantalla.' : silent() ? ' Modo silencio: escribes y las respuestas no se leen en voz alta.' : ''}</p>`;
     st.turns.forEach((t, i) => {
       if (t.role === 'assistant') {
         const live = i === st.turns.length - 1 && st.busy;
@@ -2136,6 +2148,7 @@
       <label class="check"><input type="checkbox" data-set="autoAudio" ${a.autoAudio ? 'checked' : ''}> Leer en voz alta tarjetas y respuestas automáticamente</label>
       <label class="check"><input type="checkbox" data-set="escucharme" ${a.escucharme ? 'checked' : ''}> Escucharme con el micrófono en el audio para hablar</label>
       <label class="check"><input type="checkbox" data-set="escribir" ${a.escribir ? 'checked' : ''}> En los ejercicios «Dilo», escribir la respuesta en vez de hablar (después suena cómo se dice)</label>
+      <label class="check"><input type="checkbox" data-set="silencio" ${a.silencio ? 'checked' : ''}> Modo silencio, para estudiar de noche: no suena nada, «Dilo» se escribe y los ejercicios de oído se saltan (también con la luna de arriba)</label>
       <div class="row-btns">${sayBtn('pl', 'Dzień dobry! Miło mi Panią poznać.', 'Probar voz polaca')}<span class="muted">Polaco</span>${sayBtn('la', 'Cōgitō, ergō sum. Vīta brevis, ars longa.', 'Probar latín')}<span class="muted">Latín</span>${ACTIVE.some(co => co.id === 'it') ? sayBtn('it', 'Buongiorno, piacere di conoscerLa.', 'Probar italiano') + '<span class="muted">Italiano</span>' : ''}</div>
       ${VO.TTS.ok && !VO.TTS.list('pl').length ? '<p class="hint">No veo ninguna voz polaca. En los ajustes del móvil busca «texto a voz», elige como motor «Servicios de voz de Google» e instala en él la voz polaca. Después cierra y vuelve a abrir Glossa.</p>' : ''}
       ${VO.STT.ok ? '' : '<p class="hint">Este navegador no reconoce la voz: abre Glossa con Chrome para usar el micrófono.</p>'}</section>`;
@@ -2171,6 +2184,7 @@
     else if (path.indexOf('voces.') === 0) a.voces[path.slice(6)] = String(v);
     else if (path === 'autoAudio') a.autoAudio = !!v;
     else if (path === 'escribir') { a.escribir = !!v; rerender = true; }
+    else if (path === 'silencio') { setSilencio(!!v); rerender = true; }
     else if (path === 'escucharme') { a.escucharme = !!v; rerender = ui.view === 'drill'; }
     else if (path === 'ia.key') { a.ia.key = String(v).trim(); ui.iaTest = ''; rerender = true; }
     else if (path === 'ia.modelo') a.ia.modelo = String(v).trim() || 'claude-sonnet-5-5';
@@ -2307,7 +2321,7 @@
     const el = e.target.closest('button, [data-act], [data-go], [data-course-set]');
     if (!el || el.disabled || el.classList.contains('disabled') || el.getAttribute('aria-disabled') === 'true') return;
     touch();
-    if (el.dataset.say != null) { say(el.dataset.c || ui.course, el.dataset.say, { antiguo: !!el.dataset.antiguo }); return; }
+    if (el.dataset.say != null) { if (silent()) { silentToast(); return; } say(el.dataset.c || ui.course, el.dataset.say, { antiguo: !!el.dataset.antiguo }); return; }
     if (el.dataset.courseSet) { switchCourse(el.dataset.courseSet); return; }
     if (el.dataset.go) { if (el.dataset.courseGo) setCourse(el.dataset.courseGo); go(el.dataset.go, el.dataset.param || null, { replace: !!el.dataset.replace }); return; }
     const act = el.dataset.act;
@@ -2320,9 +2334,20 @@
     setCourse(c); ui.sheet = null;
     if (was !== ui.course && HUB_OF[ui.view]) go(HUB_OF[ui.view], null, { replace: true }); else render();
   }
+  // Acciones que suenan o usan el micrófono: en modo silencio avisan en vez de sonar.
+  const SOUND_ACTS = new Set(['voc-say', 'voc-all', 'slow', 'read-all', 'drill-toggle', 'hf-start', 'chat-mic', 'ex-say']);
+  function setSilencio(on) {
+    P().ajustes.silencio = !!on; ST.mark('perfil');
+    VO.TTS.muted = !!on;
+    if (on) { VO.TTS.stop(); VO.STT.stop(); vocStop(); drillStop(); hfStop(); }
+    toast(on ? 'Modo silencio: no suena nada, «Dilo» se escribe y los ejercicios de oído se saltan.' : 'Sonido activado.');
+  }
   function onAct(act, el) {
     const c = ui.course;
+    if (silent() && SOUND_ACTS.has(act)) { silentToast(); return; }
+    if (act === 'card-say' && silent()) return;
     switch (act) {
+      case 'silencio': setSilencio(!silent()); render(); break;
       case 'courses': ui.sheet = 'courses'; render(); break;
       case 'sheet-close': ui.sheet = null; render(); break;
       case 'install': if (ui.installEvt) { ui.installEvt.prompt(); ui.installEvt.userChoice.finally(() => { ui.installEvt = null; render(); }); } break;

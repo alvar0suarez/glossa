@@ -10,6 +10,7 @@
   // o.onend llega siempre una sola vez (al acabar, con error, al parar o por tiempo).
   const TTS = {
     ok: !!(synth && root.SpeechSynthesisUtterance), voices: [], safety: null, onvoices: null, cola: [], actual: null,
+    muted: false, // modo silencio: no suena nada, pero onend llega igual para que nada se quede esperando
     load() {
       if (!this.ok) return;
       const set = () => { try { this.voices = synth.getVoices() || []; } catch (e) { this.voices = []; } if (this.onvoices) this.onvoices(); };
@@ -25,6 +26,7 @@
     },
     speak(text, tag, o) {
       o = o || {};
+      if (this.muted) { setTimeout(() => { if (o.onend) o.onend(); }, 0); return; }
       const job = { text, tag, o, done: false, cut: false, timer: 0 };
       job.end = () => {
         if (job.done) return;
