@@ -50,4 +50,18 @@ eq(C.weekRange('2026-11-02', 5), '30 nov-6 dic', 'rango');
 let st = C.schedule(null, 2, 100); eq(st[0], 101, 'srs 1'); st = C.schedule(st, 2, 101); eq(st[0], 104, 'srs 2'); st = C.schedule(st, 0, 104); eq(st[0], 104, 'srs fallo');
 eq(C.dayLabel(C.dayNum('2026-11-02'), C.dayNum('2026-10-31')), 'lunes 2 nov', 'día');
 console.log(fails ? fails + ' FALLOS' : 'core: todo bien');
+// lo escrito en «Dilo»
+eq(C.typedMatch('Dzień dobry', 'Dzień dobry!').exact, true, 'escrito exacto');
+eq(C.typedMatch('dzien dobry', 'Dzień dobry!').folded, true, 'escrito sin tildes ni ł');
+eq(C.typedMatch('Mam na imie', 'Mam na imię.').exact, false, 'escrito sin ogonek no es exacto');
+eq(C.typedMatch('Ile kosztuje', 'Ile to kosztuje?').folded, false, 'escrito incompleto');
+// entradas de diccionario
+eq(JSON.stringify(C.dictForm('grc', 'κόσμος, -ου, ὁ').map(x => x[0])), '["κόσμος","-ου","ὁ"]', 'dict griego nombre');
+eq(C.dictForm('grc', 'κόσμος, -ου, ὁ')[2][1], 'artículo: masculino', 'dict griego género');
+eq(C.dictForm('grc', 'λύω, λύσω, ἔλυσα')[2][1], 'aoristo (pasado)', 'dict griego verbo');
+eq(C.dictForm('grc', 'ἐμοί, μοι'), null, 'dict griego sin forma');
+eq(C.dictForm('la', 'puer, puerī (m.)')[2][1], 'masculino', 'dict latín nombre');
+eq(C.dictForm('la', 'dīcō, dīcere, dīxī, dictum')[1][1], 'infinitivo', 'dict latín verbo');
+eq(C.dictForm('la', 'tolle, lege'), null, 'dict latín sin forma');
+eq(C.dictForm('pl', 'dom, domu'), null, 'dict otro idioma');
 process.exit(fails ? 1 : 0);

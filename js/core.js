@@ -293,6 +293,47 @@
     return best;
   }
 
+  // Lo escrito frente a lo que tocaba: exacto, igual salvo tildes y letras especiales (ą = a, ł = l…) o parecido.
+  const FOLD_EXTRA = { 'ł': 'l', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ø': 'o', 'đ': 'd' };
+  function foldPlain(s) {
+    return words(String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC').replace(/[łßæœøđ]/g, m => FOLD_EXTRA[m])).join(' ');
+  }
+  function typedMatch(typed, target) {
+    const exact = words(String(typed).toLowerCase().normalize('NFC')).join(' ') === words(String(target).toLowerCase().normalize('NFC')).join(' ');
+    const folded = foldPlain(typed) === foldPlain(target);
+    return { exact, folded: exact || folded, score: exact ? 1 : similarity(foldPlain(typed), foldPlain(target)) };
+  }
+
+  // ---------- Entradas de diccionario: «κόσμος, -ου, ὁ», «puer, puerī (m.)», «amō, amāre, amāvī, amātum» ----------
+  // Devuelve [[forma, qué es], …] o null si la entrada no tiene esa forma.
+  const GRC_ART = { 'ὁ': 'artículo: masculino', 'ἡ': 'artículo: femenino', 'τό': 'artículo: neutro', 'ὁ/ἡ': 'artículo: masculino o femenino', 'ἡ/ὁ': 'artículo: femenino o masculino' };
+  const LA_GEN = { m: 'masculino', f: 'femenino', n: 'neutro' };
+  const bare = s => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  function dictForm(lang, t) {
+    t = String(t || '').trim();
+    const parts = t.split(/,\s*/);
+    if (lang === 'grc') {
+      const m = /^(\S+), (\S+), (ὁ|ἡ|τό|ὁ\/ἡ|ἡ\/ὁ)$/u.exec(t);
+      if (m) return [[m[1], 'nominativo: la forma que buscas en el diccionario'], [m[2], m[2][0] === '-' ? 'final del genitivo: dice cómo se declina' : 'genitivo: dice cómo se declina'], [m[3], GRC_ART[m[3]]]];
+      if (parts.length < 2 || parts.length > 4 || parts.some(x => !/^-?[\p{L}\p{M}]+$/u.test(x))) return null;
+      const verb = parts.length >= 3 && !parts[0].startsWith('-') && bare(parts[0]).length >= 3 && /(ω|ομαι|μι)$/.test(bare(parts[0]));
+      if (verb) return parts.map((x, i) => [x, ['presente («yo …»)', 'futuro', 'aoristo (pasado)', 'perfecto'][i]]);
+      if (parts.length === 3 && bare(parts[0]).length >= 3) return [[parts[0], 'masculino'], [parts[1], 'femenino'], [parts[2], 'neutro']];
+      if (parts.length === 2 && parts[1][0] === '-') return [[parts[0], 'masculino y femenino'], [parts[1], 'neutro']];
+      return null;
+    }
+    if (lang === 'la') {
+      const m = /^(\S+), (\S+) \((m|f|n)\.\)$/.exec(t);
+      if (m) return [[m[1], 'nominativo: la forma que buscas en el diccionario'], [m[2], 'genitivo: da la raíz y la declinación'], ['(' + m[3] + '.)', LA_GEN[m[3]]]];
+      if (parts.length < 2 || parts.length > 4 || parts.some(x => !/^[\p{L}\p{M}]+( sum)?$/u.test(x))) return null;
+      const p0 = stripMacrons(parts[0].toLowerCase()), p1 = stripMacrons(parts[1].toLowerCase());
+      if (/(o|or|sum)$/.test(p0) && /(re|ri|i|esse)$/.test(p1)) return parts.map((x, i) => [x, ['presente («yo …»)', 'infinitivo', 'perfecto', 'supino (participio)'][i]]);
+      if (parts.length === 3 && !/^[A-ZĀĒĪŌŪ]/.test(parts[0])) return [[parts[0], 'masculino'], [parts[1], 'femenino'], [parts[2], 'neutro']];
+      if (parts.length === 2 && /(is|or|ns|x)$/.test(p0) && /(e|ius)$/.test(p1)) return [[parts[0], 'masculino y femenino'], [parts[1], 'neutro']];
+    }
+    return null;
+  }
+
   // ---------- JSON dentro de una respuesta ----------
   function extractJSON(text) {
     let t = String(text || '').trim();
@@ -306,6 +347,6 @@
 
   const api = { DAY_MS, localDateStr, dayNum, dayStr, todayNum, weekOf, weekRange, dayLabel, schedule, intervalLabel,
     tokenizeLatin, latinWordToSpanish, latinToSpanish, greekToSpanish, modernizeLatin, stripMacrons, normKey, foldKey, words, normSentence,
-    shuffle, hash, wordCount, lev, similarity, bestMatch, extractJSON };
+    shuffle, hash, wordCount, lev, similarity, bestMatch, typedMatch, dictForm, extractJSON };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);

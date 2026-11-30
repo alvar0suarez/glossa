@@ -1,1 +1,1 @@
-window.GLOSSA_VERSION = '2026.10.31-ff235ae3d7';
+window.GLOSSA_VERSION = '2026.11.30-2fdd93be0b';
