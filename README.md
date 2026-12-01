@@ -107,7 +107,7 @@ El progreso se guarda en el dispositivo (IndexedDB). Ajustes › *Guardar copia*
 **Para Kairós (Ajustes › Kairós).** Kairós, el calendario del dueño, pinta a su hora lo que hace en cada app; el móvil solo ve que Glossa está abierta, y el idioma lo sabe Glossa. Con un token, Glossa sube sus ratos a un repo **privado** (por defecto `alvar0suarez/glossa-perfil`, fichero `perfil/expediente.json`): este repo es público, porque es la web que se instala. Sube al salir de la app, al abrirla si quedó algo pendiente y cada cuarto de hora con ella delante, y solo si hay algo nuevo. El token (fine-grained, solo ese repo, *Contents: Read and write*) se guarda en este móvil (`localStorage`, clave `kairos:token`) y no sale en las copias. Lo que se sube, y nada más (`Core.kairosPayload`):
 
 ```js
-{ app: 'Glossa', formato: 1, version, generado: ISO,
+{ formato: 'glossa-perfil', version: 1, app: 'Glossa', glossa: versión de la app, exportado: ISO,
   idiomas: { pl: 'Polaco', la: 'Latín', … },
   tramos: [{ idioma: 'pl', actividad: 'lec', inicio: ISO, fin: ISO, segundos: 840 }],   // los últimos 60 días
   porDia: { pl: { 'AAAA-MM-DD': segundos } } }                                         // ídem

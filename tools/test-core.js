@@ -111,7 +111,8 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
   eq(pay.tramos[0].idioma + ' ' + pay.tramos[0].inicio + ' ' + pay.tramos[0].segundos, 'pl 2026-12-01T08:00:00.000Z 360', 'kairós: cada rato con su idioma, su hora y sus segundos');
   eq(JSON.stringify(pay.porDia), '{"pl":{"2026-12-01":540}}', 'kairós: los segundos de cada día, sin lo viejo ni lo roto ni los ceros');
   eq(pay.idiomas.pl, 'Polaco', 'kairós: el nombre de cada idioma');
-  eq(Object.keys(pay).sort().join(','), 'app,formato,generado,idiomas,porDia,tramos,version', 'kairós: nada más (ni tarjetas, ni errores, ni conversaciones)');
+  eq(pay.formato + ' ' + pay.version, 'glossa-perfil 1', 'kairós: el formato que reconoce Kairós');
+  eq(Object.keys(pay).sort().join(','), 'app,exportado,formato,glossa,idiomas,porDia,tramos,version', 'kairós: nada más (ni tarjetas, ni errores, ni conversaciones)');
   eq(Buffer.from(C.base64Utf8('Dzień dobry · ἀρετή'), 'base64').toString('utf8'), 'Dzień dobry · ἀρετή', 'kairós: base64 en UTF-8');
 }
 console.log(fails ? fails + ' FALLOS' : 'ratos: todo bien');

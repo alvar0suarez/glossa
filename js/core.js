@@ -422,8 +422,9 @@
         if (seg > 0) (porDia[c] = porDia[c] || {})[d] = Math.round(seg);
       }
     }
+    // `formato` y `exportado`, como los perfiles de las demás apps que lee Kairós (`hechoEstudio.ts` en Kairós).
     return {
-      app: 'Glossa', formato: 1, version: o.version || '', generado: new Date(ahoraMs).toISOString(),
+      formato: 'glossa-perfil', version: 1, app: 'Glossa', glossa: o.version || '', exportado: new Date(ahoraMs).toISOString(),
       idiomas: Object.assign({}, o.nombres || {}),
       tramos: (o.tramos || []).filter(t => t.f >= corte).map(t => ({
         idioma: t.c, actividad: t.k, inicio: new Date(t.i).toISOString(), fin: new Date(t.f).toISOString(), segundos: Math.round(t.s)
