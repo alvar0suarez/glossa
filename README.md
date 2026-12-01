@@ -24,7 +24,7 @@ Todo vive en una sola app con un único estado: lecciones, tarjetas con repetici
 | Practicar | **Tarjetas** SM-2 (con deshacer), **Ejercicios variados** (unos 15 con lo aprendido: significado, al revés, escucha, ordenar, huecos, decir; insisten en lo que fallas) y **Tus errores** |
 | Hablar | Conversación con Claude (también **manos libres**: escucha, envía al callar, contesta en voz alta) y corrección al terminar, audio para hablar, grabarte, sesión con tu chica, escucha nativa |
 | Progreso | Por idioma: % del nivel, palabras aprendiendo / consolidadas / total, aciertos de 7 días, minutos de 14 días, racha, hitos, errores recientes. **Copiar informe**: el progreso de todos los idiomas en texto, para pegarlo en una conversación con Claude y que prepare lo siguiente |
-| Ajustes | Nombres y familia, idiomas en curso o en pausa, inicio y minutos al día de cada uno, voces, clave de Claude, copia de seguridad |
+| Ajustes | Nombres y familia, idiomas en curso o en pausa, inicio y minutos al día de cada uno, voces, clave de Claude, Kairós (tus ratos de estudio, a tu calendario), copia de seguridad |
 
 **Niveles.** El nivel 1 son las 8 semanas de cada curso. Los niveles 2 y 3 (`niveles[].temario` en `courses/<id>.js`) se abren al completar el 80 % del anterior, o antes con «Abrir ya». Claude prepara cada unidad cuando la necesitas (primero el plan, luego cada lección o lectura al abrirla) con tu clave; todo se valida antes de guardarse.
 
@@ -52,6 +52,7 @@ js/store.js             IndexedDB local, exportar/importar
 js/speech.js            voz (síntesis), oído (reconocimiento), grabación
 js/voz-pro.js           voces de calidad con tu clave (Google, Azure, OpenAI, ElevenLabs), con caché
 js/ai.js                API de Claude desde el navegador, en streaming
+js/kairos.js            los ratos de estudio, a un repo privado para Kairós (con tu token)
 js/app.js               interfaz y vistas
 courses/index.js        lista de cursos
 courses/pl.js, la.js    semana 1 de cada curso (títulos y programa de las 8 semanas)
@@ -102,6 +103,17 @@ Prueba completa en navegador (necesita Python Playwright): `python3 tools/smoke.
 ## Datos
 
 El progreso se guarda en el dispositivo (IndexedDB). Ajustes › *Guardar copia* descarga un JSON que se puede restaurar en otro móvil. Todavía no hay sincronización automática entre dispositivos.
+
+**Para Kairós (Ajustes › Kairós).** Kairós, el calendario del dueño, pinta a su hora lo que hace en cada app; el móvil solo ve que Glossa está abierta, y el idioma lo sabe Glossa. Con un token, Glossa sube sus ratos a un repo **privado** (por defecto `alvar0suarez/glossa-perfil`, fichero `perfil/expediente.json`): este repo es público, porque es la web que se instala. Sube al salir de la app, al abrirla si quedó algo pendiente y cada cuarto de hora con ella delante, y solo si hay algo nuevo. El token (fine-grained, solo ese repo, *Contents: Read and write*) se guarda en este móvil (`localStorage`, clave `kairos:token`) y no sale en las copias. Lo que se sube, y nada más (`Core.kairosPayload`):
+
+```js
+{ app: 'Glossa', formato: 1, version, generado: ISO,
+  idiomas: { pl: 'Polaco', la: 'Latín', … },
+  tramos: [{ idioma: 'pl', actividad: 'lec', inicio: ISO, fin: ISO, segundos: 840 }],   // los últimos 60 días
+  porDia: { pl: { 'AAAA-MM-DD': segundos } } }                                         // ídem
+```
+
+Un rato es lo que cuenta el tiempo de estudio (de 15 en 15 s, con la app delante y algún toque en los últimos 2 min), con el primer y el último cuarto de minuto contados: `segundos` son los mismos que suman los minutos del día. Uno que sigue al anterior (mismo idioma y actividad, menos de 30 s entre medias) se junta con él (`Core.addTramo`). Se guardan en el documento `ratos` (60 días).
 
 Documentos: `perfil` (con `cursos[c].estado` en curso / en pausa, `inicio`, `abierto` y `ajustes.minutos[c]`), `<c>` (lecciones y lecturas hechas, minutos, errores; además `prog`: paso y ejercicio de cada lección a medias, `ejs`: ejercicios por día `{n, ok}`, `fallos`: ejercicios fallados), `<c>-tarjetas`, `<c>-propias`, `<c>-generadas` y `<c>-niveles` (unidades de los niveles 2 y 3: `{u: {n2u1: {plan, lecciones, lecturas}}}`, ids `<c>-n2u1-1` y `<c>-n2u1-r1`).
 

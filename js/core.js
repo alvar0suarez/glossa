@@ -391,8 +391,57 @@
     return undefined;
   }
 
+  // ---------- Los ratos de estudio, para Kairós ----------
+  // Un rato: {c: curso, k: actividad, i: inicio y f: fin (ms), s: segundos estudiados de verdad, los mismos que
+  // suman los minutos del día}. Kairós, el calendario del dueño, los pinta a su hora con su idioma: «a esa hora,
+  // ese día, estaba con el polaco». Uno que sigue al anterior (mismo curso y actividad, menos de 30 s entre
+  // medias) se junta con él: así la lista se queda corta y cada rato dice de qué hora a qué hora estuviste.
+  const JUNTAR_MS = 30000;
+  function addTramo(lista, t, ahoraMs, dias) {
+    let out = Array.isArray(lista) ? lista.slice() : [];
+    const s = Math.round(Number(t && t.s) || 0), i = Number(t && t.i), f = Number(t && t.f);
+    if (t && t.c && t.k && s > 0 && Number.isFinite(i) && Number.isFinite(f) && f >= i) {
+      const u = out[out.length - 1];
+      if (u && u.c === t.c && u.k === t.k && i >= u.i && i - u.f <= JUNTAR_MS) out[out.length - 1] = { c: u.c, k: u.k, i: u.i, f: Math.max(u.f, f), s: u.s + s };
+      else out.push({ c: t.c, k: t.k, i, f, s });
+    }
+    const corte = ahoraMs - (dias || 60) * DAY_MS;
+    out = out.filter(x => x && x.f >= corte);
+    return out;
+  }
+  // Lo que Glossa publica para Kairós, y nada más: los ratos (cuándo y en qué idioma) y los segundos de cada
+  // día por idioma, de los últimos `dias`. Ni tarjetas, ni errores, ni conversaciones.
+  function kairosPayload(o) {
+    const ahoraMs = o.ahoraMs, dias = o.dias || 60, corte = ahoraMs - dias * DAY_MS, desdeDia = localDateStr(new Date(corte));
+    const porDia = {};
+    for (const c of Object.keys(o.porCurso || {})) {
+      const min = o.porCurso[c] || {};
+      for (const d of Object.keys(min).sort()) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < desdeDia) continue;
+        const seg = Object.values(min[d] || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+        if (seg > 0) (porDia[c] = porDia[c] || {})[d] = Math.round(seg);
+      }
+    }
+    return {
+      app: 'Glossa', formato: 1, version: o.version || '', generado: new Date(ahoraMs).toISOString(),
+      idiomas: Object.assign({}, o.nombres || {}),
+      tramos: (o.tramos || []).filter(t => t.f >= corte).map(t => ({
+        idioma: t.c, actividad: t.k, inicio: new Date(t.i).toISOString(), fin: new Date(t.f).toISOString(), segundos: Math.round(t.s)
+      })),
+      porDia
+    };
+  }
+  // Base64 de un texto en UTF-8 (la API de GitHub lo pide así): btoa a pelo revienta con «ł» o «ἀ».
+  function base64Utf8(texto) {
+    const bytes = new TextEncoder().encode(String(texto));
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+
   const api = { DAY_MS, localDateStr, dayNum, dayStr, todayNum, weekOf, weekRange, dayLabel, schedule, intervalLabel,
     tokenizeLatin, latinWordToSpanish, latinToSpanish, greekToSpanish, modernizeLatin, stripMacrons, normKey, foldKey, words, normSentence,
-    shuffle, hash, wordCount, lev, similarity, bestMatch, typedMatch, dictForm, spokenText, soundKey, sameSound, senses, shareSense, extractJSON };
+    shuffle, hash, wordCount, lev, similarity, bestMatch, typedMatch, dictForm, spokenText, soundKey, sameSound, senses, shareSense, extractJSON,
+    addTramo, kairosPayload, base64Utf8 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);

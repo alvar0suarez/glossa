@@ -103,6 +103,8 @@
     if (/-propias$/.test(k)) return { c: {} };
     if (/-generadas$/.test(k)) return { l: [] };
     if (/-niveles$/.test(k)) return { u: {} };
+    // Los ratos de estudio con su hora, de todos los idiomas, para Kairós (Core.addTramo).
+    if (k === 'ratos') return { t: [] };
     return { lec: {}, lee: {}, min: {}, ctrl: {}, err: [], par: { ultima: '', n: 0 }, prog: {}, ejs: {}, fallos: {} };
   }
   const P = () => ST.doc('perfil');
@@ -298,7 +300,8 @@
   }
 
   // ---------------- Tiempo de estudio ----------------
-  const ACT = { kind: null, c: 'pl', acc: 0, touch: Date.now() };
+  // `desde` y `hasta`: el primer y el último cuarto de minuto que se contaron, para saber CUÁNDO (Kairós).
+  const ACT = { kind: null, c: 'pl', acc: 0, touch: Date.now(), desde: 0, hasta: 0 };
   const touch = () => { ACT.touch = Date.now(); };
   function addSeconds(c, kind, s) {
     const m = L(c).min, d = todayStr();
@@ -306,9 +309,21 @@
     m[d][kind] = Math.max(0, (m[d][kind] || 0) + Math.round(s));
     ST.mark(c);
   }
-  function commitAct() { if (ACT.kind && ACT.acc > 0) { addSeconds(ACT.c, ACT.kind, ACT.acc); ACT.acc = 0; } }
+  function commitAct() {
+    if (!ACT.kind || ACT.acc <= 0) return;
+    addSeconds(ACT.c, ACT.kind, ACT.acc);
+    const r = ST.doc('ratos');
+    r.t = K.addTramo(r.t, { c: ACT.c, k: ACT.kind, i: ACT.desde || ACT.hasta - ACT.acc * 1000, f: ACT.hasta || Date.now(), s: ACT.acc }, Date.now(), 60);
+    ST.mark('ratos');
+    ACT.acc = 0;
+  }
   function setAct(kind) { if (ACT.kind === kind && ACT.c === ui.course) return; commitAct(); ACT.kind = kind; ACT.c = ui.course; touch(); }
-  setInterval(() => { if (ACT.kind && document.visibilityState === 'visible' && Date.now() - ACT.touch < 120000) ACT.acc += 15; }, 15000);
+  setInterval(() => {
+    if (!ACT.kind || document.visibilityState !== 'visible' || Date.now() - ACT.touch >= 120000) return;
+    const t = Date.now();
+    if (!ACT.acc) ACT.desde = t - 15000;
+    ACT.acc += 15; ACT.hasta = t;
+  }, 15000);
   setInterval(() => { if (ACT.acc >= 180) commitAct(); }, 60000);
   // kind: una clave ('lec'), varias (['aud', 'esc']) o nada (todo el día)
   function minutes(c, kind, dayS) {
@@ -325,6 +340,23 @@
     while (n < 400 && tot(K.dayStr(d)) >= 20) { n++; d--; }
     return n;
   }
+
+  // ---------------- Para Kairós ----------------
+  // Lo que se sube (Core.kairosPayload: los ratos y los segundos de cada día, nada más) y su huella: si no ha
+  // cambiado nada desde la última vez, no se sube. `forzar`: el botón «Subir ahora».
+  const KA = window.Kairos;
+  function payloadKairos() {
+    const porCurso = {}, nombres = {};
+    for (const co of ACTIVE) { porCurso[co.id] = L(co.id).min; nombres[co.id] = co.nombre; }
+    return K.kairosPayload({ tramos: ST.doc('ratos').t, porCurso, nombres, ahoraMs: Date.now(), dias: 60, version: VERSION });
+  }
+  function publicarKairos(forzar) {
+    if (!KA || !KA.listo()) return Promise.resolve(false);
+    const pay = payloadKairos();
+    const huella = K.hash(JSON.stringify([pay.tramos, pay.porDia]));
+    return KA.publicar(pay, huella, forzar).then(ok => { if (ui.view === 'ajustes') render(); return ok; });
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') { commitAct(); publicarKairos(false); } }, 15 * 60 * 1000);
 
   // ---------------- Resultados de ejercicios ----------------
   function logEx(c, ok) {
@@ -2158,6 +2190,7 @@
       <div class="field-row"><label class="field"><span>Modelo principal</span><input type="text" data-set="ia.modelo" value="${esc(a.ia.modelo)}" spellcheck="false"></label><label class="field"><span>Modelo rápido</span><input type="text" data-set="ia.rapido" value="${esc(a.ia.rapido)}" spellcheck="false"></label></div>
       <div class="row-btns"><button class="btn" data-act="ia-test" ${aiReady() ? '' : 'disabled'}>Probar la clave</button><span class="small ${/^Funciona/.test(ui.iaTest) ? 'okmsg' : 'muted'}">${esc(ui.iaTest)}</span></div>
       <p class="hint">La clave se crea en la consola de Claude (platform.claude.com), en «API Keys»; el saldo se carga en «Billing».</p></section>`;
+    h += vKairos();
     h += `<section class="card form"><h2>Tus datos</h2><p class="muted small">Tu progreso vive en este móvil. Haz una copia de vez en cuando${p.ui.ultimaCopia ? ` (la última, el ${esc(p.ui.ultimaCopia)})` : ''}.</p>
       <div class="row-btns"><button class="btn" data-act="backup-save">Guardar copia</button><label class="btn ghost filebtn">Restaurar copia<input type="file" accept="application/json,.json,text/plain" data-act="backup-load" hidden></label></div>
       ${G(ui.course).l.length ? `<button class="btn ghost small" data-act="gen-clear">Borrar tus lecturas de ${esc(lower(ui.course))} (${G(ui.course).l.length})</button>` : ''}
@@ -2168,6 +2201,19 @@
       <button class="btn ghost small" data-act="check-update">Buscar actualizaciones</button>
       <details class="tech" data-keep><summary>Información técnica</summary><p class="muted small">Pantalla ${(window.screen && screen.width) || '?'}×${(window.screen && screen.height) || '?'} · página ${window.innerWidth} px · escala ${window.visualViewport ? visualViewport.scale.toFixed(2) : '?'} · ampliación ${WIDE_Q.zoom}</p></details></section>`;
     return h + '</div>';
+  }
+  function vKairos() {
+    if (!KA) return '';
+    const est = KA.estado(), listo = KA.listo();
+    const cuando = est && est.at ? new Date(est.at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    const linea = !KA.token() ? 'Sin token, no se sube nada.' : !KA.repoValido() ? 'El repo se escribe así: usuario/nombre.'
+      : est ? (est.ok ? `Subido el ${cuando}.` : `${est.msg} (${cuando})`) : 'Aún no se ha subido nada.';
+    return `<section class="card form" data-kairos="${listo ? 'listo' : 'no'}"><h2>Kairós</h2>
+      <p class="muted small">Para que Kairós, tu calendario, ponga a su hora qué idioma estudiaste, Glossa sube cada rato que estudias (el idioma, la actividad y de qué hora a qué hora) a un repo <strong>privado</strong> tuyo de GitHub. Nada más: ni tus tarjetas, ni tus errores, ni tus conversaciones. Sube al salir de la app.</p>
+      <label class="field"><span>Repo privado</span><input type="text" data-set="kairos.repo" value="${esc(KA.repo())}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(KA.REPO)}"></label>
+      <label class="field"><span>Token de GitHub (solo ese repo, «Contents: Read and write»)</span><input type="password" data-set="kairos.token" value="${esc(KA.token())}" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+      <div class="row-btns"><button class="btn" data-act="kairos-subir" ${listo ? '' : 'disabled'}>Subir ahora</button><span class="small ${est && est.ok ? 'okmsg' : 'muted'}" data-kairos-estado>${esc(linea)}</span></div>
+      <p class="hint">El token se guarda solo en este móvil y nunca sale en las copias de seguridad.</p></section>`;
   }
   function setSetting(path, el) {
     const p = P(), a = p.ajustes;
@@ -2189,6 +2235,8 @@
     else if (path === 'ia.key') { a.ia.key = String(v).trim(); ui.iaTest = ''; rerender = true; }
     else if (path === 'ia.modelo') a.ia.modelo = String(v).trim() || 'claude-sonnet-5-5';
     else if (path === 'ia.rapido') a.ia.rapido = String(v).trim() || 'claude-haiku-5-5';
+    else if (path === 'kairos.repo' && KA) { KA.setRepo(v); render(); return; }
+    else if (path === 'kairos.token' && KA) { KA.setToken(v); render(); if (KA.listo()) publicarKairos(true); return; }
     ST.mark('perfil');
     if (rerender) render();
   }
@@ -2220,7 +2268,7 @@
   // ---------------- Eventos ----------------
   document.addEventListener('pointerdown', touch, { passive: true });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { commitAct(); drillStop(); ST.flush(); updateNow(window.__swReg); }
+    if (document.visibilityState === 'hidden') { commitAct(); drillStop(); ST.flush(); updateNow(window.__swReg); publicarKairos(false); }
     else { UPD.since = Date.now(); UPD.touched = false; if (window.__swReg) window.__swReg.update().catch(() => {}); }
   });
   window.addEventListener('pagehide', () => { commitAct(); ST.flush(); });
@@ -2529,6 +2577,7 @@
           .then(() => { ui.iaTest = 'Funciona.'; }).catch(err => { ui.iaTest = AI.message(err); }).finally(() => { if (ui.view === 'ajustes') render(); });
         break;
       }
+      case 'kairos-subir': commitAct(); publicarKairos(true); break;
       case 'backup-save': saveBackup(); break;
     }
   }
@@ -2586,6 +2635,8 @@
     route();
     registerSW();
     ST.persist().then(ok => { ui.persist = ok ? 'El navegador no borrará tus datos.' : ''; if (ui.view === 'ajustes') render(); });
+    // Lo que no llegó a subirse la última vez (sin red al salir), en cuanto se abre.
+    setTimeout(() => publicarKairos(false), 4000);
   }
   boot();
 })();
