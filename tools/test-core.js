@@ -85,4 +85,34 @@ eq(C.sameSound('it', 'anno', 'hanno'), true, 'suena igual: anno hanno');
 eq(C.shareSense('justicia; juicio; castigo', 'justicia'), 'justicia', 'sentido compartido');
 eq(C.shareSense('Sí, por favor.', 'Más despacio, por favor.'), '', 'frases distintas');
 eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el paréntesis distingue');
+// los ratos de estudio, para Kairós: cada uno con su curso y su hora; seguidos de lo mismo se juntan
+{
+  const H = 3600000, base = Date.UTC(2026, 11, 1, 8, 0, 0), ahora = base + 4 * H;
+  let r = C.addTramo([], { c: 'pl', k: 'lec', i: base, f: base + 180000, s: 180 }, ahora, 60);
+  r = C.addTramo(r, { c: 'pl', k: 'lec', i: base + 195000, f: base + 375000, s: 180 }, ahora, 60);
+  eq(r.length, 1, 'ratos: uno seguido del otro se juntan');
+  eq(r[0].s, 360, 'ratos: juntos suman los segundos');
+  eq(r[0].f, base + 375000, 'ratos: y acaban donde acaba el segundo');
+  r = C.addTramo(r, { c: 'pl', k: 'tar', i: base + 380000, f: base + 560000, s: 180 }, ahora, 60);
+  eq(r.length, 2, 'ratos: otra actividad es otro rato');
+  r = C.addTramo(r, { c: 'la', k: 'tar', i: base + 565000, f: base + 745000, s: 180 }, ahora, 60);
+  eq(r.length, 3, 'ratos: otro idioma es otro rato');
+  r = C.addTramo(r, { c: 'la', k: 'tar', i: base + 2 * H, f: base + 2 * H + 60000, s: 60 }, ahora, 60);
+  eq(r.length, 4, 'ratos: tras más de 30 s fuera, otro rato');
+  eq(C.addTramo(r, { c: 'la', k: 'tar', i: base, f: base, s: 0 }, ahora, 60).length, 4, 'ratos: sin segundos no hay rato');
+  eq(C.addTramo(r, { c: 'la', k: 'tar', i: base + 9000, f: base, s: 30 }, ahora, 60).length, 4, 'ratos: un fin antes del inicio no vale');
+  eq(C.addTramo(r, null, ahora + 61 * 24 * H, 60).length, 0, 'ratos: lo de hace más de 60 días se suelta');
+  const pay = C.kairosPayload({
+    tramos: r, ahoraMs: ahora, dias: 60, version: '7', nombres: { pl: 'Polaco', la: 'Latín' },
+    porCurso: { pl: { '2026-12-01': { lec: 360, tar: 180 }, '2026-01-01': { lec: 600 }, 'roto': { lec: 5 } }, la: { '2026-12-01': { tar: 0 } } }
+  });
+  eq(pay.app, 'Glossa', 'kairós: es de Glossa');
+  eq(pay.tramos.length, 4, 'kairós: van los ratos');
+  eq(pay.tramos[0].idioma + ' ' + pay.tramos[0].inicio + ' ' + pay.tramos[0].segundos, 'pl 2026-12-01T08:00:00.000Z 360', 'kairós: cada rato con su idioma, su hora y sus segundos');
+  eq(JSON.stringify(pay.porDia), '{"pl":{"2026-12-01":540}}', 'kairós: los segundos de cada día, sin lo viejo ni lo roto ni los ceros');
+  eq(pay.idiomas.pl, 'Polaco', 'kairós: el nombre de cada idioma');
+  eq(Object.keys(pay).sort().join(','), 'app,formato,generado,idiomas,porDia,tramos,version', 'kairós: nada más (ni tarjetas, ni errores, ni conversaciones)');
+  eq(Buffer.from(C.base64Utf8('Dzień dobry · ἀρετή'), 'base64').toString('utf8'), 'Dzień dobry · ἀρετή', 'kairós: base64 en UTF-8');
+}
+console.log(fails ? fails + ' FALLOS' : 'ratos: todo bien');
 process.exit(fails ? 1 : 0);
