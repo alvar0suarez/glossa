@@ -122,10 +122,13 @@ for (const co of ACTIVE) {
   console.log(`${co.id} · semanas ${data.semanas.map(s => s.n).join(',')} · lecciones ${nl} · tarjetas ${nv} · lecturas ${nr}`);
 }
 
-// Plan express (courses/<curso>-express.js → CONTENT.<curso>.express): una lección por día, ids <curso>x-<día>, días
-// seguidos del 1 al último sin huecos, semanas con meta, controles y sesión con ella; frases sin repetir dentro del plan
-// (con el curso sí pueden coincidir: entonces son la misma tarjeta). Los ratos del día (`bloques`) suman los minutos
-// del plan y sus tareas, los del rato; cada tarea cuenta con una actividad de Glossa que está en el rato.
+// Plan express (courses/<curso>-express.js → CONTENT.<curso>.express, de cualquier idioma): una lección por día, ids
+// <curso>x-<día>, días seguidos del 1 al último sin huecos, semanas con meta y controles (con escena y hablar si un rato
+// tiene conversación, con escucha si tiene escucha nativa, y en el polaco, con la sesión con ella); frases sin repetir
+// dentro del plan (con el curso sí pueden coincidir: entonces son la misma tarjeta). Los ratos del día (`bloques`)
+// suman los minutos del plan y sus tareas, los del rato; cada tarea cuenta con una actividad de Glossa que está en el
+// rato. Lo que es solo de ese plan (`textos`, `ultimo`, `nivelIA`, y en cada rato `rutina`, `hora` y `detalle`) es
+// opcional, y si está, bien hecho.
 const ymd = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const ACTIVIDADES = ['lec', 'rep', 'aud', 'esc', 'con', 'par', 'hab', 'lee'];
 const VISTAS = ['leccion', 'repasar', 'drill', 'escucha', 'chat', 'grabar', 'pareja', 'ejercicios'];
@@ -141,11 +144,33 @@ function checkBloques(f, x) {
     for (const t of b.tareas) if (!Array.isArray(t) || t.length !== 4 || (b.act || []).indexOf(t[0]) < 0 || !str(t[1]) || !(t[2] > 0) || VISTAS.indexOf(t[3]) < 0) bad(at, 'tarea mal hecha (actividad del rato, nombre, minutos, vista):', JSON.stringify(t));
     const suma = b.tareas.reduce((a, t) => a + (Number(t[2]) || 0), 0);
     if (suma !== b.min) bad(at, `sus tareas suman ${suma} minutos y el rato tiene ${b.min}`);
+    if (b.rutina !== undefined && !str(b.rutina)) bad(at, 'rutina: el nombre de su rutina en Kairós');
+    if (b.hora !== undefined && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(b.hora)) bad(at, 'hora: «9:45», «21:30»…', JSON.stringify(b.hora));
+    if (b.detalle !== undefined && !str(b.detalle)) bad(at, 'detalle: lo que se hace en el rato, en una frase');
   }
   const todas = [].concat(...x.bloques.map(b => b.act || []));
   if (new Set(todas).size !== todas.length) bad(f, 'una actividad cuenta en dos ratos', JSON.stringify(todas));
   const total = x.bloques.reduce((a, b) => a + (Number(b.min) || 0), 0);
   if (total !== x.minutos) bad(f, `los ratos suman ${total} minutos y el plan dice ${x.minutos}`);
+}
+// Lo que es solo de un plan (planTexto, queBloque y planNivelIA en js/app.js): opcional, y si está, de la forma que lee
+// la app. Un texto que falta no es un error: la app dice lo general.
+const TEXTOS = { faltan: 1, hoy: 2, despues: 1, intro: 3, terminado: 1, atraso: 1, lecFin: 1, solo: 1, ajustes: 1, interruptor: 1 };
+function checkPropio(f, x) {
+  if (x.textos !== undefined) {
+    if (!x.textos || typeof x.textos !== 'object') bad(f, 'textos: un objeto');
+    else for (const k of Object.keys(x.textos)) {
+      const v = x.textos[k], n = TEXTOS[k];
+      if (!n) bad(f, `textos.${k}: la app no lo usa (usa ${Object.keys(TEXTOS).join(', ')})`);
+      else if (n === 1 ? !str(v) : !Array.isArray(v) || !v.length || v.length > n || v.some(t => !str(t))) bad(f, `textos.${k}: ${n === 1 ? 'una frase' : `una lista de hasta ${n} frases`}`);
+    }
+  }
+  if (x.ultimo !== undefined) {
+    const u = x.ultimo || {}, ids = (x.bloques || []).map(b => b.id);
+    if (u.sin !== undefined && (!Array.isArray(u.sin) || u.sin.some(id => ids.indexOf(id) < 0) || u.sin.length >= ids.length)) bad(f, 'ultimo.sin: los ratos que no hay el último día (no todos)', JSON.stringify(u.sin));
+    for (const k of ['que', 'nota']) if (u[k] !== undefined && (!u[k] || typeof u[k] !== 'object' || Object.keys(u[k]).some(id => ids.indexOf(id) < 0 || !str(u[k][id])))) bad(f, `ultimo.${k}: una frase por rato`, JSON.stringify(u[k]));
+  }
+  if (x.nivelIA !== undefined && (!str(x.nivelIA) || x.nivelIA.indexOf('{dia}') < 0)) bad(f, 'nivelIA: lo que se le dice a Claude, con {dia}');
 }
 for (const co of ACTIVE) {
   const f = `courses/${co.id}-express.js`;
@@ -156,7 +181,12 @@ for (const co of ACTIVE) {
   if (!str(x.id) || !str(x.titulo) || !str(x.lema) || !ymd(x.desde) || !ymd(x.hasta) || !(x.dias > 0) || !(x.minutos > 0)) { bad(f, 'cabecera del plan incompleta (id, titulo, lema, desde, hasta, dias, minutos)'); continue; }
   if (C.dayNum(x.hasta) - C.dayNum(x.desde) + 1 !== x.dias) bad(f, `dias (${x.dias}) no cuadra con ${x.desde} … ${x.hasta}`);
   checkBloques(f, x);
+  checkPropio(f, x);
+  // la app solo lo ve si index.html lo carga, y después del curso (que es el que crea CONTENT.<curso>)
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), iCurso = html.indexOf(`src="courses/${co.id}.js"`), iPlan = html.indexOf(`src="${f}"`);
+  if (iPlan < 0 || iPlan < iCurso) bad(f, `index.html tiene que cargarlo (<script src="${f}">) después de courses/${co.id}.js`);
   if (!Array.isArray(x.semanas) || !x.semanas.length) { bad(f, 'plan sin semanas'); continue; }
+  const tareas = [].concat(...(x.bloques || []).map(b => b.tareas || [])), hay = a => tareas.some(t => t[0] === a);
   const ids = new Set(), vseen = new Map(), dias = new Set(); let nl = 0, nv = 0, ne = 0, prev = 0;
   for (const s of window.CONTENT[co.id].semanas) for (const l of s.lecciones || []) ids.add(l.id);
   x.semanas.forEach((s, i) => {
@@ -165,7 +195,8 @@ for (const co of ACTIVE) {
     if (!Array.isArray(s.dias) || s.dias.length !== 2 || !(s.dias[0] === prev + 1) || !(s.dias[1] >= s.dias[0])) bad(where, 'dias debe ser [primero, último] y seguir a la semana anterior', JSON.stringify(s.dias));
     prev = Array.isArray(s.dias) ? s.dias[1] : prev;
     if (!str(s.titulo) || !str(s.meta)) bad(where, 'falta titulo o meta');
-    if (!/^[a-z]+$/.test(s.escena || '') || !str(s.escucha) || !str(s.hablar)) bad(where, 'falta escena (la de la conversación), escucha o hablar');
+    if (hay('con') && (!/^[a-z]+$/.test(s.escena || '') || !str(s.hablar))) bad(where, 'un rato tiene conversación: falta escena (la de la conversación) o hablar');
+    if (hay('esc') && !str(s.escucha)) bad(where, 'un rato tiene escucha nativa: falta escucha (qué escuchar esta semana)');
     if (!Array.isArray(s.controles) || !s.controles.length || s.controles.some(t => !str(t))) bad(where, 'controles debe ser una lista de frases');
     if (co.id === 'pl') checkPareja(where, s.n, s.pareja);
     if (!Array.isArray(s.lecciones) || !s.lecciones.length) { bad(where, 'sin lecciones'); return; }

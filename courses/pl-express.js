@@ -10,17 +10,45 @@ window.CONTENT.pl.express = {
   titulo: 'Plan Nochebuena',
   lema: '20 días, una hora y cuarto al día en tres ratos: lo que vas a decir y a oír en Navidad',
   desde: '2026-12-05', hasta: '2026-12-24', dias: 20, minutos: 75,
+  // Lo que Hoy, Ajustes y el informe dicen de este plan con sus palabras (planTexto en js/app.js; un plan que no las
+  // trae dice lo general). {ella}: el nombre de tu chica.
+  textos: {
+    faltan: 'para Nochebuena con la familia de {ella}',
+    hoy: ['Hoy es Nochebuena.', 'En el viaje, la chuleta del día 20 y escuchar y repetir; al llegar, a disfrutar. Wesołych Świąt!'],
+    despues: 'Pasada la Nochebuena: repasa lo que usaste y, cuando quieras, vuelve al curso.',
+    intro: ['Tu plan hasta Nochebuena.', '20 días, una hora y cuarto al día en tres ratos, solo polaco. Por la mañana, una lección de 15 minutos con 5 a 10 frases que vas a decir u oír de verdad, con cómo suenan escritas a la española (la sílaba en MAYÚSCULAS es la fuerte), y 10 de tarjetas. Durante el día, 20 minutos de escuchar. Por la noche, 30 de hablar.',
+      'Mientras dure, Hoy solo te pone polaco; latín, griego e italiano siguen donde los dejaste. Se apaga en Ajustes.'],
+    terminado: '¡Plan terminado! Sigue con las tarjetas y el audio para que no se te olvide, y repasa la chuleta del día 20 antes de la cena.',
+    atraso: 'Haz dos al día (son de 15 minutos) hasta ponerte al día; si vas justo, las de repaso (días 7 y 14) se pueden saltar.',
+    lecFin: 'Plan terminado: repasa la chuleta del día 20',
+    solo: 'Hasta Nochebuena, solo polaco',
+    ajustes: 'una hora y cuarto al día (75 minutos) en tres ratos: por la mañana, la lección y las tarjetas; durante el día, escuchar; por la noche, hablar. Solo polaco.',
+    interruptor: 'Plan express encendido: Hoy solo enseña polaco, con la lección del día (se apaga solo una semana después de Nochebuena)'
+  },
+  // El último día (el 24) llega por la tarde, casi a la hora de la cena: no hay rato de noche (la cena es la noche) y
+  // durante el día, en el viaje, la chuleta.
+  ultimo: {
+    sin: ['noche'],
+    que: { dia: 'En el viaje: escuchar y repetir la chuleta' },
+    nota: { noche: 'Esta noche, la cena de verdad: lo que has practicado, en la mesa.' }
+  },
+  // Lo que se le dice a Claude en la conversación mientras dura el plan ({dia}: el día por el que vas).
+  nivelIA: 'Está en el día {dia} de un plan exprés de 20 días para la Nochebuena: aprende frases hechas (saludar, presentarse, la mesa, brindar, felicitar), casi sin gramática; es principiante absoluto (A0-A1). Usa las frases del plan tal cual y no le pidas formas que no conoce.',
   // Los tres ratos de cada día. `tareas`: [actividad, nombre, minutos, vista]; la actividad es la clave con la que
   // Glossa cuenta el tiempo (lec lección, rep tarjetas y ejercicios, aud escuchar y repetir, esc escucha nativa, hab
   // grabarte, con conversación con Claude). `act`: todo lo que cuenta en ese rato (por la noche, también la sesión
   // con ella, par). Kairós pone cada rato en tu agenda con lo que toca ese día y lo da por hecho cuando llevas
-  // `listo` minutos (planKairos, en js/app.js).
+  // `listo` minutos (planKairos, en js/app.js). Para «Tu plan de estudio» de Kairós, cómo se llama la rutina de
+  // cada rato (`rutina`), a qué hora va (`hora`, si tiene) y lo que se hace en él (`detalle`).
   bloques: [
     { id: 'manana', titulo: 'Por la mañana', que: 'Lección y tarjetas', min: 25, listo: 20, act: ['lec', 'rep'],
+      rutina: 'Lección y tarjetas de polaco', hora: '9:45', detalle: 'la lección del día y las tarjetas',
       tareas: [['lec', 'Lección del día', 15, 'leccion'], ['rep', 'Tarjetas', 10, 'repasar']] },
     { id: 'dia', titulo: 'Durante el día', que: 'Escuchar', min: 20, listo: 15, act: ['aud', 'esc'],
+      rutina: 'Escuchar polaco', detalle: 'escuchar y repetir (vale andando) y escucha nativa',
       tareas: [['aud', 'Escuchar y repetir', 10, 'drill'], ['esc', 'Escucha nativa', 10, 'escucha']] },
     { id: 'noche', titulo: 'Por la noche', que: 'Hablar', min: 30, listo: 25, act: ['con', 'hab', 'par'],
+      rutina: 'Hablar polaco', hora: '21:30', detalle: 'conversación con Claude y grabarte; con ella, cuando podáis',
       tareas: [['con', 'Conversación', 20, 'chat'], ['hab', 'Repite y grábate', 10, 'grabar']] }
   ],
   semanas: [
