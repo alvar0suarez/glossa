@@ -165,7 +165,9 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
       fallos: { 'card:plx-1:0:decir': { n: 3, d: '2026-12-09', q: 'Gracias', a: 'Dziękuję.', x: 'dzienkuje' }, 'ex:plx-2#1': { n: 1, d: '2026-12-08', q: '¿Qué?', a: 'Co?' } },
       min: { '2026-12-09': { lec: 600, rep: 300 }, '2026-12-01': { lec: 120 }, '2026-10-01': { lec: 60 } },
       err: [{ d: '2026-12-08', dijiste: 'Ja jestem', mejor: 'Jestem', exp: 'Sin «ja».', src: 'Conversación' }],
-      hist: [{ t: ahora - 60000, k: 'card:plx-1:0:decir', ty: 'decir', ok: 0, x: 'dzienkuje', q: 'Gracias', a: 'Dziękuję.', m: 'voz', s: 'mezcla' }, { t: ahora, k: 'ex:plx-2#1', ty: 'oir', ok: 1 }, null],
+      hist: [{ t: ahora - 60000, k: 'card:plx-1:0:decir', ty: 'decir', ok: 0, x: 'dzienkuje', q: 'Gracias', a: 'Dziękuję.', m: 'voz', s: 'mezcla', ms: 6240, p: 40 }, { t: ahora, k: 'ex:plx-2#1', ty: 'oir', ok: 1 }, null,
+        { t: ahora, k: 'frase:dzień dobry', ty: 'drill', ok: 1, s: 'audio', m: 'voz', p: 0, a: 'Dzień dobry!', x: 'jeden' }],
+      pron: { 'dzień dobry': { t: 'Dzień dobry!', n: 2, ok: 1, s: 100, u: 0, d: '2026-12-10', x: 'jeden' }, 'dziękuję': { t: 'Dziękuję.', n: 3, ok: 1, s: 150, u: 40, d: '2026-12-09', x: 'dzienkuje' }, roto: null, 'tak': { t: 'Tak.', n: 0 }, 'nie': { t: 'Nie.', n: 1, ok: 0, s: 20, u: 20 } },
       par: { ultima: '2026-12-08', n: 2 }, ctrl: {}
     }]
   });
@@ -182,7 +184,12 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
   eq(JSON.stringify(pl.repasos['2026-12-09']), '{"n":5,"otraVez":1,"dificil":1,"bien":2,"facil":1}', 'aprendizaje: cómo puntúas las tarjetas');
   eq(pl.fallos[0].tipo + ' ' + pl.fallos[0].veces + ' ' + pl.fallos[0].dijiste, 'dilo 3 dzienkuje', 'aprendizaje: fallos con lo que dijiste');
   eq(pl.fallos[1].tipo, 'lección', 'aprendizaje: fallo de una lección');
-  eq(pl.intentos.length + ' ' + pl.intentos[0].dijiste + ' ' + pl.intentos[0].como + ' ' + pl.intentos[1].ok, '2 dzienkuje voz true', 'aprendizaje: intentos');
+  eq(pl.intentos.length + ' ' + pl.intentos[0].dijiste + ' ' + pl.intentos[0].como + ' ' + pl.intentos[1].ok, '3 dzienkuje voz true', 'aprendizaje: intentos');
+  eq(pl.intentos[0].segundos + ' ' + pl.intentos[0].parecido + ' ' + ('segundos' in pl.intentos[1]) + ' ' + ('parecido' in pl.intentos[1]), '6.2 40 false false', 'aprendizaje: lo que tardaste y cuánto se parecía');
+  eq([pl.intentos[2].tipo, pl.intentos[2].donde, pl.intentos[2].parecido, pl.intentos[2].dijiste].join(' | '), 'dilo de oído | audio | 0 | jeden', 'aprendizaje: lo que oyó el micro en Audio para hablar');
+  eq(pl.pronunciacion.map(x => x.frase + ' ' + x.intentos + '/' + x.bien + ' ' + x.media + ' ' + x.ultima + ' ' + (x.dijiste || '')).join(' · '),
+    'Nie. 1/0 20 20  · Dziękuję. 3/1 50 40 dzienkuje · Dzień dobry! 2/1 50 0 jeden', 'aprendizaje: pronunciación por frase, de la peor a la mejor (y a igual nota, la más intentada)');
+  eq(pl.pronunciacion[0].fecha, null, 'aprendizaje: pronunciación sin fecha');
   eq(pl.minutos.ultimos7 + ' ' + pl.minutos.ultimos14 + ' ' + pl.minutos.total, '15 17 18', 'aprendizaje: minutos');
   eq(Object.keys(pl.minutos.porDia).join(','), '2026-12-01,2026-12-09', 'aprendizaje: minutos por día, 60 días');
   eq(pl.resumen.diasConEstudio14 + ' ' + pl.resumen.aciertos7 + ' ' + pl.resumen.fallosAbiertos, '2 70 2', 'aprendizaje: resumen');
@@ -203,8 +210,10 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
   eq(JSON.stringify(T({ a: ['Ania'], b: { c: 'Ewa', n: 3 } }, P3)), '{"a":["[ella]"],"b":{"c":"[familia]","n":3}}', 'tachar: a cualquier profundidad');
   eq(T('Ania', [['', '[tú]'], ['A', '[x]']]), 'Ania', 'tachar: sin nombres no hace nada');
   const pay2 = C.aprendizajePayload({ hoy: '2026-12-10', ahoraMs: Date.parse('2026-12-10T18:00:00Z'), tachar: [['Ania', '[ella]']],
-    idiomas: [{ id: 'pl', nombre: 'Polaco', hist: [{ t: Date.parse('2026-12-10T17:00:00Z'), k: 'x', ty: 'decir', ok: false, x: 'Kocham Anię', a: 'Kocham cię' }], err: [{ dijiste: 'Ania jest ladna', mejor: 'Ania jest ładna' }] }] });
+    idiomas: [{ id: 'pl', nombre: 'Polaco', hist: [{ t: Date.parse('2026-12-10T17:00:00Z'), k: 'x', ty: 'decir', ok: false, x: 'Kocham Anię', a: 'Kocham cię' }], err: [{ dijiste: 'Ania jest ladna', mejor: 'Ania jest ładna' }],
+      pron: { 'kocham cię anię': { t: 'Kocham cię, Anię', n: 1, ok: 0, s: 30, u: 30, d: '2026-12-10', x: 'Kocham Ani' } } }] });
   eq(pay2.idiomas.pl.intentos[0].dijiste + ' | ' + pay2.idiomas.pl.correcciones[0].mejor, 'Kocham [ella] | [ella] jest ładna', 'aprendizaje: con los nombres tachados');
+  eq(pay2.idiomas.pl.pronunciacion[0].frase + ' | ' + pay2.idiomas.pl.pronunciacion[0].dijiste, 'Kocham cię, [ella] | Kocham [ella]', 'aprendizaje: también en la pronunciación');
 }
 console.log(fails ? fails + ' FALLOS' : 'ratos: todo bien');
 process.exit(fails ? 1 : 0);

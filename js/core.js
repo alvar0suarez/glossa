@@ -585,7 +585,8 @@
   // ---------- Tu progreso, para que Claude sepa cómo vas (perfil/aprendizaje.json) ----------
   // Todo lo que hace falta para diagnosticar: lecciones, tarjetas (con su estado de repaso), aciertos por día y por
   // tipo de ejercicio, lo que fallas (y qué contestaste), repasos por día y minutos. Ni claves, ni nombres, ni chats.
-  const TIPOS_EJ = { sig: 'significado', inv: 'al revés', oir: 'escucha', hueco: 'completa', orden: 'ordena', decir: 'dilo', corr: 'corrige', mc: 'elige', tarjeta: 'tarjeta' };
+  // drill: Audio para hablar (oyes el español y lo dices); pron: Repite y grábate › Comprobar pronunciación.
+  const TIPOS_EJ = { sig: 'significado', inv: 'al revés', oir: 'escucha', hueco: 'completa', orden: 'ordena', decir: 'dilo', corr: 'corrige', mc: 'elige', tarjeta: 'tarjeta', drill: 'dilo de oído', pron: 'pronuncia' };
   function tipoDeClave(k, t) {
     if (t) return t;
     let m;
@@ -689,9 +690,16 @@
         ejercicios: { aciertos7: { n: n7, ok: ok7, pct: pctOf(n7, ok7) }, aciertos30: { n: n30, ok: ok30, pct: pctOf(n30, ok30) }, porTipo30: sumTipo, porDia },
         fallos,
         correcciones: (x.err || []).map(e => ({ dijiste: e.dijiste || undefined, mejor: e.mejor, explicacion: e.exp || undefined, origen: e.src || undefined, fecha: e.d || undefined, superado: e.dom ? true : undefined })),
-        // lo último que has hecho, en orden: cada ejercicio (y cada tarjeta) con lo que contestaste si fallaste
-        intentos: (x.hist || []).filter(h => h && h.t).slice(-300).map(h => Object.assign({ cuando: new Date(h.t).toISOString(), tipo: TIPOS_EJ[h.ty] || h.ty || '', ok: !!h.ok, clave: h.k || '' },
-          h.x ? { dijiste: h.x } : {}, h.q ? { pregunta: h.q } : {}, h.a ? { respuesta: h.a } : {}, h.m ? { como: h.m } : {}, h.s ? { donde: h.s } : {})),
+        // lo último que has hecho, en orden: cada ejercicio (y cada tarjeta) con lo que contestaste si fallaste, lo que
+        // tardaste (segundos: en las tarjetas, hasta darle la vuelta) y, si lo dijiste en voz alta, cuánto se parecía (0-100)
+        intentos: (x.hist || []).filter(h => h && h.t).slice(-500).map(h => Object.assign({ cuando: new Date(h.t).toISOString(), tipo: TIPOS_EJ[h.ty] || h.ty || '', ok: !!h.ok, clave: h.k || '' },
+          h.x ? { dijiste: h.x } : {}, h.q ? { pregunta: h.q } : {}, h.a ? { respuesta: h.a } : {}, h.m ? { como: h.m } : {}, h.s ? { donde: h.s } : {},
+          h.ms > 0 ? { segundos: Math.round(h.ms / 100) / 10 } : {}, typeof h.p === 'number' ? { parecido: h.p } : {})),
+        // cómo te entiende el micro cada frase, de la peor a la mejor: veces, cuántas bien (≥ 60), la nota media y la
+        // última (0-100), el último día y lo último que oyó cuando no fue perfecto
+        pronunciacion: Object.values(x.pron || {}).filter(p => p && p.t && p.n > 0)
+          .map(p => Object.assign({ frase: p.t, intentos: p.n, bien: p.ok || 0, media: Math.round((p.s || 0) / p.n), ultima: p.u, fecha: p.d || null }, p.x ? { dijiste: p.x } : {}))
+          .sort((a, b) => (a.media - b.media) || (b.intentos - a.intentos) || (a.frase < b.frase ? -1 : 1)),
         minutos: { ultimos7: Math.round(m7 / 60), ultimos14: Math.round(m14 / 60), total: Math.round(mTot / 60), porDia: minDia },
         pareja: x.par ? { sesiones: x.par.n || 0, ultima: x.par.ultima || null } : undefined,
         controles: x.ctrl && Object.keys(x.ctrl).length ? x.ctrl : undefined

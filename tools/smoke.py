@@ -501,13 +501,30 @@ async def main():
             await xp.screenshot(path=f'{SHOTS}/60b_plan_ratos_movil.png', full_page=True)
             await xp.goto(URL + '?prueba#grabar'); await xp.wait_for_timeout(400)
             check('Mam na imię' in await xtext(), 'plan: «Repite y grábate» empieza por el reto de la semana')
+            # lo que oye el micro, frase a frase: «Comprobar pronunciación» lo apunta con su nota
+            await xp.evaluate("window.__stt = 'Dobry wieczór mam na imię'"); await xclick('[data-act="rec-check"]', 400)
+            hp = [h for h in (await xdoc('pl')).get('hist', []) if h.get('ty') == 'pron']
+            check(len(hp) == 1 and hp[0].get('s') == 'grabar' and isinstance(hp[0].get('p'), int) and 0 < hp[0]['p'] < 60 and hp[0].get('x') == 'Dobry wieczór mam na imię'
+                  and hp[0].get('a', '').startswith('Dobry wieczór! Mam na imię') and hp[0].get('q', '').startswith('Tu presentación'),
+                  'plan: «Comprobar pronunciación» apunta lo que oyó, con su nota (%s)' % json.dumps(hp[-1:], ensure_ascii=False)[:200])
             await xp.goto(URL + '?prueba#escucha'); await xp.wait_for_timeout(300)
             check('Esta semana:' in await xtext() and await xp.locator('[data-act="log-esc"][data-m="10"]').count() == 1, 'plan: la escucha nativa dice qué escuchar esta semana y se apunta de 10 en 10')
             await xp.goto(URL + '?prueba#repasar'); await xp.wait_for_timeout(400)
             check(await xp.locator('.flash .flash-pron').count() == 1, 'plan: la tarjeta enseña cómo suena')
             await xp.screenshot(path=f'{SHOTS}/63_plan_tarjeta_movil.png')
+            await xclick('[data-act="flip"]', 250); await xclick('[data-act="grade"][data-g="2"]', 200)
+            ht = [h for h in (await xdoc('pl')).get('hist', []) if h.get('ty') == 'tarjeta']
+            check(bool(ht) and 300 <= (ht[-1].get('ms') or 0) < 120000, 'plan: la tarjeta apunta lo que tardaste en darle la vuelta (%s ms)' % (ht[-1].get('ms') if ht else None))
             await xp.goto(URL + '?prueba#drill'); await xp.wait_for_timeout(400)
             check(await xp.locator('#dpron').count() == 1, 'plan: escuchar y repetir con la pronunciación')
+            await xp.locator('[data-set="escucharme"]').check(); await xp.wait_for_timeout(150)
+            await xp.evaluate("window.__stt = 'Dzień dobry'")
+            await xclick('[data-act="drill-toggle"]', 1500); await xclick('[data-act="drill-toggle"]', 200)
+            hd = [h for h in (await xdoc('pl')).get('hist', []) if h.get('ty') == 'drill']
+            check(len(hd) >= 1 and hd[0].get('s') == 'audio' and hd[0].get('m') == 'voz' and isinstance(hd[0].get('p'), int) and hd[0].get('a') and hd[0].get('k', '').startswith('frase:'),
+                  'plan: Audio para hablar apunta lo que te oyó, frase a frase (%s)' % json.dumps(hd[:1], ensure_ascii=False)[:200])
+            prn = (await xdoc('pl')).get('pron') or {}
+            check(len(prn) >= 3 and all(v.get('n', 0) >= 1 and v.get('d') == '2026-12-05' for v in prn.values()), 'plan: la nota de cada frase se guarda (%d frases)' % len(prn))
             await xp.goto(URL + '?prueba#progreso'); await xp.wait_for_timeout(400)
             check('Control de la semana 1 del plan' in await xtext(), 'plan: Progreso enseña el control de la semana del plan')
             await xp.locator('[data-act="ctrl"][data-w="x1"]').first.check(); await xp.wait_for_timeout(200)
@@ -532,6 +549,12 @@ async def main():
                 pl = j['idiomas'].get('pl', {})
                 check(j.get('formato') == 'glossa-aprendizaje' and (j.get('plan') or {}).get('dia') == 1 and (j.get('plan') or {}).get('hechas') == 1, 'aprendizaje.json: formato y plan (día 1, 1 hecha)')
                 check(any(l['id'] == 'plx-1' for l in pl.get('lecciones', {}).get('hechas', [])) and len(pl.get('intentos', [])) >= 5, f"aprendizaje.json: lecciones hechas e intentos ({len(pl.get('intentos', []))})")
+                its, prs = pl.get('intentos', []), pl.get('pronunciacion', [])
+                check(any(i.get('segundos') for i in its if i.get('donde') == 'leccion') and any(i.get('segundos') for i in its if i.get('tipo') == 'tarjeta')
+                      and any(isinstance(i.get('parecido'), int) for i in its if i.get('tipo') == 'dilo' and i.get('como') == 'voz')
+                      and {'dilo de oído', 'pronuncia'} <= {i.get('tipo') for i in its}, 'aprendizaje.json: intentos con lo que tardaste y lo que oyó el micro')
+                check(len(prs) >= 3 and all(isinstance(x.get('media'), int) and x.get('frase') for x in prs) and prs == sorted(prs, key=lambda x: x['media']),
+                      'aprendizaje.json: la pronunciación de cada frase, de la peor a la mejor (%s)' % ' · '.join(f"{x['frase'][:24]} {x['media']}" for x in prs[:4]))
                 bad = [w for w in ('ghp_prueba', 'sk-ant', 'Álvaro', 'Ania', 'Ewa', 'Marek') if w in raw]
                 check(not bad, 'aprendizaje.json: sin claves, sin token y con los nombres tachados' + (' (se cuela: ' + ', '.join(bad) + ')' if bad else ''))
             ex = next((x for x in reversed(puts) if x['url'].endswith('expediente.json')), None)
