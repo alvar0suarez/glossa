@@ -1,0 +1,766 @@
+// Glossa · polaco · plan express de Nochebuena: 20 días, unos 35 minutos al día, solo lo que vas a usar.
+// Del 5 al 24 de diciembre (llega el 24 por la tarde, justo para la cena: el día 20 es la chuleta del viaje). Cada
+// día, una lección de 15 minutos con 5-10 frases; debajo de cada frase, cómo
+// suena con letras españolas (Core.plPron). Casi todas las frases son las mismas del curso de 8 semanas, con su
+// misma tarjeta: lo que aprendes aquí sigue valiendo después. Vocabulario: [polaco, español] o
+// [polaco, español, 'entender'] para lo que basta con entender (lo que te dirán): esas no salen en «Dilo» ni en «Ordena».
+window.CONTENT.pl.express = {
+  id: 'pl-nochebuena',
+  titulo: 'Plan Nochebuena',
+  lema: '20 días, 35 minutos al día: lo que vas a decir y a oír en Navidad',
+  desde: '2026-12-05', hasta: '2026-12-24', dias: 20, minutos: 35,
+  semanas: [
+    {
+      n: 1, titulo: 'Lo básico: saludar, entender y presentarte', dias: [1, 7],
+      meta: 'Al acabar la semana saludas bien según la hora, das las gracias, pides que te repitan más despacio y te presentas en 30 segundos sin mirar.',
+      controles: ['Saludo correcto de día, de noche y al irme a dormir', 'Sé pedir que me lo repitan más despacio', 'Me presento en 30 segundos sin mirar', 'Entiendo las 6 preguntas típicas (nombre, de dónde, trabajo…)'],
+      pareja: {
+        tema: 'Que te salude como lo harían sus padres al abrir la puerta y te haga las preguntas típicas, a su velocidad normal. Tú contestas o pides que te lo repita: «Przepraszam, nie rozumiem. Wolniej, proszę». Que te diga cómo llamar a cada familiar (Pan, Pani, ciocia…).',
+        preguntas: [['Jak masz na imię?', '¿Cómo te llamas?'], ['Skąd jesteś?', '¿De dónde eres?'], ['Gdzie mieszkasz?', '¿Dónde vives?'], ['Czym się zajmujesz?', '¿A qué te dedicas?'], ['Jak się masz?', '¿Qué tal estás?']],
+        frases: ['Dobry wieczór.', 'Dziękuję bardzo.', 'Przepraszam.', 'Może Pani powtórzyć?', 'Wolniej, proszę.', 'Miło mi Panią poznać.', 'Uczę się polskiego.'],
+        reto: ['Dobry wieczór! Mam na imię… Jestem z Hiszpanii. Uczę się polskiego. Miło mi!', 'Tu presentación entera, de un tirón y sin mirar: «¡Buenas noches! Me llamo… Soy de España. Estoy aprendiendo polaco. ¡Encantado!».']
+      },
+      lecciones: [
+        {
+          id: 'plx-1', dia: 1, titulo: 'Saludar y dar las gracias', min: 15,
+          intro: 'Lo que vas a decir cien veces al día. Debajo de cada frase tienes cómo suena, escrito a la española: la sílaba en MAYÚSCULAS es la fuerte. Escucha, repite cada una tres veces en voz alta y no te preocupes por la gramática: hoy no hay.',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Cuándo'], audio: [0], filas: [
+              ['Dzień dobry.', 'Al llegar, de día y hasta las 5 o 6 de la tarde, aunque ya sea de noche (en diciembre oscurece a las tres y media). Vale con todo el mundo: ante la duda, este.'],
+              ['Dobry wieczór.', 'Al llegar, ya por la noche (de las 6 en adelante).'],
+              ['Cześć!', 'Hola y adiós, de tú: con tu chica, sus hermanos, gente joven.'],
+              ['Do widzenia.', 'Adiós, de usted: a sus padres, la abuela, los tíos.'],
+              ['Dobranoc.', 'Buenas noches, al irte a dormir.']] },
+            { t: 'ej', items: [['Dziękuję.', 'Gracias.'], ['Dziękuję bardzo.', 'Muchas gracias.'], ['Proszę.', 'Por favor; tome; de nada.'], ['Przepraszam.', 'Perdón; disculpe.']] },
+            { t: 'nota', x: '*Dobry wieczór* suena «DO-bri VIE-chur»: la *w* es una «v» de verdad (labio de abajo con los dientes de arriba), *cz* es nuestra «ch» y la *ó* es una «u». Y *Dzień* es «dyeñ», de un solo golpe.' },
+            { t: 'nota', x: 'Cómo leer lo que va debajo de cada frase: la sílaba en MAYÚSCULAS es la fuerte; «z» es una «s» zumbada, como la de «mismo» (nunca la z de «zapato»); «zh», esa misma pero de «sh» (la j francesa de «je»); «sh», la sh inglesa de «show»; «j», nuestra jota; «w», una u breve, como en «huevo»; «on» y «en», nasales, como en francés. La «i» tras consonante a veces es la *y* polaca: una i más oscura, entre la i y la u.' }
+          ],
+          vocab: [
+            ['Dzień dobry.', 'Buenos días; buenas tardes (formal).'],
+            ['Dobry wieczór.', 'Buenas noches (al llegar).'],
+            ['cześć', 'hola; adiós (informal)'],
+            ['Do widzenia.', 'Adiós (formal).'],
+            ['Dobranoc.', 'Buenas noches (al acostarse).'],
+            ['Dziękuję.', 'Gracias.'],
+            ['Dziękuję bardzo.', 'Muchas gracias.'],
+            ['Proszę.', 'Por favor; de nada; tome.'],
+            ['Przepraszam.', 'Perdón; disculpe.']
+          ],
+          ejercicios: [
+            { t: 'oir', x: 'Dobry wieczór.', ops: ['Dobry wieczór.', 'Dzień dobry.', 'Dobranoc.'], ok: 0 },
+            { t: 'mc', q: 'Son las nueve de la noche y te abren la puerta sus padres. Dices:', ops: ['Dobry wieczór.', 'Dobranoc.', 'Cześć!'], ok: 0 },
+            { t: 'mc', q: 'Te vas a la cama y te despides de todos:', ops: ['Dobranoc.', 'Dobry wieczór.', 'Dzień dobry.'], ok: 0 },
+            { t: 'oir', x: 'Przepraszam.', ops: ['Przepraszam.', 'Proszę.', 'Dziękuję.'], ok: 0 },
+            { t: 'mc', q: 'Al despedirte de la abuela, de usted:', ops: ['Do widzenia.', 'Cześć!', 'Dobry wieczór.'], ok: 0 },
+            { t: 'decir', es: 'Buenas noches (al llegar).', x: 'Dobry wieczór.' },
+            { t: 'decir', es: 'Muchas gracias.', x: 'Dziękuję bardzo.' }
+          ]
+        },
+        {
+          id: 'plx-2', dia: 2, titulo: 'Cuando no entiendes (y te va a pasar)', min: 15,
+          intro: 'No vas a entenderlo todo, y no pasa nada: lo importante es no quedarte callado. Con estas frases la conversación sigue, te hablan más despacio y además aprendes. Son tu salvavidas: llévalas siempre encima.',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Para qué'], audio: [0], filas: [
+              ['Nie rozumiem.', 'No entiendo.'],
+              ['Możesz powtórzyć?', '¿Puedes repetirlo? (de tú)'],
+              ['Wolniej, proszę.', 'Más despacio, por favor.'],
+              ['Co to znaczy?', '¿Qué significa esto?'],
+              ['Jak to się mówi po polsku?', '¿Cómo se dice esto en polaco? (señalando algo)'],
+              ['Nie wiem, jak to powiedzieć.', 'No sé cómo decirlo.'],
+              ['Słucham?', '¿Perdón?, ¿cómo? (no lo has oído bien)']] },
+            { t: 'ej', items: [['Mówię jeszcze słabo po polsku.', 'Todavía no hablo bien polaco (y así te hablan más despacio).'], ['Aha, już rozumiem!', '¡Ah, ya lo entiendo!']] },
+            { t: 'nota', x: 'Con los padres y la abuela, de usted, se cambia el verbo: *Może Pan powtórzyć?* (a él) o *Może Pani powtórzyć?* (a ella). Si se te olvida, *Przepraszam, wolniej, proszę* vale con todo el mundo.' }
+          ],
+          vocab: [
+            ['Nie rozumiem.', 'No entiendo.'],
+            ['Możesz powtórzyć?', '¿Puedes repetirlo?'],
+            ['Wolniej, proszę.', 'Más despacio, por favor.'],
+            ['Co to znaczy?', '¿Qué significa esto?'],
+            ['Jak to się mówi po polsku?', '¿Cómo se dice esto en polaco?'],
+            ['Nie wiem, jak to powiedzieć.', 'No sé cómo decirlo.'],
+            ['Mówię jeszcze słabo po polsku.', 'Todavía no hablo bien polaco.'],
+            ['Aha, już rozumiem!', '¡Ah, ya lo entiendo!'],
+            ['Słucham?', '¿Perdón?, ¿cómo? (no lo has oído bien)']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'La abuela te dice algo muy rápido y no te enteras. Dices:', ops: ['Przepraszam, wolniej, proszę.', 'Dziękuję bardzo.', 'Do widzenia.'], ok: 0 },
+            { t: 'oir', x: 'Nie rozumiem.', ops: ['Nie rozumiem.', 'Nie wiem.', 'Rozumiem.'], ok: 0 },
+            { t: 'mc', q: 'Señalas un plato y quieres saber cómo se llama en polaco:', ops: ['Jak to się mówi po polsku?', 'Co to znaczy?', 'Możesz powtórzyć?'], ok: 0 },
+            { t: 'oir', x: 'Możesz powtórzyć?', ops: ['Możesz powtórzyć?', 'Możesz pomóc?', 'Możesz mówić?'], ok: 0 },
+            { t: 'orden', es: 'No sé cómo decirlo.', x: 'Nie wiem, jak to powiedzieć.' },
+            { t: 'decir', es: 'No entiendo.', x: 'Nie rozumiem.' },
+            { t: 'decir', es: 'Más despacio, por favor.', x: 'Wolniej, proszę.' },
+            { t: 'decir', es: '¿Puedes repetirlo?', x: 'Możesz powtórzyć?' }
+          ]
+        },
+        {
+          id: 'plx-3', dia: 3, titulo: 'Presentarte en 30 segundos', min: 15,
+          intro: 'Tu presentación entera son cinco frases. Apréndelas como un bloque, en este orden, hasta que te salgan solas: es lo primero que te van a pedir y causa muy buena impresión.',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
+              ['Miło mi Panią poznać.', 'Encantado de conocerla (a la madre, de usted).'],
+              ['Mam na imię…', 'Me llamo… (y tu nombre)'],
+              ['Jestem z Hiszpanii.', 'Soy de España.'],
+              ['Mieszkam w Madrycie.', 'Vivo en Madrid.'],
+              ['Uczę się polskiego.', 'Estoy aprendiendo polaco.'],
+              ['Miło mi.', 'Encantado (más corto, para todos).']] },
+            { t: 'ej', items: [['Jak się masz?', '¿Qué tal estás?'], ['Dobrze, dziękuję. A ty?', 'Bien, gracias. ¿Y tú?']] },
+            { t: 'nota', x: 'A él, de usted: *Miło mi Pana poznać* (Pana, con «a»). A ella: *Panią* («PA-ñon»). Y la *ę* de *Uczę* casi no suena al final: «U-che».' }
+          ],
+          vocab: [
+            ['Miło mi.', 'Encantado/a.'],
+            ['Miło mi Panią poznać.', 'Encantado de conocerla (a ella).'],
+            ['Mam na imię…', 'Me llamo…'],
+            ['Jestem z Hiszpanii.', 'Soy de España.'],
+            ['Mieszkam w Madrycie.', 'Vivo en Madrid.'],
+            ['Uczę się polskiego.', 'Estoy aprendiendo polaco.'],
+            ['Jak się masz?', '¿Qué tal estás?'],
+            ['Dobrze, dziękuję. A ty?', 'Bien, gracias. ¿Y tú?']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'Te presentan a la madre de tu chica. Le dices:', ops: ['Miło mi Panią poznać.', 'Miło mi Pana poznać.', 'Cześć, jak się masz?'], ok: 0 },
+            { t: 'oir', x: 'Jestem z Hiszpanii.', ops: ['Jestem z Hiszpanii.', 'Jestem z Polski.', 'Jestem Hiszpanem.'], ok: 0 },
+            { t: 'mc', q: '«Jak się masz?» significa:', ops: ['¿Qué tal estás?', '¿Cómo te llamas?', '¿De dónde eres?'], ok: 0 },
+            { t: 'orden', es: 'Estoy aprendiendo polaco.', x: 'Uczę się polskiego.' },
+            { t: 'orden', es: 'Bien, gracias. ¿Y tú?', x: 'Dobrze, dziękuję. A ty?' },
+            { t: 'decir', es: 'Soy de España.', x: 'Jestem z Hiszpanii.' },
+            { t: 'decir', es: 'Vivo en Madrid.', x: 'Mieszkam w Madrycie.' },
+            { t: 'decir', es: 'Encantado.', x: 'Miło mi.' }
+          ]
+        },
+        {
+          id: 'plx-4', dia: 4, titulo: 'Reaccionar: sí, no, claro, ¿de verdad?', min: 15,
+          intro: 'En una cena, la mitad de lo que dices son reacciones cortas. Con estas ocho pareces mucho más metido en la conversación de lo que estás, y ganas tiempo para pensar.',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
+              ['Tak, poproszę.', 'Sí, por favor (cuando te ofrecen algo).'],
+              ['Nie, dziękuję.', 'No, gracias.'],
+              ['Oczywiście.', 'Claro; por supuesto.'],
+              ['Naprawdę?', '¿De verdad?'],
+              ['Ciekawe!', '¡Qué interesante!'],
+              ['Myślę, że tak.', 'Creo que sí.'],
+              ['Nie wiem.', 'No sé.'],
+              ['Nie ma problemu.', 'No hay problema.']] },
+            { t: 'nota', x: '*Tak* es «sí» y *nie* es «no» (y también el «no» de los verbos: *nie wiem*, *nie rozumiem*). En polaco *nie* suena «ñe».' }
+          ],
+          vocab: [
+            ['Tak, poproszę.', 'Sí, por favor.'],
+            ['Nie, dziękuję.', 'No, gracias.'],
+            ['Oczywiście.', 'Claro; por supuesto.'],
+            ['Naprawdę?', '¿De verdad?'],
+            ['Ciekawe!', '¡Qué interesante!'],
+            ['Myślę, że tak.', 'Creo que sí.'],
+            ['Nie wiem.', 'No sé.'],
+            ['Nie ma problemu.', 'No hay problema.']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'Te ofrecen un té y te apetece:', ops: ['Tak, poproszę.', 'Nie, dziękuję.', 'Nie wiem.'], ok: 0 },
+            { t: 'mc', q: 'Te cuentan algo sorprendente. Reaccionas:', ops: ['Naprawdę?', 'Dobranoc.', 'Przepraszam.'], ok: 0 },
+            { t: 'oir', x: 'Oczywiście.', ops: ['Oczywiście.', 'Ciekawe!', 'Naprawdę?'], ok: 0 },
+            { t: 'oir', x: 'Nie wiem.', ops: ['Nie wiem.', 'Nie ma.', 'Nie mogę.'], ok: 0 },
+            { t: 'orden', es: 'No hay problema.', x: 'Nie ma problemu.' },
+            { t: 'decir', es: 'Sí, por favor.', x: 'Tak, poproszę.' },
+            { t: 'decir', es: 'No, gracias.', x: 'Nie, dziękuję.' },
+            { t: 'decir', es: '¿De verdad?', x: 'Naprawdę?' }
+          ]
+        },
+        {
+          id: 'plx-5', dia: 5, titulo: 'La familia: quién es quién', min: 15,
+          intro: 'Vas a conocer a padres, abuelos, tíos y hermanos: con estas palabras entiendes de quién hablan y puedes preguntar. Pídele a ella que te diga quién es quién en su familia y apúntalo en Ajustes («Su familia»).',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
+              ['mama', 'mamá'], ['tata', 'papá'], ['rodzice', 'padres'], ['babcia', 'abuela'], ['dziadek', 'abuelo'],
+              ['ciocia', 'tía'], ['wujek', 'tío'], ['brat', 'hermano'], ['siostra', 'hermana']] },
+            { t: 'ej', items: [['To jest moja dziewczyna.', 'Esta es mi novia.'], ['To jest jej mama.', 'Esta es su madre (de ella).'], ['Babcia ma dziewięćdziesiąt lat.', 'La abuela tiene noventa años.']] },
+            { t: 'nota', x: 'La *ci* de *ciocia* y *babcia* suena «ch» suave: «CHO-cha», «BAP-cha». Y *dziadek* empieza por «dy»: «DYA-dek».' }
+          ],
+          vocab: [
+            ['mama', 'mamá'],
+            ['tata', 'papá'],
+            ['rodzice', 'padres'],
+            ['babcia', 'abuela'],
+            ['dziadek', 'abuelo'],
+            ['ciocia', 'tía'],
+            ['wujek', 'tío'],
+            ['brat', 'hermano'],
+            ['siostra', 'hermana'],
+            ['To jest moja dziewczyna.', 'Esta es mi novia.']
+          ],
+          ejercicios: [
+            { t: 'oir', x: 'babcia', ops: ['babcia', 'ciocia', 'mama'], ok: 0 },
+            { t: 'oir', x: 'dziadek', ops: ['dziadek', 'wujek', 'tata'], ok: 0 },
+            { t: 'mc', q: '«rodzice» son…', ops: ['los padres', 'los abuelos', 'los hermanos'], ok: 0 },
+            { t: 'mc', q: '«ciocia» es…', ops: ['la tía', 'la abuela', 'la hermana'], ok: 0 },
+            { t: 'orden', es: 'Esta es mi novia.', x: 'To jest moja dziewczyna.' },
+            { t: 'decir', es: 'abuela', x: 'babcia' },
+            { t: 'decir', es: 'Esta es mi novia.', x: 'To jest moja dziewczyna.' }
+          ]
+        },
+        {
+          id: 'plx-6', dia: 6, titulo: 'Las preguntas que te van a hacer', min: 15,
+          intro: 'Estas preguntas te las van a hacer seguro, y casi siempre en este orden. Basta con entenderlas al vuelo: las respuestas ya las tienes del día 3. Y un truco de oro: contesta y devuelve la pregunta con *A ty?*',
+          bloques: [
+            { t: 'tabla', cab: ['Te preguntan', 'Significa', 'Contestas'], audio: [0, 2], filas: [
+              ['Jak masz na imię?', '¿Cómo te llamas?', 'Mam na imię…'],
+              ['Skąd jesteś?', '¿De dónde eres?', 'Jestem z Hiszpanii.'],
+              ['Gdzie mieszkasz?', '¿Dónde vives?', 'Mieszkam w Madrycie.'],
+              ['Czym się zajmujesz?', '¿A qué te dedicas?', 'Pracuję w firmie w Madrycie.'],
+              ['Masz rodzeństwo?', '¿Tienes hermanos?', 'Mam brata. / Mam siostrę.'],
+              ['Ile masz lat?', '¿Cuántos años tienes?', 'Mam … lat.']] },
+            { t: 'nota', x: 'Para la edad: *Mam* + el número + *lat* (*Mam trzydzieści lat*); si el número acaba en 2, 3 o 4 (salvo 12, 13 y 14), *lata*: *Mam trzydzieści dwa lata*. Pídele a ella que te diga el tuyo y repítelo hasta que te salga. Lo normal es que la familia te tutee; alguno quizá te hable de usted al principio: *Czym się Pan zajmuje?* es la misma pregunta.' }
+          ],
+          vocab: [
+            ['Jak masz na imię?', '¿Cómo te llamas?', 'entender'],
+            ['Skąd jesteś?', '¿De dónde eres?', 'entender'],
+            ['Gdzie mieszkasz?', '¿Dónde vives?', 'entender'],
+            ['Czym się zajmujesz?', '¿A qué te dedicas?', 'entender'],
+            ['Pracuję w firmie w Madrycie.', 'Trabajo en una empresa en Madrid.'],
+            ['Masz rodzeństwo?', '¿Tienes hermanos?', 'entender'],
+            ['Ile masz lat?', '¿Cuántos años tienes?', 'entender'],
+            ['A ty?', '¿Y tú?']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'Te preguntan «Skąd jesteś?». Contestas:', ops: ['Jestem z Hiszpanii.', 'Mam na imię Pablo.', 'Mieszkam w Madrycie.'], ok: 0 },
+            { t: 'mc', q: 'Te preguntan «Czym się zajmujesz?». Te están preguntando…', ops: ['a qué te dedicas', 'dónde vives', 'cuántos años tienes'], ok: 0 },
+            { t: 'oir', x: 'Gdzie mieszkasz?', ops: ['Gdzie mieszkasz?', 'Ile masz lat?', 'Jak masz na imię?'], ok: 0 },
+            { t: 'oir', x: 'Masz rodzeństwo?', ops: ['Masz rodzeństwo?', 'Masz rodziców?', 'Masz dziewczynę?'], ok: 0 },
+            { t: 'mc', q: '«Ile masz lat?» significa:', ops: ['¿Cuántos años tienes?', '¿Cuánto tiempo te quedas?', '¿Cuántos hermanos tienes?'], ok: 0 },
+            { t: 'orden', es: 'Trabajo en una empresa en Madrid.', x: 'Pracuję w firmie w Madrycie.' },
+            { t: 'decir', es: '¿Y tú?', x: 'A ty?' }
+          ]
+        },
+        {
+          id: 'plx-7', dia: 7, titulo: 'Repaso: tu primera conversación', min: 15,
+          intro: 'Hoy no hay frases nuevas: juntamos las de la semana en una conversación de verdad, como la de la llegada. Léela en voz alta haciendo tú los dos papeles, y luego los ejercicios.',
+          bloques: [
+            { t: 'tabla', cab: ['Quién', 'Polaco', 'Español'], audio: [1], filas: [
+              ['Ella (la madre)', 'Dobry wieczór!', '¡Buenas noches!'],
+              ['Tú', 'Dobry wieczór. Miło mi Panią poznać.', 'Buenas noches. Encantado de conocerla.'],
+              ['Ella', 'Jak masz na imię?', '¿Cómo te llamas?'],
+              ['Tú', 'Mam na imię Pablo. Jestem z Hiszpanii.', 'Me llamo Pablo. Soy de España.'],
+              ['Ella', 'Mówisz po polsku?', '¿Hablas polaco?'],
+              ['Tú', 'Uczę się polskiego. Mówię jeszcze słabo po polsku.', 'Estoy aprendiendo polaco. Todavía no hablo bien polaco.'],
+              ['Ella', 'Gdzie mieszkasz?', '¿Dónde vives?'],
+              ['Tú', 'Przepraszam, nie rozumiem. Wolniej, proszę.', 'Perdone, no entiendo. Más despacio, por favor.'],
+              ['Ella', 'Gdzie… miesz… kasz?', '¿Dónde… vi… ves?'],
+              ['Tú', 'Aha, już rozumiem! Mieszkam w Madrycie.', '¡Ah, ya lo entiendo! Vivo en Madrid.']] },
+            { t: 'nota', x: 'Cambia «Pablo» por tu nombre. Si esta semana te ha costado algo, no pasa nada: las tarjetas te lo seguirán sacando hasta que salga solo.' }
+          ],
+          vocab: [],
+          ejercicios: [
+            { t: 'mc', q: 'Te abren la puerta de noche. Lo primero que dices:', ops: ['Dobry wieczór.', 'Dobranoc.', 'Do widzenia.'], ok: 0 },
+            { t: 'mc', q: 'No has entendido nada. Lo mejor:', ops: ['Przepraszam, nie rozumiem. Wolniej, proszę.', 'Tak, poproszę.', 'Nie ma problemu.'], ok: 0 },
+            { t: 'oir', x: 'Czym się zajmujesz?', ops: ['Czym się zajmujesz?', 'Jak się masz?', 'Skąd jesteś?'], ok: 0 },
+            { t: 'orden', es: 'Encantado de conocerla.', x: 'Miło mi Panią poznać.' },
+            { t: 'orden', es: 'Todavía no hablo bien polaco.', x: 'Mówię jeszcze słabo po polsku.' },
+            { t: 'decir', es: 'Soy de España. Estoy aprendiendo polaco.', x: 'Jestem z Hiszpanii. Uczę się polskiego.' },
+            { t: 'decir', es: 'Perdón, no entiendo.', x: 'Przepraszam, nie rozumiem.' },
+            { t: 'decir', es: '¡Ah, ya lo entiendo!', x: 'Aha, już rozumiem!' }
+          ]
+        }
+      ]
+    },
+    {
+      n: 2, titulo: 'La casa y la mesa', dias: [8, 14],
+      meta: 'Al acabar la semana sabes llegar a su casa, dar el regalo, comer con ellos, pedir y rechazar comida sin ofender, y brindar.',
+      controles: ['Llego, saludo, doy el regalo y doy las gracias por la invitación', 'Digo «¡Que aproveche!» y que algo está buenísimo', 'Pido un poco más y digo que ya no puedo sin ofender', 'Brindo por los anfitriones'],
+      pareja: {
+        tema: 'Simulad la cena: ella hace de su madre, te ofrece de todo (barszcz, pierogi, karp) e insiste, como harán de verdad. Tú aceptas, pides un poquito, dices que está buenísimo y, al final, que ya no puedes más. Que te diga qué platos habrá y quién los cocina.',
+        preguntas: [['Jak minęła podróż?', '¿Qué tal el viaje?'], ['Smakuje ci?', '¿Te gusta? (la comida)'], ['Nałożyć ci jeszcze?', '¿Te sirvo más?'], ['Czego się napijesz?', '¿Qué vas a tomar?'], ['Spróbuj pierogów!', '¡Prueba los pierogi!']],
+        frases: ['Dziękuję za zaproszenie.', 'To mały prezent z Hiszpanii.', 'Smacznego!', 'Bardzo mi smakuje.', 'Tylko troszeczkę.', 'Dziękuję, już nie mogę.', 'Zdrowie gospodarzy!'],
+        reto: ['Wszystko było pyszne! Pani świetnie gotuje! Poproszę o przepis.', 'Para la madre, al acabar la cena: «¡Estaba todo buenísimo! ¡Usted cocina de maravilla! ¿Me da la receta?».']
+      },
+      lecciones: [
+        {
+          id: 'plx-8', dia: 8, titulo: 'Llegar a su casa', min: 15,
+          intro: 'Los primeros cinco minutos en casa de sus padres: saludo, regalo, gracias por la invitación y los zapatos (en Polonia, al entrar en casa, te los quitas). Lo que te digan ellos, con entenderlo basta.',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Español', 'Quién lo dice'], audio: [0], filas: [
+              ['Dzień dobry, bardzo mi miło.', 'Buenas tardes, encantado.', 'Tú, al dar la mano'],
+              ['Wejdź, proszę.', 'Pasa, por favor.', 'Ellos'],
+              ['Rozbierz się!', '¡Quítate el abrigo!', 'Ellos (no es lo que parece)'],
+              ['Czy mam zdjąć buty?', '¿Me quito los zapatos?', 'Tú'],
+              ['Dziękuję za zaproszenie.', 'Gracias por la invitación.', 'Tú'],
+              ['Proszę, to dla Pani.', 'Tome, es para usted (a ella).', 'Tú, con el regalo'],
+              ['To mały prezent z Hiszpanii.', 'Es un pequeño regalo de España.', 'Tú'],
+              ['Jak minęła podróż?', '¿Qué tal el viaje?', 'Ellos'],
+              ['Jestem trochę zmęczony.', 'Estoy un poco cansado.', 'Tú']] },
+            { t: 'nota', x: '*Rozbierz się!* literalmente es «¡desvístete!», pero en la puerta solo significa «quítate el abrigo». Al padre: *Proszę, to dla Pana*. Las flores, en número impar y nunca crisantemos (son de cementerio). No des la mano por encima del umbral: entra primero. Y si te ofrecen zapatillas (*kapcie*), acéptalas.' }
+          ],
+          vocab: [
+            ['Dzień dobry, bardzo mi miło.', 'Buenos días / buenas tardes, encantado.'],
+            ['Dziękuję za zaproszenie.', 'Gracias por la invitación.'],
+            ['Proszę, to dla Pani.', 'Tome, es para usted (a ella).'],
+            ['To mały prezent z Hiszpanii.', 'Es un pequeño regalo de España.'],
+            ['Wejdź, proszę.', 'Pasa, por favor.', 'entender'],
+            ['Rozbierz się!', '¡Quítate el abrigo!', 'entender'],
+            ['Czy mam zdjąć buty?', '¿Me quito los zapatos?'],
+            ['Jak minęła podróż?', '¿Qué tal el viaje?', 'entender'],
+            ['Jestem trochę zmęczony.', 'Estoy un poco cansado.']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'Te dicen en la puerta «Rozbierz się!». Quieren que…', ops: ['te quites el abrigo', 'te sientes', 'te quites los zapatos'], ok: 0 },
+            { t: 'oir', x: 'Jak minęła podróż?', ops: ['Jak minęła podróż?', 'Jak masz na imię?', 'Jak się masz?'], ok: 0 },
+            { t: 'mc', q: 'Le das las flores a su madre:', ops: ['Proszę, to dla Pani.', 'Proszę, to dla Pana.', 'To dla ciebie.'], ok: 0 },
+            { t: 'mc', q: '«Wejdź, proszę» significa:', ops: ['Pasa, por favor.', 'Siéntate, por favor.', 'Espera, por favor.'], ok: 0 },
+            { t: 'orden', es: 'Gracias por la invitación.', x: 'Dziękuję za zaproszenie.' },
+            { t: 'orden', es: 'Es un pequeño regalo de España.', x: 'To mały prezent z Hiszpanii.' },
+            { t: 'decir', es: '¿Me quito los zapatos?', x: 'Czy mam zdjąć buty?' },
+            { t: 'decir', es: 'Gracias por la invitación.', x: 'Dziękuję za zaproszenie.' }
+          ]
+        },
+        {
+          id: 'plx-9', dia: 9, titulo: '¡A la mesa! Que aproveche', min: 15,
+          intro: 'La comida es el centro de la Navidad polaca, y decir que está buenísimo es la mejor manera de quedar bien. Hoy: empezar a comer y elogiar lo que comes.',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
+              ['Siadamy do stołu!', '¡A la mesa! (lo dirán ellos)'],
+              ['Smacznego!', '¡Que aproveche! (todos, antes de empezar)'],
+              ['Częstuj się!', '¡Sírvete! (te ofrecen la comida)'],
+              ['Spróbuj pierogów!', '¡Prueba los pierogi!'],
+              ['Smakuje ci?', '¿Te gusta? (la comida)'],
+              ['Bardzo mi smakuje.', 'Me gusta mucho (cómo sabe).'],
+              ['Wszystko jest pyszne.', 'Todo está buenísimo.'],
+              ['Przepyszne!', '¡Riquísimo!']] },
+            { t: 'nota', x: 'Para la comida se usa *smakuje* («sabe bien»): *Bardzo mi smakuje*. Y si te dicen *Smacznego!*, contestas igual: *Smacznego!*' }
+          ],
+          vocab: [
+            ['Siadamy do stołu!', '¡A la mesa!', 'entender'],
+            ['Smacznego!', '¡Que aproveche!'],
+            ['Częstuj się!', '¡Sírvete! (al ofrecer comida)', 'entender'],
+            ['Spróbuj pierogów!', '¡Prueba los pierogi!', 'entender'],
+            ['Smakuje ci?', '¿Te gusta? (la comida)', 'entender'],
+            ['Bardzo mi smakuje.', 'Me gusta mucho (cómo sabe).'],
+            ['Wszystko jest pyszne.', 'Todo está buenísimo.'],
+            ['Przepyszne!', '¡Riquísimo!']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'Todos se sientan y van a empezar a comer. Dices:', ops: ['Smacznego!', 'Na zdrowie!', 'Dobranoc.'], ok: 0 },
+            { t: 'mc', q: 'La abuela te pregunta «Smakuje ci?». Contestas:', ops: ['Bardzo mi smakuje.', 'Nie rozumiem.', 'Dziękuję za zaproszenie.'], ok: 0 },
+            { t: 'oir', x: 'Częstuj się!', ops: ['Częstuj się!', 'Cieszę się!', 'Uczę się!'], ok: 0 },
+            { t: 'oir', x: 'Przepyszne!', ops: ['Przepyszne!', 'Przepraszam!', 'Proszę!'], ok: 0 },
+            { t: 'orden', es: 'Todo está buenísimo.', x: 'Wszystko jest pyszne.' },
+            { t: 'decir', es: '¡Que aproveche!', x: 'Smacznego!' },
+            { t: 'decir', es: 'Me gusta mucho (la comida).', x: 'Bardzo mi smakuje.' }
+          ]
+        },
+        {
+          id: 'plx-10', dia: 10, titulo: 'Más, o «no puedo más», sin ofender', min: 15,
+          intro: 'En una casa polaca te van a ofrecer comida sin parar, e insistirán. Hoy aprendes a pedir un poquito, a aceptar y a decir que ya no puedes más con una sonrisa (decir solo «no» suena seco).',
+          bloques: [
+            { t: 'tabla', cab: ['Te dicen', 'Significa'], audio: [0], filas: [
+              ['Nałożyć ci jeszcze?', '¿Te sirvo más?'],
+              ['Weź jeszcze kawałek!', '¡Coge otro trozo!'],
+              ['Może jeszcze kawałek?', '¿Otro trocito?']] },
+            { t: 'tabla', cab: ['Dices', 'Significa'], audio: [0], filas: [
+              ['Poproszę jeszcze trochę.', 'Un poco más, por favor.'],
+              ['Tylko troszeczkę.', 'Solo un poquito.'],
+              ['Dziękuję, już nie mogę.', 'Gracias, ya no puedo más.'],
+              ['Już się najadłem.', 'Ya he comido bastante; estoy lleno.'],
+              ['Może później.', 'Quizá luego.']] },
+            { t: 'nota', x: 'La fórmula mágica: *Dziękuję, już nie mogę… wszystko jest pyszne!* («gracias, ya no puedo… ¡está todo buenísimo!»). Y si insisten mucho: *Tylko troszeczkę.* Ojo: si te ofrecen algo y contestas solo *Dziękuję*, lo entienden como «no, gracias»; para aceptar, *Tak, poproszę*.' }
+          ],
+          vocab: [
+            ['Nałożyć ci jeszcze?', '¿Te sirvo más?', 'entender'],
+            ['Weź jeszcze kawałek!', '¡Coge otro trozo!', 'entender'],
+            ['Może jeszcze kawałek?', '¿Otro trocito?', 'entender'],
+            ['Poproszę jeszcze trochę.', 'Un poco más, por favor.'],
+            ['Tylko troszeczkę.', 'Solo un poquito.'],
+            ['Dziękuję, już nie mogę.', 'Gracias, ya no puedo más.'],
+            ['Już się najadłem.', 'Ya he comido bastante; estoy lleno.'],
+            ['Może później.', 'Quizá luego.']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'Te preguntan «Nałożyć ci jeszcze?» y estás lleno. Dices:', ops: ['Dziękuję, już nie mogę.', 'Poproszę jeszcze trochę.', 'Smacznego!'], ok: 0 },
+            { t: 'mc', q: 'Insisten por tercera vez. Para no quedar mal:', ops: ['Tylko troszeczkę.', 'Nie!', 'Do widzenia.'], ok: 0 },
+            { t: 'oir', x: 'Już się najadłem.', ops: ['Już się najadłem.', 'Już rozumiem.', 'Już nie mogę.'], ok: 0 },
+            { t: 'oir', x: 'Może później.', ops: ['Może później.', 'Może jeszcze.', 'Mogę pomóc.'], ok: 0 },
+            { t: 'orden', es: 'Un poco más, por favor.', x: 'Poproszę jeszcze trochę.' },
+            { t: 'decir', es: 'Gracias, ya no puedo más.', x: 'Dziękuję, już nie mogę.' },
+            { t: 'decir', es: 'Solo un poquito.', x: 'Tylko troszeczkę.' }
+          ]
+        },
+        {
+          id: 'plx-11', dia: 11, titulo: 'Pedir, preguntar y pasarse las cosas', min: 15,
+          intro: 'En la mesa hay que pedir el agua, la sal o preguntar qué es ese plato misterioso. Con *Podasz mi…?* («¿me pasas…?») y *Co to jest?* («¿qué es esto?») te apañas toda la noche.',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
+              ['Podasz mi wodę?', '¿Me pasas el agua?'],
+              ['Podaj mi, proszę, sól.', 'Pásame la sal, por favor.'],
+              ['Poproszę szklankę wody.', 'Un vaso de agua, por favor.'],
+              ['Co to jest?', '¿Qué es esto?'],
+              ['Jak to się nazywa?', '¿Cómo se llama esto?'],
+              ['Z czym są te pierogi?', '¿De qué son estos pierogi?']] },
+            { t: 'ej', items: [['Czego się napijesz?', '¿Qué vas a tomar? (te preguntan)'], ['Napijesz się herbaty?', '¿Te tomas un té?']] },
+            { t: 'nota', x: '*Woda* (agua) pasa a *wodę* tras «pásame» y a *wody* tras «un vaso de»: no hace falta entenderlo, apréndelo tal cual. La *ó* de *sól* es «u»: «sul».' }
+          ],
+          vocab: [
+            ['Podasz mi wodę?', '¿Me pasas el agua?'],
+            ['Podaj mi, proszę, sól.', 'Pásame la sal, por favor.'],
+            ['Poproszę szklankę wody.', 'Un vaso de agua, por favor.'],
+            ['Co to jest?', '¿Qué es esto?'],
+            ['Jak to się nazywa?', '¿Cómo se llama esto?'],
+            ['Z czym są te pierogi?', '¿De qué son estos pierogi?'],
+            ['Czego się napijesz?', '¿Qué vas a tomar?', 'entender'],
+            ['Napijesz się herbaty?', '¿Te tomas un té?', 'entender']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'Quieres la sal y la tiene su hermana, a tu lado:', ops: ['Podaj mi, proszę, sól.', 'Poproszę szklankę wody.', 'Co to jest?'], ok: 0 },
+            { t: 'mc', q: 'Te preguntan «Czego się napijesz?». Te están preguntando…', ops: ['qué vas a tomar', 'qué vas a comer', 'si tienes sed'], ok: 0 },
+            { t: 'oir', x: 'Co to jest?', ops: ['Co to jest?', 'Kto to jest?', 'Gdzie to jest?'], ok: 0 },
+            { t: 'oir', x: 'Napijesz się herbaty?', ops: ['Napijesz się herbaty?', 'Napijesz się wody?', 'Napijesz się kawy?'], ok: 0 },
+            { t: 'orden', es: '¿De qué son estos pierogi?', x: 'Z czym są te pierogi?' },
+            { t: 'decir', es: '¿Me pasas el agua?', x: 'Podasz mi wodę?' },
+            { t: 'decir', es: '¿Qué es esto?', x: 'Co to jest?' }
+          ]
+        },
+        {
+          id: 'plx-12', dia: 12, titulo: 'Los platos de Nochebuena', min: 15,
+          intro: 'En Nochebuena (*Wigilia*) no se come carne: tradicionalmente hay doce platos, con pescado, setas, col y amapola. Con saber cómo se llaman y qué son, ya puedes elogiarlos y pedirlos por su nombre.',
+          bloques: [
+            { t: 'tabla', cab: ['Plato', 'Qué es'], audio: [0], filas: [
+              ['barszcz z uszkami', 'Sopa roja de remolacha con raviolis de setas'],
+              ['zupa grzybowa', 'Sopa de setas'],
+              ['pierogi z kapustą i grzybami', 'Empanadillas cocidas de chucrut y setas'],
+              ['karp', 'Carpa, el pescado de Nochebuena (frita o en gelatina)'],
+              ['śledź', 'Arenque, en aceite o con nata agria'],
+              ['makowiec', 'Rollo dulce de semillas de amapola'],
+              ['sernik', 'Tarta de queso'],
+              ['kompot z suszu', 'Bebida de fruta desecada: manzana, pera y ciruela, a menudo ahumada']] },
+            { t: 'ej', items: [['Pierwszy raz jem barszcz.', 'Es la primera vez que como barszcz.'], ['Uważaj na ości!', '¡Cuidado con las espinas! (del karp)']] },
+            { t: 'nota', x: 'Hay que probar un poco de cada plato: da buena suerte para el año. *Barszcz* suena «barshch»: una «sh» y luego una «ch». Detrás de *jem* («como»), *karp* pasa a *karpia*: *Pierwszy raz jem karpia*. Y en la mesa sobra un cubierto: es para el viajero que llegue sin avisar; no te sientes ahí.' }
+          ],
+          vocab: [
+            ['barszcz z uszkami', 'borsch con «uszka» (raviolis de setas)'],
+            ['zupa grzybowa', 'sopa de setas'],
+            ['pierogi z kapustą i grzybami', 'pierogi de chucrut y setas'],
+            ['karp', 'carpa'],
+            ['śledź (m.), śledzie', 'arenque, arenques'],
+            ['makowiec', 'rollo dulce de amapola'],
+            ['sernik', 'tarta de queso'],
+            ['kompot z suszu', 'compota de fruta desecada (bebida)'],
+            ['Pierwszy raz jem…', 'Es la primera vez que como…'],
+            ['Uważaj na ości!', '¡Cuidado con las espinas!', 'entender']
+          ],
+          ejercicios: [
+            { t: 'mc', q: '«zupa grzybowa» es…', ops: ['sopa de setas', 'sopa de remolacha', 'sopa de pescado'], ok: 0 },
+            { t: 'mc', q: '«makowiec» es…', ops: ['un rollo dulce de amapola', 'una tarta de queso', 'un pescado'], ok: 0 },
+            { t: 'oir', x: 'karp', ops: ['karp', 'kapusta', 'kompot'], ok: 0 },
+            { t: 'oir', x: 'sernik', ops: ['sernik', 'śledź', 'makowiec'], ok: 0 },
+            { t: 'mc', q: 'Te dicen «Uważaj na ości!» mientras comes karp. Te avisan de…', ops: ['las espinas', 'que quema', 'que pica'], ok: 0 },
+            { t: 'orden', es: 'Es la primera vez que como barszcz.', x: 'Pierwszy raz jem barszcz.' },
+            { t: 'decir', es: 'Es la primera vez que como carpa.', x: 'Pierwszy raz jem karpia.' }
+          ]
+        },
+        {
+          id: 'plx-13', dia: 13, titulo: 'Brindar y elogiar al que cocina', min: 15,
+          intro: 'El brindis polaco más fácil es *Na zdrowie!* («¡a la salud!»), pero queda mucho mejor brindar por los anfitriones. Y elogiar a quien ha cocinado es casi obligatorio.',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
+              ['Na zdrowie!', '¡Salud!'],
+              ['Zdrowie gospodarzy!', '¡Por los anfitriones!'],
+              ['Za rodzinę!', '¡Por la familia!'],
+              ['Wszystko było pyszne!', '¡Estaba todo buenísimo!'],
+              ['Kto to przygotował?', '¿Quién lo ha preparado?'],
+              ['Pani świetnie gotuje!', '¡Usted cocina de maravilla!'],
+              ['Poproszę o przepis.', '¿Me da la receta?'],
+              ['Jak tu pięknie!', '¡Qué bonito está todo!']] },
+            { t: 'nota', x: 'Al brindar, mira a los ojos y no cruces el brazo con nadie. *Zdrowie* suena «ZDRO-vie»: la *w* es una «v» de verdad. Ojo: en la cena de Nochebuena muchas familias no beben alcohol (se bebe *kompot*) y los brindis llegan el 25 y el 26: en Wigilia, no seas tú quien proponga brindar.' }
+          ],
+          vocab: [
+            ['Na zdrowie!', '¡Salud!'],
+            ['Zdrowie gospodarzy!', '¡Por los anfitriones!'],
+            ['Za rodzinę!', '¡Por la familia!'],
+            ['Wszystko było pyszne!', '¡Estaba todo buenísimo!'],
+            ['Kto to przygotował?', '¿Quién lo ha preparado?'],
+            ['Pani świetnie gotuje!', '¡Usted cocina de maravilla!'],
+            ['Poproszę o przepis.', '¿Me da la receta?'],
+            ['Jak tu pięknie!', '¡Qué bonito está todo!']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'Levantas la copa por los padres, que os han invitado:', ops: ['Zdrowie gospodarzy!', 'Smacznego!', 'Wesołych Świąt!'], ok: 0 },
+            { t: 'mc', q: 'Al acabar, a la madre, que ha cocinado:', ops: ['Pani świetnie gotuje!', 'Pani świetnie wygląda!', 'Smacznego!'], ok: 0 },
+            { t: 'oir', x: 'Za rodzinę!', ops: ['Za rodzinę!', 'Za godzinę!', 'Za zdrowie!'], ok: 0 },
+            { t: 'oir', x: 'Kto to przygotował?', ops: ['Kto to przygotował?', 'Co to jest?', 'Kto to jest?'], ok: 0 },
+            { t: 'orden', es: '¡Estaba todo buenísimo!', x: 'Wszystko było pyszne!' },
+            { t: 'decir', es: '¡Por los anfitriones!', x: 'Zdrowie gospodarzy!' },
+            { t: 'decir', es: '¿Me da la receta?', x: 'Poproszę o przepis.' }
+          ]
+        },
+        {
+          id: 'plx-14', dia: 14, titulo: 'Repaso: la cena entera', min: 15,
+          intro: 'Hoy no hay frases nuevas: la cena de principio a fin. Léela en voz alta haciendo tú los dos papeles y después haz los ejercicios. Si algo no te sale, márcalo y díselo a ella en vuestra sesión.',
+          bloques: [
+            { t: 'tabla', cab: ['Quién', 'Polaco', 'Español'], audio: [1], filas: [
+              ['La madre', 'Siadamy do stołu! Smacznego!', '¡A la mesa! ¡Que aproveche!'],
+              ['Tú', 'Smacznego!', '¡Que aproveche!'],
+              ['El padre', 'Spróbuj pierogów! Smakuje ci?', '¡Prueba los pierogi! ¿Te gusta?'],
+              ['Tú', 'Bardzo mi smakuje. Przepyszne! Z czym są te pierogi?', 'Me gusta mucho. ¡Riquísimo! ¿De qué son estos pierogi?'],
+              ['La madre', 'Z kapustą i grzybami. Nałożyć ci jeszcze?', 'De chucrut y setas. ¿Te sirvo más?'],
+              ['Tú', 'Tak, poproszę. Tylko troszeczkę.', 'Sí, por favor. Solo un poquito.'],
+              ['El padre', 'Za rodzinę!', '¡Por la familia!'],
+              ['Tú', 'Zdrowie gospodarzy! Wszystko było pyszne! Pani świetnie gotuje!', '¡Por los anfitriones! ¡Estaba todo buenísimo! ¡Usted cocina de maravilla!'],
+              ['La madre', 'Weź jeszcze kawałek!', '¡Coge otro trozo!'],
+              ['Tú', 'Dziękuję, już nie mogę. Już się najadłem.', 'Gracias, ya no puedo más. Ya he comido bastante.']] }
+          ],
+          vocab: [],
+          ejercicios: [
+            { t: 'mc', q: 'Te ofrecen más y quieres, pero poco:', ops: ['Tak, poproszę. Tylko troszeczkę.', 'Nie, dziękuję.', 'Może później.'], ok: 0 },
+            { t: 'mc', q: 'Brindas por la familia:', ops: ['Za rodzinę!', 'Smacznego!', 'Dobranoc.'], ok: 0 },
+            { t: 'oir', x: 'Nałożyć ci jeszcze?', ops: ['Nałożyć ci jeszcze?', 'Napijesz się herbaty?', 'Smakuje ci?'], ok: 0 },
+            { t: 'oir', x: 'Siadamy do stołu!', ops: ['Siadamy do stołu!', 'Spróbuj pierogów!', 'Częstuj się!'], ok: 0 },
+            { t: 'orden', es: 'Gracias, ya no puedo más.', x: 'Dziękuję, już nie mogę.' },
+            { t: 'decir', es: 'Me gusta mucho. ¡Riquísimo!', x: 'Bardzo mi smakuje. Przepyszne!' },
+            { t: 'decir', es: '¡Estaba todo buenísimo!', x: 'Wszystko było pyszne!' },
+            { t: 'decir', es: '¡Por los anfitriones!', x: 'Zdrowie gospodarzy!' }
+          ]
+        }
+      ]
+    },
+    {
+      n: 3, titulo: 'Las fiestas: desear, charlar y despedirte', dias: [15, 20],
+      meta: 'Al acabar: felicitas las fiestas, compartes el opłatek con un buen deseo, aguantas la charla sobre vosotros y España, ayudas en casa y te despides dando las gracias.',
+      controles: ['Felicito la Navidad de usted y de tú', 'Hago un deseo con el opłatek sin mirar', 'Contesto cómo nos conocimos y que es mi primera Navidad en Polonia', 'Me despido dando las gracias por todo'],
+      pareja: {
+        tema: 'El opłatek: que ella haga de cada familiar y te desee algo (salud, suerte, aprender polaco); tú respondes con un deseo y «Wzajemnie!». Después, que te haga las preguntas de la tía curiosa (cómo os conocisteis, cuánto lleváis, la boda…) y te diga cómo contestarías mejor.',
+        preguntas: [['Jak się poznaliście?', '¿Cómo os conocisteis?'], ['Jak długo jesteście razem?', '¿Cuánto tiempo lleváis juntos?'], ['Kiedy ślub?', '¿Para cuándo la boda?'], ['Podoba ci się w Polsce?', '¿Te gusta Polonia?'], ['Co dostałeś pod choinkę?', '¿Qué te han regalado por Navidad?']],
+        frases: ['Wesołych Świąt!', 'Życzę Pani zdrowia i szczęścia.', 'Wzajemnie!', 'Dziękuję, bardzo się staram.', 'Pierwszy raz spędzam święta w Polsce.', 'Bardzo się cieszę, że tu jestem.', 'Dziękuję za wszystko.'],
+        reto: ['Życzę Pani zdrowia, szczęścia i spokojnych świąt. Dziękuję za wszystko!', 'Tu deseo para la madre con el opłatek: «Le deseo salud, felicidad y unas fiestas tranquilas. ¡Gracias por todo!». De memoria y mirándola a los ojos.']
+      },
+      lecciones: [
+        {
+          id: 'plx-15', dia: 15, titulo: 'Felicitar las fiestas', min: 15,
+          intro: 'Los deseos son lo más importante de la Nochebuena polaca: todo el mundo se desea cosas con mucho cariño. Hoy, las fórmulas para felicitar; mañana, el opłatek.',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
+              ['Wesołych Świąt!', '¡Feliz Navidad!'],
+              ['Wszystkiego najlepszego!', '¡Todo lo mejor!'],
+              ['Zdrowych i spokojnych świąt!', '¡Felices fiestas, con salud y en paz!'],
+              ['Wesołych Świąt i szczęśliwego Nowego Roku!', '¡Feliz Navidad y próspero Año Nuevo!'],
+              ['Życzę Pani zdrowia i szczęścia.', 'Le deseo salud y felicidad (a una señora).'],
+              ['Życzę Panu zdrowia i szczęścia.', 'Le deseo salud y felicidad (a un señor).'],
+              ['Życzę ci wszystkiego najlepszego.', 'Te deseo todo lo mejor.'],
+              ['Wzajemnie!', '¡Igualmente!'],
+              ['Powodzenia!', '¡Suerte!'],
+              ['Dużo zdrowia!', '¡Mucha salud! (te lo desearán)'],
+              ['Spełnienia marzeń!', '¡Que se cumplan tus sueños! (te lo desearán)']] },
+            { t: 'nota', x: '*Wesołych Świąt* suena «ve-SO-wij shfiont»: la *ł* es una «w» inglesa y *Świąt* va de un golpe. *Pani* para ella y *Panu* para él: *Życzę Panu zdrowia i szczęścia*. Y si te contestan *Nawzajem!*, es lo mismo que *Wzajemnie!*.' }
+          ],
+          vocab: [
+            ['Wesołych Świąt!', '¡Feliz Navidad!'],
+            ['Wszystkiego najlepszego!', '¡Todo lo mejor!'],
+            ['Zdrowych i spokojnych świąt!', '¡Felices fiestas, con salud y en paz!'],
+            ['Wesołych Świąt i szczęśliwego Nowego Roku!', '¡Feliz Navidad y próspero Año Nuevo!'],
+            ['Życzę Pani zdrowia i szczęścia.', 'Le deseo salud y felicidad (a una señora).'],
+            ['Życzę Panu zdrowia i szczęścia.', 'Le deseo salud y felicidad (a un señor).'],
+            ['Życzę ci wszystkiego najlepszego.', 'Te deseo todo lo mejor.'],
+            ['Wzajemnie!', '¡Igualmente!'],
+            ['Powodzenia!', '¡Suerte!'],
+            ['Dużo zdrowia!', '¡Mucha salud!', 'entender'],
+            ['Spełnienia marzeń!', '¡Que se cumplan tus sueños!', 'entender']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'Te dicen «Wesołych Świąt!». Contestas:', ops: ['Wzajemnie!', 'Smacznego!', 'Na zdrowie!'], ok: 0 },
+            { t: 'mc', q: 'Felicitas a la abuela, de usted:', ops: ['Życzę Pani zdrowia i szczęścia.', 'Życzę ci wszystkiego najlepszego.', 'Powodzenia!'], ok: 0 },
+            { t: 'mc', q: 'Y ahora al padre, también de usted:', ops: ['Życzę Panu zdrowia i szczęścia.', 'Życzę Pani zdrowia i szczęścia.', 'Życzę ci wszystkiego najlepszego.'], ok: 0 },
+            { t: 'oir', x: 'Wesołych Świąt!', ops: ['Wesołych Świąt!', 'Miłego dnia!', 'Wszystkiego dobrego!'], ok: 0 },
+            { t: 'oir', x: 'Wszystkiego najlepszego!', ops: ['Wszystkiego najlepszego!', 'Wszystko jest pyszne.', 'Wszystkiego dobrego!'], ok: 0 },
+            { t: 'orden', es: 'Le deseo salud y felicidad (a una señora).', x: 'Życzę Pani zdrowia i szczęścia.' },
+            { t: 'decir', es: '¡Feliz Navidad!', x: 'Wesołych Świąt!' },
+            { t: 'decir', es: '¡Igualmente!', x: 'Wzajemnie!' },
+            { t: 'decir', es: '¡Todo lo mejor!', x: 'Wszystkiego najlepszego!' }
+          ]
+        },
+        {
+          id: 'plx-16', dia: 16, titulo: 'El opłatek: compartir la oblea y desear', min: 15,
+          intro: 'Cuando sale la primera estrella empieza la cena, pero antes se comparte el *opłatek*: una oblea fina. Vas de uno en uno, cada uno parte un trocito de la del otro y os deseáis algo. Es el momento más emotivo de la noche.',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
+              ['Patrzcie, pierwsza gwiazdka!', '¡Mirad, la primera estrella! (y empieza todo)'],
+              ['Podzielmy się opłatkiem!', '¡Compartamos el opłatek!'],
+              ['Zdrowia, szczęścia, pomyślności!', '¡Salud, felicidad y prosperidad!'],
+              ['Żebyśmy za rok znowu byli razem!', '¡Que el año que viene volvamos a estar juntos!'],
+              ['Żebyś szybko nauczył się polskiego!', '¡Que aprendas polaco pronto! (te lo dirán seguro)'],
+              ['Dziękuję, bardzo się staram.', 'Gracias, me esfuerzo mucho.']] },
+            { t: 'nota', x: 'Con el opłatek no hace falta una frase perfecta: un par de deseos sueltos (*Zdrowia, szczęścia!*), una sonrisa y *Wzajemnie!* cuando te deseen a ti. *Wigilia* es la Nochebuena y *opłatek* la oblea.' }
+          ],
+          vocab: [
+            ['Wigilia', 'Nochebuena'],
+            ['opłatek', 'oblea de Navidad'],
+            ['Patrzcie, pierwsza gwiazdka!', '¡Mirad, la primera estrella!', 'entender'],
+            ['Podzielmy się opłatkiem!', '¡Compartamos el opłatek!', 'entender'],
+            ['Zdrowia, szczęścia, pomyślności!', '¡Salud, felicidad y prosperidad!'],
+            ['Żebyśmy za rok znowu byli razem!', '¡Que el año que viene volvamos a estar juntos!'],
+            ['Żebyś szybko nauczył się polskiego!', '¡Que aprendas polaco pronto!', 'entender'],
+            ['Dziękuję, bardzo się staram.', 'Gracias, me esfuerzo mucho.']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'La abuela te desea «Żebyś szybko nauczył się polskiego!». Contestas:', ops: ['Dziękuję, bardzo się staram.', 'Nie rozumiem.', 'Smacznego!'], ok: 0 },
+            { t: 'mc', q: '«Podzielmy się opłatkiem!» quiere decir que…', ops: ['vais a compartir la oblea', 'os sentáis a la mesa', 'vais a abrir los regalos'], ok: 0 },
+            { t: 'oir', x: 'opłatek', ops: ['opłatek', 'początek', 'płaszczyk'], ok: 0 },
+            { t: 'oir', x: 'Patrzcie, pierwsza gwiazdka!', ops: ['Patrzcie, pierwsza gwiazdka!', 'Podzielmy się opłatkiem!', 'Siadamy do stołu!'], ok: 0 },
+            { t: 'orden', es: '¡Que el año que viene volvamos a estar juntos!', x: 'Żebyśmy za rok znowu byli razem!', alt: ['Żebyśmy za rok byli znowu razem!', 'Żebyśmy znowu za rok byli razem!'] },
+            { t: 'decir', es: '¡Salud, felicidad y prosperidad!', x: 'Zdrowia, szczęścia, pomyślności!' },
+            { t: 'decir', es: 'Gracias, me esfuerzo mucho.', x: 'Dziękuję, bardzo się staram.' }
+          ]
+        },
+        {
+          id: 'plx-17', dia: 17, titulo: 'La charla: vosotros dos, España y Polonia', min: 15,
+          intro: 'Tras la cena llegan las preguntas de la familia sobre vosotros. Basta con entenderlas y tener tres o cuatro respuestas preparadas. Si vuestra historia es otra, pídele a ella que te ayude a cambiar la frase.',
+          bloques: [
+            { t: 'tabla', cab: ['Te preguntan', 'Significa'], audio: [0], filas: [
+              ['Jak się poznaliście?', '¿Cómo os conocisteis?'],
+              ['Jak długo jesteście razem?', '¿Cuánto tiempo lleváis juntos?'],
+              ['Kiedy ślub?', '¿Para cuándo la boda? (no falla)'],
+              ['Podoba ci się w Polsce?', '¿Te gusta Polonia?']] },
+            { t: 'tabla', cab: ['Contestas', 'Significa'], audio: [0], filas: [
+              ['Poznaliśmy się w Madrycie dwa lata temu.', 'Nos conocimos en Madrid hace dos años.'],
+              ['Zobaczymy!', '¡Ya veremos! (con una sonrisa)'],
+              ['Bardzo mi się tu podoba.', 'Me gusta mucho estar aquí.'],
+              ['Pierwszy raz spędzam święta w Polsce.', 'Es la primera vez que paso la Navidad en Polonia.'],
+              ['U nas prezenty przynoszą Trzej Królowie.', 'En mi país los regalos los traen los Reyes Magos.']] },
+            { t: 'nota', x: 'Otras formas de conoceros: *w pracy* (en el trabajo), *przez internet* (por internet), *na imprezie* (en una fiesta). Con *Zobaczymy!* sales airoso de cualquier pregunta comprometida. Después de cenar es normal cantar villancicos (*kolędy*), y muchas familias van a la misa del gallo (*Pasterka*), a medianoche.' }
+          ],
+          vocab: [
+            ['Jak się poznaliście?', '¿Cómo os conocisteis?', 'entender'],
+            ['Poznaliśmy się w Madrycie dwa lata temu.', 'Nos conocimos en Madrid hace dos años.'],
+            ['Jak długo jesteście razem?', '¿Cuánto tiempo lleváis juntos?', 'entender'],
+            ['Kiedy ślub?', '¿Para cuándo la boda?', 'entender'],
+            ['Zobaczymy!', '¡Ya veremos!'],
+            ['Podoba ci się w Polsce?', '¿Te gusta Polonia?', 'entender'],
+            ['Bardzo mi się tu podoba.', 'Me gusta mucho estar aquí.'],
+            ['Pierwszy raz spędzam święta w Polsce.', 'Es la primera vez que paso la Navidad en Polonia.'],
+            ['U nas prezenty przynoszą Trzej Królowie.', 'En mi país los regalos los traen los Reyes Magos.']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'La tía te pregunta «Kiedy ślub?». La respuesta más diplomática:', ops: ['Zobaczymy!', 'Nie wiem, jak to powiedzieć.', 'Dobranoc.'], ok: 0 },
+            { t: 'mc', q: '«Jak długo jesteście razem?» significa:', ops: ['¿Cuánto tiempo lleváis juntos?', '¿Cómo os conocisteis?', '¿Cuándo volvéis?'], ok: 0 },
+            { t: 'oir', x: 'Jak się poznaliście?', ops: ['Jak się poznaliście?', 'Jak się masz?', 'Jak to się nazywa?'], ok: 0 },
+            { t: 'oir', x: 'Podoba ci się w Polsce?', ops: ['Podoba ci się w Polsce?', 'Smakuje ci?', 'Podasz mi wodę?'], ok: 0 },
+            { t: 'orden', es: 'Es la primera vez que paso la Navidad en Polonia.', x: 'Pierwszy raz spędzam święta w Polsce.' },
+            { t: 'decir', es: 'Me gusta mucho estar aquí.', x: 'Bardzo mi się tu podoba.' },
+            { t: 'decir', es: '¡Ya veremos!', x: 'Zobaczymy!' }
+          ]
+        },
+        {
+          id: 'plx-18', dia: 18, titulo: 'En casa: ayudar, el baño y a dormir', min: 15,
+          intro: 'Para los días en su casa, del 24 al 27: ofrecerte a ayudar (queda muy bien), preguntar por el baño, decir que tienes frío y retirarte a dormir. Son frases cortas: dilas en voz alta hasta que te salgan sin pensar.',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
+              ['Czy mogę pomóc?', '¿Puedo ayudar?'],
+              ['Pomogę Pani!', '¡Le ayudo! (a la madre)'],
+              ['Gdzie jest łazienka?', '¿Dónde está el baño?'],
+              ['Zaraz wracam.', 'Ahora vuelvo.'],
+              ['Zimno mi.', 'Tengo frío.'],
+              ['Czuję się tu jak w domu.', 'Aquí me siento como en casa.'],
+              ['Idę spać.', 'Me voy a dormir.'],
+              ['Dobranoc wszystkim!', '¡Buenas noches a todos!']] },
+            { t: 'nota', x: 'Ofrecerte a recoger la mesa es el gesto que más puntos da con la madre: *Czy mogę pomóc?* o, directamente, *Pomogę Pani!* (y te pones a llevar platos). *Łazienka* suena «wa-ZHEN-ka».' }
+          ],
+          vocab: [
+            ['Czy mogę pomóc?', '¿Puedo ayudar?'],
+            ['Pomogę Pani!', '¡Le ayudo! (a la madre)'],
+            ['Gdzie jest łazienka?', '¿Dónde está el baño?'],
+            ['Zaraz wracam.', 'Ahora vuelvo.'],
+            ['Zimno mi.', 'Tengo frío.'],
+            ['Czuję się tu jak w domu.', 'Aquí me siento como en casa.'],
+            ['Idę spać.', 'Me voy a dormir.'],
+            ['Dobranoc wszystkim!', '¡Buenas noches a todos!']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'Acaba la cena y la madre empieza a recoger. Dices:', ops: ['Pomogę Pani!', 'Idę spać.', 'Zaraz wracam.'], ok: 0 },
+            { t: 'oir', x: 'Gdzie jest łazienka?', ops: ['Gdzie jest łazienka?', 'Gdzie jest mama?', 'Gdzie mieszkasz?'], ok: 0 },
+            { t: 'oir', x: 'Zimno mi.', ops: ['Zimno mi.', 'Miło mi.', 'Zima.'], ok: 0 },
+            { t: 'orden', es: 'Aquí me siento como en casa.', x: 'Czuję się tu jak w domu.' },
+            { t: 'decir', es: '¿Puedo ayudar?', x: 'Czy mogę pomóc?' },
+            { t: 'decir', es: '¿Dónde está el baño?', x: 'Gdzie jest łazienka?' },
+            { t: 'decir', es: '¡Buenas noches a todos!', x: 'Dobranoc wszystkim!' }
+          ]
+        },
+        {
+          id: 'plx-19', dia: 19, titulo: 'Los regalos', min: 15,
+          intro: 'En Polonia los regalos se abren en Nochebuena, después de cenar, debajo del árbol: la misma noche que llegas. Para dar, para recibir y para agradecer. Es tu último día en casa: deja los regalos preparados y, si podéis, haced una sesión con ella.',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
+              ['To dla ciebie.', 'Esto es para ti.'],
+              ['To tylko drobiazg.', 'Es solo un detalle.'],
+              ['Nie trzeba było!', '¡No hacía falta! (te lo dirán al darles el regalo)'],
+              ['Czy mogę otworzyć?', '¿Puedo abrirlo?'],
+              ['Dziękuję za prezent!', '¡Gracias por el regalo!'],
+              ['Bardzo mi się podoba!', '¡Me gusta mucho! (un regalo, una cosa)'],
+              ['Właśnie tego potrzebowałem!', '¡Justo lo que necesitaba!'],
+              ['Co dostałeś pod choinkę?', '¿Qué te han regalado por Navidad?'],
+              ['Dostałem…', 'Me han regalado…']] },
+            { t: 'nota', x: 'Al dar un regalo, quítale importancia: *To tylko drobiazg*. Al recibirlo, ábrelo delante de todos y di algo: *Dziękuję za prezent! Bardzo mi się podoba!* Quién trae los regalos depende de la región: *Mikołaj* (San Nicolás), el *Gwiazdor* o el *Aniołek* (un angelito).' }
+          ],
+          vocab: [
+            ['To dla ciebie.', 'Esto es para ti.'],
+            ['To tylko drobiazg.', 'Es solo un detalle.'],
+            ['Nie trzeba było!', '¡No hacía falta!', 'entender'],
+            ['Czy mogę otworzyć?', '¿Puedo abrirlo?'],
+            ['Dziękuję za prezent!', '¡Gracias por el regalo!'],
+            ['Bardzo mi się podoba!', '¡Me gusta mucho! (un regalo, una cosa)'],
+            ['Właśnie tego potrzebowałem!', '¡Justo lo que necesitaba!'],
+            ['Co dostałeś pod choinkę?', '¿Qué te han regalado por Navidad?', 'entender'],
+            ['Dostałem…', 'Me han regalado…']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'Le das el regalo a su hermano y te dice «Nie trzeba było!». Contestas:', ops: ['To tylko drobiazg.', 'Czy mogę otworzyć?', 'Zaraz wracam.'], ok: 0 },
+            { t: 'oir', x: 'Czy mogę otworzyć?', ops: ['Czy mogę otworzyć?', 'Czy mogę pomóc?', 'Czy mam zdjąć buty?'], ok: 0 },
+            { t: 'mc', q: '«Co dostałeś pod choinkę?» te preguntan…', ops: ['qué te han regalado', 'qué has comprado', 'qué has comido'], ok: 0 },
+            { t: 'orden', es: '¡Gracias por el regalo!', x: 'Dziękuję za prezent!' },
+            { t: 'decir', es: 'Esto es para ti.', x: 'To dla ciebie.' },
+            { t: 'decir', es: 'Es solo un detalle.', x: 'To tylko drobiazg.' }
+          ]
+        },
+        {
+          id: 'plx-20', dia: 20, titulo: 'Nochebuena: tu chuleta para el viaje', min: 10,
+          intro: 'Hoy viajas y llegas por la tarde, casi a la hora de cenar: la noche empieza nada más entrar. Para el camino, cinco frases para dar las gracias de corazón y, abajo, tu chuleta en el orden en que va a pasar. Repásala una vez en el viaje y otra justo antes de llegar, aunque sea en voz baja. Wesołych Świąt!',
+          bloques: [
+            { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
+              ['Bardzo się cieszę, że tu jestem.', 'Me alegro mucho de estar aquí.'],
+              ['Dziękuję za wszystko.', 'Gracias por todo.'],
+              ['Dziękuję za gościnę, było wspaniale.', 'Gracias por la hospitalidad, ha sido estupendo.'],
+              ['Do zobaczenia!', '¡Nos vemos!'],
+              ['Zapraszam do Madrytu!', '¡Os invito a Madrid!']] },
+            { t: 'p', x: '**La chuleta de la noche**, en el orden en que va a pasar: llegar, el opłatek, la cena, los regalos.' },
+            { t: 'ej', items: [
+              ['Dzień dobry. Dziękuję za zaproszenie.', 'Al llegar (si ya es muy tarde, Dobry wieczór).'],
+              ['Wesołych Świąt!', 'A cada uno, al saludar.'],
+              ['Proszę, to dla Pani.', 'Con el regalo o las flores, a la madre (al padre, dla Pana).'],
+              ['Dobrze, dziękuję. Jestem trochę zmęczony.', 'Cuando te pregunten por el viaje (Jak minęła podróż?).'],
+              ['Życzę Pani zdrowia i szczęścia.', 'Con el opłatek, a la madre o la abuela.'],
+              ['Życzę Panu zdrowia i szczęścia.', 'Con el opłatek, al padre o el abuelo.'],
+              ['Życzę ci wszystkiego najlepszego.', 'Con el opłatek, a sus hermanos (y a ella).'],
+              ['Wzajemnie!', 'Cuando te desean algo.'],
+              ['Smacznego!', 'Antes de empezar a cenar.'],
+              ['Bardzo mi smakuje. Przepyszne!', 'Durante la cena.'],
+              ['Tylko troszeczkę.', 'Cuando insisten con la comida.'],
+              ['Dziękuję, już nie mogę.', 'Cuando ya no puedes más.'],
+              ['Zdrowie gospodarzy!', 'Al brindar, si se brinda (en Wigilia muchos no beben).'],
+              ['Przepraszam, wolniej, proszę.', 'Cuando te pierdes.'],
+              ['Czy mogę pomóc?', 'Al recoger.'],
+              ['To tylko drobiazg.', 'Al dar tus regalos, debajo del árbol.'],
+              ['Dziękuję za prezent! Bardzo mi się podoba!', 'Al abrir el tuyo, delante de todos.'],
+              ['Dziękuję za wszystko.', 'Al final de la noche.']] }
+          ],
+          vocab: [
+            ['Bardzo się cieszę, że tu jestem.', 'Me alegro mucho de estar aquí.'],
+            ['Dziękuję za wszystko.', 'Gracias por todo.'],
+            ['Dziękuję za gościnę, było wspaniale.', 'Gracias por la hospitalidad, ha sido estupendo.'],
+            ['Do zobaczenia!', '¡Nos vemos!'],
+            ['Zapraszam do Madrytu!', '¡Os invito a Madrid!']
+          ],
+          ejercicios: [
+            { t: 'mc', q: 'Al final de la noche, a los padres:', ops: ['Dziękuję za wszystko.', 'Dzień dobry.', 'Smacznego!'], ok: 0 },
+            { t: 'oir', x: 'Do zobaczenia!', ops: ['Do zobaczenia!', 'Do widzenia.', 'Dobranoc.'], ok: 0 },
+            { t: 'orden', es: 'Me alegro mucho de estar aquí.', x: 'Bardzo się cieszę, że tu jestem.' },
+            { t: 'decir', es: 'Gracias por todo.', x: 'Dziękuję za wszystko.' },
+            { t: 'decir', es: '¡Feliz Navidad!', x: 'Wesołych Świąt!' },
+            { t: 'decir', es: '¡Que aproveche!', x: 'Smacznego!' }
+          ]
+        }
+      ]
+    }
+  ]
+};

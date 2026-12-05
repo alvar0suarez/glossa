@@ -1,5 +1,5 @@
 // Glossa · service worker (generado por tools/release.js: no lo edites a mano)
-const VERSION = '2026.12.01-a5da073ad3';
+const VERSION = '2026.12.05-6ae62a2ad4';
 const CACHE = 'glossa-' + VERSION;
 const ASSETS = [
  "./",
@@ -49,6 +49,7 @@ const ASSETS = [
  "courses/pl-6.js",
  "courses/pl-7.js",
  "courses/pl-8.js",
+ "courses/pl-express.js",
  "courses/pl.js",
  "fonts/literata-greek-400-normal.woff2",
  "fonts/literata-greek-600-normal.woff2",

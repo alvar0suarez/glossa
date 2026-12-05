@@ -258,9 +258,10 @@ tr.cur td { background: var(--accent-soft); font-weight: 600; }
 .cellsay .say::after { content: ""; position: absolute; inset: -4px; }
 .cellsay .say svg { width: 17px; height: 17px; }
 .vgrid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
-.vcard { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t i" "e i"; gap: 2px 12px; align-items: center; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; min-height: 66px; color: var(--ink); }
+.vcard { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t i" "p i" "e i"; gap: 2px 12px; align-items: center; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; min-height: 66px; color: var(--ink); }
 .vcard .vt { grid-area: t; font-size: 1.15rem; }
 .vcard .ve { grid-area: e; color: var(--muted); font-size: .92rem; }
+.vcard .vp { grid-area: p; }
 .vcard .vi { grid-area: i; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
 .vcard .vi svg { width: 20px; height: 20px; }
 .vcard.playing { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
@@ -552,3 +553,20 @@ html.zoomed body { overflow-x: clip; }
 /* Modo silencio: la luna encendida */
 .icon-btn.silent.lit { color: var(--accent); background: var(--accent-soft); }
 .flowhead .icon-btn.silent { margin-right: -6px; }
+
+/* Cómo suena el polaco, con letras españolas («DO-bri VIE-chur»: la sílaba en mayúsculas es la fuerte) */
+.pron { display: block; font-family: var(--font-ui); font-size: .82rem; font-weight: 600; letter-spacing: .02em; line-height: 1.3; color: var(--accent); overflow-wrap: anywhere; }
+.vocab li .vt2 { flex: 1; display: grid; min-width: 0; }
+.flash .flash-pron { font-size: 1rem; margin-top: -6px; }
+.fb .fb-pron, .exres .fb-pron { margin: -2px 0 6px; font-size: .9rem; }
+.drillcard .pron { font-size: 1rem; margin: 2px 0 6px; }
+.tag-rec { display: inline-block; font-family: var(--font-ui); font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 0 6px; margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
+
+/* Plan express: una rayita por día */
+.xp-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; margin-top: 12px; }
+.xp-steps i { height: 8px; border-radius: 3px; background: var(--line); }
+.xp-steps i.ok { background: var(--accent); }
+.xp-steps i.now { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.xp-steps i.late { background: color-mix(in srgb, var(--mid) 55%, var(--line)); }
+.xp-intro { border-left: 4px solid var(--accent); }
+.xp-intro p { margin: 0 0 8px; }
