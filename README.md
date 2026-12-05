@@ -18,15 +18,19 @@ Todo vive en una sola app con un único estado: lecciones, tarjetas con repetici
 
 | Parte | Qué hace |
 |---|---|
-| Hoy | Plan del día de cada idioma en curso (minutos por tarea), cuenta atrás a Nochebuena; los idiomas en pausa aparte |
+| Hoy | Plan del día de cada idioma en curso (minutos por tarea), cuenta atrás a Nochebuena; los idiomas en pausa aparte. Con el **plan express de Nochebuena** encendido, solo polaco: el día N de 20, la lección del día, tarjetas y escuchar y repetir |
 | Aprender | Tu ruta: niveles › unidades › lecciones y lecturas, con el progreso de cada unidad y «Continuar». Lecturas hechas para ti y textos propios (pegados o fotografiados) |
 | Lección | Paso a paso: **Aprende** (explicación y tablas con audio) › **Vocabulario** (escuchar todo o tarjeta a tarjeta) › **Practica** (un ejercicio cada vez; los fallos vuelven al final) › **Resumen**. Se retoma donde lo dejaste; «Ver todo» la muestra entera |
 | Practicar | **Tarjetas** SM-2 (con deshacer), **Ejercicios variados** (unos 15 con lo aprendido: significado, al revés, escucha, ordenar, huecos, decir; insisten en lo que fallas) y **Tus errores** |
 | Hablar | Conversación con Claude (también **manos libres**: escucha, envía al callar, contesta en voz alta) y corrección al terminar, audio para hablar, grabarte, sesión con tu chica, escucha nativa |
-| Progreso | Por idioma: % del nivel, palabras aprendiendo / consolidadas / total, aciertos de 7 días, minutos de 14 días, racha, hitos, errores recientes. **Copiar informe**: el progreso de todos los idiomas en texto, para pegarlo en una conversación con Claude y que prepare lo siguiente |
-| Ajustes | Nombres y familia, idiomas en curso o en pausa, inicio y minutos al día de cada uno, voces, clave de Claude, Kairós (tus ratos de estudio, a tu calendario), copia de seguridad |
+| Progreso | Por idioma: % del nivel, palabras aprendiendo / consolidadas / total, aciertos de 7 días, minutos de 14 días, racha, hitos (con el plan express: por qué día vas y el control de su semana), errores recientes. **Copiar informe**: el progreso de todos los idiomas en texto, para pegarlo en una conversación con Claude y que prepare lo siguiente |
+| Ajustes | Nombres y familia, plan express (encender/apagar), idiomas en curso o en pausa, inicio y minutos al día de cada uno, voces, cómo suena el polaco, clave de Claude, tu repo privado (Kairós y Claude), copia de seguridad |
 
 **Niveles.** El nivel 1 son las 8 semanas de cada curso. Los niveles 2 y 3 (`niveles[].temario` en `courses/<id>.js`) se abren al completar el 80 % del anterior, o antes con «Abrir ya». Claude prepara cada unidad cuando la necesitas (primero el plan, luego cada lección o lectura al abrirla) con tu clave; todo se valida antes de guardarse.
+
+**Plan express de Nochebuena (polaco).** `courses/pl-express.js` (`CONTENT.pl.express`): 20 lecciones cortas, una por día del 5 al 24 de diciembre (ids `plx-<día>`), con lo que se dice y se oye de verdad en Navidad: saludar, no entender, presentarte, la casa, la mesa, los deseos, el opłatek, la charla y una chuleta final; las frases solo para entender van marcadas `'entender'` y no se piden en «Dilo» ni «Ordena». Va encendido del 5 de diciembre a una semana después de Nochebuena salvo que se apague en Ajustes (`perfil.plan.off`); mientras va, Hoy enseña solo el polaco (día N de 20, retraso o adelanto, unos 35 minutos al día) y Aprender lo pone delante como «nivel 0». Una frase del plan que ya está en el curso es la misma tarjeta (mismo id), así que lo aprendido aquí sigue valiendo después.
+
+**Cómo suena (polaco).** Debajo de cada frase polaca (lección, vocabulario, tarjetas, correcciones, audio para hablar, sesión con ella) va cómo suena escrita a la española, con la sílaba fuerte en mayúsculas: *Dobry wieczór* → «DO-bri VIE-chur» (`Core.plPron`: ensordecimiento y asimilación, nasales, acento en la penúltima con sus excepciones). Se quita en Ajustes › Voz.
 
 **Modo silencio (de noche).** La luna de arriba (también en lecciones, ejercicios y el carril lateral, y en Ajustes) apaga todo el sonido y el micrófono: nada se lee en voz alta, tocar un altavoz solo avisa, «Dilo» se contesta escribiendo, los ejercicios «Escucha» se saltan sin contar como fallo (y no se generan en los variados) y el audio para hablar y la conversación manos libres se desactivan; la conversación con Claude sigue por escrito.
 
@@ -52,12 +56,13 @@ js/store.js             IndexedDB local, exportar/importar
 js/speech.js            voz (síntesis), oído (reconocimiento), grabación
 js/voz-pro.js           voces de calidad con tu clave (Google, Azure, OpenAI, ElevenLabs), con caché
 js/ai.js                API de Claude desde el navegador, en streaming
-js/kairos.js            los ratos de estudio, a un repo privado para Kairós (con tu token)
+js/kairos.js            tu repo privado (con tu token): los ratos de estudio para Kairós y cómo vas para Claude
 js/app.js               interfaz y vistas
 courses/index.js        lista de cursos
 courses/pl.js, la.js    semana 1 de cada curso (títulos y programa de las 8 semanas)
 courses/pl-2.js … la-8.js  una semana por archivo
 courses/grc.js, it.js   griego e italiano: títulos y programa; sus semanas en grc-1.js … it-8.js
+courses/pl-express.js   el plan express de Nochebuena (20 días)
 tools/                  publicar versión y pruebas
 ```
 
@@ -75,12 +80,15 @@ Cada curso registra `window.CONTENT[id]` en `courses/<id>.js` con la semana 1; c
                   bloques: [ {t:'tabla', cab:[...], filas:[[...]], audio:[columnas con audio]},
                              {t:'p', x}, {t:'nota', x}, {t:'ej', items:[[texto, es]]} ],
                   ejercicios: [ {t:'mc', q, ops, ok}, {t:'oir', x, ops, ok},
-                                {t:'orden', es, x}, {t:'decir', es, x} ] }],   // 'decir' solo si el curso tiene reconocimiento de voz
+                                {t:'orden', es, x, alt?}, {t:'decir', es, x} ] }],   // 'decir' solo si el curso tiene reconocimiento de voz
+                                // alt: otros órdenes que también valen, con las mismas palabras
     lecturas: [{ id, titulo, nivel, texto, traduccion, glosa: {forma: 'significado'},
                  preguntas: [{q, ops, ok}], antiguo?, notas? }]
   }]
 }
 ```
+
+El plan express (`courses/<id>-express.js`) es `CONTENT.<id>.express = { id, titulo, lema, desde, hasta, dias, minutos, semanas: [{ n, titulo, dias: [primero, último], meta, controles, pareja, lecciones }] }`, con lecciones como las de arriba más `dia`, ids `<id>x-<día>` y vocabulario `[texto, es]` o `[texto, es, 'entender']`.
 
 Para un idioma nuevo: añadirlo en `courses/index.js` con `estado:'activo'`, crear `courses/<id>.js` y cargarlo en `index.html`.
 
@@ -113,8 +121,10 @@ El progreso se guarda en el dispositivo (IndexedDB). Ajustes › *Guardar copia*
   porDia: { pl: { 'AAAA-MM-DD': segundos } } }                                         // ídem
 ```
 
+**Para Claude (Ajustes › Tu repo privado).** Con el mismo token, Glossa sube también `perfil/aprendizaje.json`, para que Claude, en una sesión con ese repo, vea cómo vas de verdad y ajuste el plan (`Core.aprendizajePayload`; se apaga con «Subir también cómo voy»). Por idioma: lecciones hechas (con sus aciertos y su día del plan) y a medias, lecturas, cada tarjeta vista con su estado de repaso (vence, intervalo, facilidad, repeticiones, fallos), aciertos de 7 y 30 días por tipo de ejercicio y por día, cómo puntúas las tarjetas, los fallos con lo que contestaste, las correcciones de las conversaciones, los últimos 300 intentos, minutos por día y actividad, sesiones con ella y controles; además, el plan express (día, hechas, retraso) y unos pocos ajustes. Nunca sube claves, tokens ni conversaciones, y tu nombre, el de ella y los de su familia salen tachados (`Core.tacharNombres`: también declinados, *Anię*, *Marka*).
+
 Un rato es lo que cuenta el tiempo de estudio (de 15 en 15 s, con la app delante y algún toque en los últimos 2 min), con el primer y el último cuarto de minuto contados: `segundos` son los mismos que suman los minutos del día. Uno que sigue al anterior (mismo idioma y actividad, menos de 30 s entre medias) se junta con él (`Core.addTramo`). Se guardan en el documento `ratos` (60 días).
 
-Documentos: `perfil` (con `cursos[c].estado` en curso / en pausa, `inicio`, `abierto` y `ajustes.minutos[c]`), `<c>` (lecciones y lecturas hechas, minutos, errores; además `prog`: paso y ejercicio de cada lección a medias, `ejs`: ejercicios por día `{n, ok}`, `fallos`: ejercicios fallados), `<c>-tarjetas`, `<c>-propias`, `<c>-generadas` y `<c>-niveles` (unidades de los niveles 2 y 3: `{u: {n2u1: {plan, lecciones, lecturas}}}`, ids `<c>-n2u1-1` y `<c>-n2u1-r1`).
+Documentos: `perfil` (con `cursos[c].estado` en curso / en pausa, `inicio`, `abierto`, `ajustes.minutos[c]` y `plan`: `{off, visto}` del plan express), `<c>` (lecciones y lecturas hechas, minutos, errores; además `prog`: paso y ejercicio de cada lección a medias, `ejs`: ejercicios por día `{n, ok, t: {tipo: [n, ok]}}`, `fallos`: ejercicios fallados con lo que contestaste, `hist`: los últimos 400 intentos `{t, k, ty, ok, x, q, a, m, s}`), `<c>-tarjetas` (el estado SM-2 de cada tarjeta y `rev`: cómo las puntúas cada día), `<c>-propias`, `<c>-generadas` y `<c>-niveles` (unidades de los niveles 2 y 3: `{u: {n2u1: {plan, lecciones, lecturas}}}`, ids `<c>-n2u1-1` y `<c>-n2u1-r1`).
 
 Fuentes bajo SIL Open Font License (ver `fonts/`).

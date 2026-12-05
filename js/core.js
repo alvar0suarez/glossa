@@ -255,6 +255,14 @@
   }
   function words(text) { return String(text).match(/[\p{L}]+/gu) || []; }
   function normSentence(s) { return words(normKey(s)).join(' '); }
+  // ¿Vale este orden de palabras? El de la frase o uno de sus `alt`; en polaco, además, con «się» y un pronombre átono
+  // en cualquier orden: «Jak to się mówi» = «Jak się to mówi».
+  const PL_ATONO = /(^| )(to|mi|ci|go|mu|jej|je|ją|nam|wam|im|cię|mnie) się(?= |$)/g;
+  function ordenVale(c, dado, x, alt) {
+    const canon = t => { const n = normSentence(t); return c === 'pl' ? n.replace(PL_ATONO, '$1się $2') : n; };
+    const d = canon(dado);
+    return !!d && [x].concat(alt || []).some(v => canon(v) === d);
+  }
   function shuffle(arr, seed) {
     const a = arr.slice();
     let x = seed || 1;
@@ -440,9 +448,261 @@
     return btoa(bin);
   }
 
+  // ---------- Polaco: cómo suena, con letras españolas («pronunciación figurada») ----------
+  // «Dziękuję bardzo» → «dyen-KU-ye BAR-dzo»: sílabas con guiones y la fuerte en MAYÚSCULAS (casi siempre la
+  // penúltima). Claves: v = w · w/u = ł · sh = sz, ś (y rz tras p, t, k) · zh = ż, ź, rz · ch = cz, ć · j = ch, h
+  // (jota suave) · ts = c · dz = dz · dy = dź, dzi · y = j · ñ = ń, ni · i = y (una i más oscura) · on, en = ą, ę.
+  // Las consonantes finales se ensordecen (chleb = jlep) y w se lee f ante consonante sorda (wszystko = fshist-ko).
+  const PL_VOW = 'aeiouyąę';
+  const PL_VOICED = { p: 'b', t: 'd', k: 'g', f: 'v', s: 'z', 'ś': 'ź', 'š': 'ž', c: 'ʒ', 'ć': 'đ', 'č': 'ǯ', x: 'x' };
+  const PL_DEVOICED = {}; for (const k in PL_VOICED) if (PL_VOICED[k] !== k) PL_DEVOICED[PL_VOICED[k]] = k;
+  const PL_OBS = new Set(Object.keys(PL_VOICED).concat(Object.values(PL_VOICED)));
+  const PL_OUT = { p: 'p', b: 'b', t: 't', d: 'd', k: 'k', g: 'g', f: 'f', v: 'v', s: 's', z: 'z', 'ś': 'sh', 'ź': 'zh', 'š': 'sh', 'ž': 'zh',
+    c: 'ts', 'ʒ': 'dz', 'ć': 'ch', 'đ': 'dy', 'č': 'ch', 'ǯ': 'dzh', x: 'j', m: 'm', n: 'n', 'ñ': 'ñ', l: 'l', 'ł': 'u', r: 'r' };
+  // Palabras griegas y latinas en -yka/-ika: la fuerza va en la antepenúltima (MU-zy-ka, in-for-MA-ty-ka).
+  const PL_IKA = new Set();
+  ['muzy', 'fizy', 'matematy', 'informaty', 'polity', 'gramaty', 'logi', 'afry', 'amery', 'prakty', 'techni', 'klini', 'ety', 'statysty', 'republi', 'botani', 'mechani', 'grafi', 'cerami']
+    .forEach(b => ['ka', 'ki', 'kę', 'ką', 'ce'].forEach(e => PL_IKA.add(b + e)));
+  function plSegments(w) {
+    const out = [], isV = ch => !!ch && PL_VOW.indexOf(ch) >= 0;
+    for (let i = 0; i < w.length; i++) {
+      const a = w[i], b = w[i + 1], c3 = w.slice(i, i + 3), c2 = w.slice(i, i + 2), prevC = out.length && out[out.length - 1].c;
+      // ci, si, zi, ni, dzi: la i solo ablanda la consonante si viene vocal detrás; si no, también suena
+      if (c3 === 'dzi') { out.push({ c: 'đ' }); if (!isV(w[i + 3])) out.push({ v: 'i' }); i += 2; continue; }
+      if (c2 === 'ci' || c2 === 'si' || c2 === 'zi' || c2 === 'ni') {
+        out.push({ c: { c: 'ć', s: 'ś', z: 'ź', n: 'ñ' }[a] }); if (!isV(w[i + 2])) out.push({ v: 'i' }); i += 1; continue;
+      }
+      const two = { 'dź': 'đ', 'dż': 'ǯ', dz: 'ʒ', ch: 'x', cz: 'č', sz: 'š', rz: 'ž' }[c2];
+      if (two) { out.push(c2 === 'rz' ? { c: 'ž', rz: true } : { c: two }); i += 1; continue; }
+      if (a === 'i') { out.push(prevC && isV(b) ? { g: true } : { v: 'i' }); continue; }
+      if (a === 'ó') { out.push({ v: 'u' }); continue; }
+      if (isV(a)) { out.push({ v: a }); continue; }
+      const one = { 'ć': 'ć', 'ś': 'ś', 'ź': 'ź', 'ż': 'ž', 'ń': 'ñ', 'ł': 'ł', w: 'v', v: 'v', h: 'x', j: 'j', q: 'k' }[a];
+      if (one) { out.push({ c: one }); continue; }
+      if (a === 'x') { out.push({ c: 'k' }, { c: 's' }); continue; }
+      if (/[a-z]/.test(a)) out.push({ c: a });
+    }
+    return out;
+  }
+  // Sonoridad: w y rz se ensordecen tras sorda (kwiat = kfiat, przy = pshi); las demás obstruyentes toman la
+  // sonoridad de la siguiente (także = tag-zhe); al final de la palabra, sordas (chleb = jlep).
+  function plVoice(seg) {
+    const obs = x => x && x.c && PL_OBS.has(x.c), voiceless = x => obs(x) && !!PL_VOICED[x.c];
+    for (let i = 1; i < seg.length; i++) if ((seg[i].c === 'v' || (seg[i].c === 'ž' && seg[i].rz)) && voiceless(seg[i - 1])) seg[i].c = PL_DEVOICED[seg[i].c];
+    for (let i = seg.length - 1; i >= 0; i--) {
+      const x = seg[i]; if (!obs(x)) continue;
+      const y = seg[i + 1];
+      if (!y) { x.c = PL_DEVOICED[x.c] || x.c; continue; }
+      if (!obs(y) || y.c === 'v' || (y.c === 'ž' && y.rz)) continue;
+      x.c = PL_VOICED[y.c] ? (PL_DEVOICED[x.c] || x.c) : (PL_VOICED[x.c] || x.c);
+    }
+    // dos africadas iguales seguidas suenan como una (pięćdziesiąt = pien-DYE-shont)
+    for (let i = seg.length - 2; i >= 0; i--) if (seg[i].c && seg[i].c === seg[i + 1].c && 'cʒćđčǯ'.indexOf(seg[i].c) >= 0) seg.splice(i, 1);
+    return seg;
+  }
+  function plSyllables(seg) {
+    const nuc = []; seg.forEach((x, i) => { if (x.v) nuc.push(i); });
+    if (nuc.length <= 1) return [seg];
+    const liquid = x => x && (x.c === 'r' || x.c === 'l' || x.c === 'ł'), obs = x => x && x.c && PL_OBS.has(x.c);
+    const cuts = [];
+    for (let k = 0; k + 1 < nuc.length; k++) {
+      const cs = []; for (let i = nuc[k] + 1; i < nuc[k + 1]; i++) if (!seg[i].g) cs.push(i);
+      let cut;
+      if (!cs.length) { cut = nuc[k + 1]; while (cut - 1 > nuc[k] && seg[cut - 1].g) cut--; }
+      else if (cs.length >= 2 && ((obs(seg[cs[cs.length - 2]]) && liquid(seg[cs[cs.length - 1]])) || seg[cs[cs.length - 1]].c === 'j')) cut = cs[cs.length - 2];
+      else cut = cs[cs.length - 1];
+      cuts.push(cut);
+    }
+    const out = []; let a = 0;
+    for (const c of cuts) { out.push(seg.slice(a, c)); a = c; }
+    out.push(seg.slice(a));
+    return out;
+  }
+  // Escribe los sonidos de `seg` con letras españolas. Con `keep`, solo los `keep` primeros: los demás sirven de
+  // contexto (la g de «gie», la ę de «kę») sin escribirse.
+  function plSpell(seg, keep) {
+    let s = '', cut = null;
+    seg.forEach((x, i) => {
+      if (i === keep) cut = s.length;
+      const n = seg[i + 1];
+      if (x.g) { s += x.u ? 'u' : 'i'; return; }
+      if (x.v) {
+        if (x.v === 'y') s += 'i';
+        else if (x.v === 'ą') s += !n ? 'on' : n.c === 'p' || n.c === 'b' ? 'om' : n.c === 'ł' || n.c === 'l' ? 'o' : 'on';
+        else if (x.v === 'ę') s += !n || n.c === 'ł' || n.c === 'l' ? 'e' : n.c === 'p' || n.c === 'b' ? 'em' : 'en';
+        else s += x.v;
+        return;
+      }
+      if (x.c === 'j') { const p = seg[i - 1]; s += n && n.v ? (p && p.c ? 'i' : 'y') : /i$/.test(s) ? '' : 'i'; return; }
+      if (x.c === 'đ') { s += n && (n.v || n.g) ? 'dy' : 'dzh'; return; }
+      // ł: «w» al empezar sílaba o junto a una u (MI-wo, DWU-go), «u» tras consonante o al final (SUA-bo, dau)
+      if (x.c === 'ł') { const p = seg[i - 1]; s += n && (n.v === 'u' || (n.v && (!p || p.v || p.g))) ? 'w' : 'u'; return; }
+      if (x.c === 'g') { s += n && (n.g || n.v === 'e' || n.v === 'i' || n.v === 'ę') ? 'gu' : 'g'; return; }
+      s += PL_OUT[x.c] != null ? PL_OUT[x.c] : x.c;
+    });
+    return cut == null ? s : s.slice(0, cut);
+  }
+  function plWordPron(w) {
+    const seg = plVoice(plSegments(w));
+    // au, eu de palabras de fuera son una sola sílaba (AU-to, eu-RO-pa); en na-uczyć, za-uważyć no
+    if (/^(au|eu)|eur|restaur|pauz|sauna/.test(w)) seg.forEach((x, i) => { if (x.v === 'u' && i && (seg[i - 1].v === 'a' || seg[i - 1].v === 'e')) seg[i] = { g: true, u: true }; });
+    const syl = plSyllables(seg);
+    let st = syl.length - 2;
+    // -śmy, -ście y el «by» del condicional no cuentan: poz-NA-liś-my, ZHE-byś-my, CHCIE-li-byś-my, zro-BI-ła-by
+    if (syl.length >= 3 && (PL_IKA.has(w) || /(li|ły)(śmy|ście)$/.test(w) || /^(że|gdy|a)by(śmy|ście)$/.test(w) || /(ła|ło|li|ły)by$/.test(w))) st = syl.length - 3;
+    if (syl.length >= 4 && /(li|ły)by(śmy|ście)$/.test(w)) st = syl.length - 4;
+    // Cada sílaba se escribe mirando el primer sonido de la siguiente (la g de «gie», la ł de «ło», la ę de «kę»).
+    const parts = syl.map((sy, k) => {
+      const tail = syl[k + 1] ? syl[k + 1][0] : null;
+      return tail ? plSpell(sy.concat([tail]), sy.length) : plSpell(sy);
+    });
+    return syl.length < 2 ? parts.join('') : parts.map((p, k) => (k === st ? p.toUpperCase() : p)).join('-');
+  }
+  function plPron(text) {
+    const toks = String(text || '').replace(/\s+(…|\.\.\.)/g, '$1').toLowerCase().normalize('NFC').replace(/[áàâä]/g, 'a').replace(/[éèêë]/g, 'e').replace(/[íìîï]/g, 'i').replace(/[úùûü]/g, 'u').replace(/[ôö]/g, 'o')
+      .replace(/ñ/g, 'ń').split(/\s+/).filter(Boolean);
+    const words = toks.map(t => { const m = /^[^\p{L}]*([\p{L}]+(?:-[\p{L}]+)*)([^\p{L}]*)$/u.exec(t); return m ? { w: m[1], tail: /…|\.\.\./.test(m[2]) ? '…' : /,/.test(m[2]) ? ',' : '' } : null; }).filter(Boolean);
+    const out = [];
+    words.forEach((x, i) => {
+      const nx = words[i + 1];
+      const firstNext = nx && !x.tail ? plVoice(plSegments(nx.w))[0] : null;
+      if (x.w === 'w' || x.w === 'z') {
+        // «w», «z»: van pegadas a la palabra siguiente y suenan sordas ante sorda (w Polsce = f POLS-tse)
+        const sorda = firstNext && firstNext.c && PL_OBS.has(firstNext.c) && !!PL_VOICED[firstNext.c];
+        out.push((x.w === 'w' ? (sorda ? 'f' : 'v') : (sorda ? 's' : 'z')) + x.tail);
+        return;
+      }
+      out.push(x.w.split('-').map(plWordPron).join('-') + x.tail);
+    });
+    return out.join(' ');
+  }
+
+  // ---------- Tu progreso, para que Claude sepa cómo vas (perfil/aprendizaje.json) ----------
+  // Todo lo que hace falta para diagnosticar: lecciones, tarjetas (con su estado de repaso), aciertos por día y por
+  // tipo de ejercicio, lo que fallas (y qué contestaste), repasos por día y minutos. Ni claves, ni nombres, ni chats.
+  const TIPOS_EJ = { sig: 'significado', inv: 'al revés', oir: 'escucha', hueco: 'completa', orden: 'ordena', decir: 'dilo', corr: 'corrige', mc: 'elige', tarjeta: 'tarjeta' };
+  function tipoDeClave(k, t) {
+    if (t) return t;
+    let m;
+    if ((m = /^card:.+:(\w+)$/.exec(k || ''))) return m[1];
+    if ((m = /^ej:.+:(\w+)$/.exec(k || ''))) return m[1];
+    if (/^rq:/.test(k || '')) return 'lectura';
+    if (/^err:/.test(k || '')) return 'corr';
+    return 'lección';
+  }
+  function pctOf(n, ok) { return n ? Math.round(100 * ok / n) : null; }
+  // Tacha nombres propios en todo el texto de un objeto (cada cadena, a cualquier profundidad): pares [nombre, etiqueta],
+  // p. ej. ['Ania', '[ella]']. Coge el nombre con o sin tildes y en mayúsculas o minúsculas, y sus formas polacas
+  // declinadas: la raíz sin la vocal final (Ania → Anię, Ani, Anią, Aniu; Ewa → Ewy, Ewę) o sin la e que cae
+  // (Marek → Marka, Markiem), más hasta 3 letras. Las palabras de menos de 2 letras no se tachan.
+  const ACENTO = { a: '[aáàâä]', e: '[eéèêë]', i: '[iíìîï]', o: '[oóòôö]', u: '[uúùûü]', n: '[nñ]', c: '[cç]' };
+  function tacharNombres(obj, pares) {
+    const res = [];
+    for (const [nombre, etiqueta] of pares || []) {
+      for (const w0 of String(nombre || '').split(/[^\p{L}]+/u)) {
+        const w = w0.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+        if (w.length < 2) continue;
+        const raices = new Set([w]);
+        if (w.length >= 3 && /[aeiouy]$/.test(w)) raices.add(w.slice(0, -1));
+        if (w.length >= 4 && /e[kcł]$/.test(w)) raices.add(w.slice(0, -2) + w.slice(-1));
+        for (const r of raices) {
+          const pat = Array.from(r).map(ch => ACENTO[ch] || ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('');
+          res.push([new RegExp('(^|[^\\p{L}])' + pat + '\\p{L}{0,3}(?![\\p{L}])', 'giu'), String(etiqueta)]);
+        }
+      }
+    }
+    if (!res.length) return obj;
+    // se tacha de la raíz más larga a la más corta, para que «Marka» no deje restos
+    res.sort((a, b) => b[0].source.length - a[0].source.length);
+    const fix = t => res.reduce((acc, [re, et]) => acc.replace(re, (m, pre) => pre + et), t);
+    const walk = v => (typeof v === 'string' ? fix(v) : Array.isArray(v) ? v.map(walk)
+      : v && typeof v === 'object' ? Object.keys(v).reduce((o, k) => { o[k] = walk(v[k]); return o; }, {}) : v);
+    return walk(obj);
+  }
+
+  function aprendizajePayload(o) {
+    const hoyN = dayNum(o.hoy), desde = n => dayStr(hoyN - n + 1);
+    const idiomas = {};
+    for (const x of o.idiomas || []) {
+      const lec = x.lecciones || [], hechas = lec.filter(l => l.hecha).sort((a, b) => (a.hecha < b.hecha ? -1 : a.hecha > b.hecha ? 1 : 0));
+      const cards = x.tarjetas || [], vistas = cards.filter(c => c.st);
+      const st = c => c.st, venceHoy = vistas.filter(c => st(c)[0] <= hoyN).length;
+      const lista = vistas.map(c => ({
+        t: c.t, es: c.es, origen: c.src, entender: c.rec ? true : undefined,
+        vence: dayStr(st(c)[0]), intervalo: st(c)[1], facilidad: st(c)[2], repeticiones: st(c)[3], fallos: st(c)[4], ultima: st(c)[5] != null ? dayStr(st(c)[5]) : null
+      })).sort((a, b) => (b.fallos - a.fallos) || (a.facilidad - b.facilidad) || (a.vence < b.vence ? -1 : 1));
+      const ejs = x.ejs || {}, porDia = {}, sumTipo = {};
+      let n7 = 0, ok7 = 0, n30 = 0, ok30 = 0;
+      for (const d of Object.keys(ejs).sort()) {
+        const e = ejs[d] || {}, pt = {};
+        for (const [t, v] of Object.entries(e.t || {})) {
+          pt[TIPOS_EJ[t] || t] = { n: v[0], ok: v[1] };
+          if (d >= desde(30)) { const s = sumTipo[TIPOS_EJ[t] || t] || (sumTipo[TIPOS_EJ[t] || t] = { n: 0, ok: 0 }); s.n += v[0]; s.ok += v[1]; }
+        }
+        porDia[d] = Object.assign({ n: e.n || 0, ok: e.ok || 0, pct: pctOf(e.n, e.ok) }, Object.keys(pt).length ? { porTipo: pt } : {});
+        if (d >= desde(7)) { n7 += e.n || 0; ok7 += e.ok || 0; }
+        if (d >= desde(30)) { n30 += e.n || 0; ok30 += e.ok || 0; }
+      }
+      for (const k of Object.keys(sumTipo)) sumTipo[k].pct = pctOf(sumTipo[k].n, sumTipo[k].ok);
+      const rev = {}, G = ['otraVez', 'dificil', 'bien', 'facil'];
+      for (const d of Object.keys(x.rev || {}).sort()) { const r = x.rev[d] || []; rev[d] = { n: r[0] || 0 }; G.forEach((g, i) => { rev[d][g] = r[i + 1] || 0; }); }
+      const f = x.fallos || {};
+      const fallos = Object.keys(f).map(k => ({ tipo: TIPOS_EJ[tipoDeClave(k, f[k].t)] || tipoDeClave(k, f[k].t), pregunta: f[k].q, respuesta: f[k].a, dijiste: f[k].x || undefined, veces: f[k].n || 1, ultima: f[k].d, clave: k }))
+        .sort((a, b) => (b.veces - a.veces) || (a.ultima < b.ultima ? 1 : -1));
+      const min = x.min || {}, minDia = {};
+      let m7 = 0, m14 = 0, mTot = 0;
+      for (const d of Object.keys(min).sort()) {
+        const seg = Object.values(min[d] || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+        if (!seg) continue;
+        mTot += seg;
+        if (d >= desde(7)) m7 += seg;
+        if (d >= desde(14)) m14 += seg;
+        if (d >= desde(60)) { const pa = {}; for (const [k, v] of Object.entries(min[d])) if (v) pa[k] = Math.round(v / 60 * 10) / 10; minDia[d] = Object.assign({ total: Math.round(seg / 60 * 10) / 10 }, { porActividad: pa }); }
+      }
+      const dias14 = Object.keys(min).filter(d => d >= desde(14) && Object.values(min[d] || {}).some(v => v > 0)).length;
+      const ult = hechas[hechas.length - 1];
+      idiomas[x.id] = {
+        nombre: x.nombre, estado: x.estado, inicio: x.inicio,
+        resumen: {
+          leccionesHechas: hechas.length, ultimaLeccion: ult ? ult.titulo + ' (' + ult.hecha + ')' : null, siguiente: x.siguiente ? x.siguiente.titulo : null,
+          tarjetasVistas: vistas.length, pendientesHoy: venceHoy, aciertos7: pctOf(n7, ok7), ejercicios7: n7,
+          minutos7: Math.round(m7 / 60), diasConEstudio14: dias14, fallosAbiertos: Object.keys(f).length
+        },
+        lecciones: {
+          hechas: hechas.map(l => Object.assign({ id: l.id, titulo: l.titulo, fecha: l.hecha }, l.dia ? { dia: l.dia } : {}, l.res ? { aciertos: l.res.ok + '/' + l.res.n } : {})),
+          aMedias: lec.filter(l => !l.hecha && l.paso && l.paso !== 'aprende').map(l => ({ id: l.id, titulo: l.titulo, paso: l.paso, ejercicio: l.ejercicio || undefined })),
+          siguiente: x.siguiente || null, total: lec.length
+        },
+        lecturas: { hechas: (x.lecturas || []).filter(r => r.hecha).map(r => ({ id: r.id, titulo: r.titulo, fecha: r.hecha })) },
+        tarjetas: {
+          total: cards.length, vistas: vistas.length, sinEstrenar: cards.length - vistas.length,
+          aprendiendo: vistas.filter(c => st(c)[1] < 21).length, consolidadas: vistas.filter(c => st(c)[1] >= 21).length,
+          pendientesHoy: venceHoy, nuevasHoy: x.nuevasHoy || 0, nuevasPorDia: x.nuevasDia,
+          conFallos: vistas.filter(c => st(c)[4] > 0).length, lista
+        },
+        repasos: rev,
+        ejercicios: { aciertos7: { n: n7, ok: ok7, pct: pctOf(n7, ok7) }, aciertos30: { n: n30, ok: ok30, pct: pctOf(n30, ok30) }, porTipo30: sumTipo, porDia },
+        fallos,
+        correcciones: (x.err || []).map(e => ({ dijiste: e.dijiste || undefined, mejor: e.mejor, explicacion: e.exp || undefined, origen: e.src || undefined, fecha: e.d || undefined, superado: e.dom ? true : undefined })),
+        // lo último que has hecho, en orden: cada ejercicio (y cada tarjeta) con lo que contestaste si fallaste
+        intentos: (x.hist || []).filter(h => h && h.t).slice(-300).map(h => Object.assign({ cuando: new Date(h.t).toISOString(), tipo: TIPOS_EJ[h.ty] || h.ty || '', ok: !!h.ok, clave: h.k || '' },
+          h.x ? { dijiste: h.x } : {}, h.q ? { pregunta: h.q } : {}, h.a ? { respuesta: h.a } : {}, h.m ? { como: h.m } : {}, h.s ? { donde: h.s } : {})),
+        minutos: { ultimos7: Math.round(m7 / 60), ultimos14: Math.round(m14 / 60), total: Math.round(mTot / 60), porDia: minDia },
+        pareja: x.par ? { sesiones: x.par.n || 0, ultima: x.par.ultima || null } : undefined,
+        controles: x.ctrl && Object.keys(x.ctrl).length ? x.ctrl : undefined
+      };
+    }
+    const out = {
+      formato: 'glossa-aprendizaje', version: 1, app: 'Glossa', glossa: o.version || '', exportado: new Date(o.ahoraMs).toISOString(),
+      hoy: o.hoy, zona: o.zona || '', racha: o.racha || 0, ajustes: o.ajustes || {}, plan: o.plan || null, idiomas
+    };
+    // tu nombre, el de ella y los de su familia no salen del móvil: se tachan en todo lo que se sube
+    return o.tachar ? tacharNombres(out, o.tachar) : out;
+  }
+
   const api = { DAY_MS, localDateStr, dayNum, dayStr, todayNum, weekOf, weekRange, dayLabel, schedule, intervalLabel,
     tokenizeLatin, latinWordToSpanish, latinToSpanish, greekToSpanish, modernizeLatin, stripMacrons, normKey, foldKey, words, normSentence,
-    shuffle, hash, wordCount, lev, similarity, bestMatch, typedMatch, dictForm, spokenText, soundKey, sameSound, senses, shareSense, extractJSON,
-    addTramo, kairosPayload, base64Utf8 };
+    shuffle, hash, wordCount, lev, similarity, ordenVale, bestMatch, typedMatch, dictForm, spokenText, soundKey, sameSound, senses, shareSense, extractJSON,
+    addTramo, kairosPayload, base64Utf8, plPron, aprendizajePayload, tacharNombres };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);

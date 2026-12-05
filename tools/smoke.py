@@ -1,6 +1,6 @@
 # Prueba de humo en navegador: python3 tools/smoke.py  (sirve la app en localhost:8765)
 # Simula voz, micrófono y la API de Claude; guarda capturas en .shots/ (móvil 412×915, Fold abierta 884×1104, claro y oscuro).
-import asyncio, json, subprocess, sys, time, os
+import asyncio, base64, datetime, json, subprocess, sys, time, os
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = os.environ.get('GLOSSA_SHOTS', os.path.join(ROOT, '.shots'))
@@ -87,6 +87,7 @@ async def main():
             await ctx.route('https://api.anthropic.com/v1/messages', api)
             pg = await ctx.new_page()
             pg.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
+            pg.on('requestfailed', lambda r: print('  (petición fallida: ' + r.url[:90] + ' · ' + str(r.failure) + ')'))
             pg.on('console', lambda m: errors.append('console.' + m.type + ': ' + m.text) if m.type in ('error', 'warning') else None)
             async def click(sel, wait=140):
                 await pg.locator(f'{sel} >> visible=true').first.click(); await pg.wait_for_timeout(wait)
@@ -133,6 +134,11 @@ async def main():
                 return n
 
             await pg.goto(URL); await pg.wait_for_timeout(900)
+            # El plan express de Nochebuena va encendido del 5 de diciembre a una semana después de Nochebuena. Este
+            # recorrido es el del curso de siempre, con el plan apagado (como queda después); el plan se prueba al
+            # final, con su propio perfil y su propia fecha.
+            await pg.evaluate("async () => { Store.doc('perfil').plan = { off: true }; Store.mark('perfil'); await Store.flush(); }")
+            await pg.reload(); await pg.wait_for_timeout(900)
             await shot('01_hoy_movil')
             print('hoy:', (await text())[:170])
             # ---------- Tu ruta ----------
@@ -443,6 +449,104 @@ async def main():
             for route in ['#leccion/pl8-2', '#lectura/pl7-r2', '#leccion/la7-7', '#lectura/la8-r1']:
                 await pg.goto(URL + route); await pg.wait_for_timeout(450)
                 print('ruta', route, '→', (await text())[:100])
+            # ---------- Plan express de Nochebuena: perfil nuevo, el día 1 del plan ----------
+            print('· plan express')
+            xc = await b.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=2, permissions=['microphone'])
+            await xc.add_init_script(STUB)
+            await xc.clock.install(time=datetime.datetime(2026, 12, 5, 10, 0, 0)); await xc.clock.resume()
+            puts = []
+            async def gh(route, request):
+                if request.method == 'PUT':
+                    body = json.loads(request.post_data)
+                    puts.append({'url': request.url, 'auth': request.headers.get('authorization', ''), 'raw': request.post_data,
+                                 'json': json.loads(base64.b64decode(body['content']).decode('utf-8'))})
+                    await route.fulfill(status=201, headers={'content-type': 'application/json', 'access-control-allow-origin': '*'}, body=json.dumps({'content': {'sha': 'abc%d' % len(puts)}}))
+                else:
+                    await route.fulfill(status=404, headers={'access-control-allow-origin': '*'}, body='{}')
+            await xc.route('https://api.github.com/repos/**', gh)
+            xp = await xc.new_page()
+            xp.on('pageerror', lambda e: errors.append('pageerror (plan): ' + str(e)))
+            xp.on('console', lambda m: errors.append('console.' + m.type + ' (plan): ' + m.text) if m.type in ('error', 'warning') else None)
+            async def xtext(sel='main'): return (await xp.locator(sel).first.inner_text()).replace('\n', ' | ')
+            async def xclick(sel, wait=160): await xp.locator(f'{sel} >> visible=true').first.click(); await xp.wait_for_timeout(wait)
+            async def xdoc(k): return await xp.evaluate(f"() => JSON.parse(JSON.stringify(Store.doc('{k}')))")
+            await xp.goto(URL + '?prueba#hoy'); await xp.wait_for_timeout(900)
+            hero = await xtext('.hero')
+            check(await xp.locator('.hoy-col.xp').count() == 1 and await xp.locator('.hoy-col').count() == 1, 'plan: Hoy enseña solo el polaco, con el plan')
+            check('día 1 de 20' in hero.lower() and 'faltan 19 días' in hero.lower(), 'plan: «día 1 de 20» y los días que faltan')
+            check(await xp.locator('.xp-steps i').count() == 20 and await xp.locator('.xp-steps i.now').count() == 1, 'plan: una rayita por día, la de hoy marcada')
+            check('Empezar el día 1' in await xtext('.xp-intro'), 'plan: la presentación lleva a la lección del día 1')
+            await xp.screenshot(path=f'{SHOTS}/60_plan_hoy_movil.png')
+            await xclick('.xp-intro [data-act="plan-ok"]:not([data-quedar])', 400)
+            check('leccion/plx-1' in xp.url and await xp.locator('.stepper').count() == 1, 'plan: «Empezar» abre la lección del día 1 (' + xp.url.split('#')[1] + ')')
+            check(await xp.locator('.paso .pron').count() > 0, 'plan: cómo suena, debajo de las frases de la lección')
+            await xp.screenshot(path=f'{SHOTS}/61_plan_leccion_movil.png')
+            await xclick('#main-act', 300)
+            nv, nvp = await xp.locator('.vcard').count(), await xp.locator('.vcard .vp').count()
+            vp0 = (await xp.locator('.vcard .vp').first.inner_text()).strip() if nvp else ''
+            check(nv > 0 and nv == nvp and any(ch.isupper() for ch in vp0), f'plan: cada tarjeta con su pronunciación ({nvp}/{nv}, p. ej. «{vp0}»)')
+            await xp.screenshot(path=f'{SHOTS}/62_plan_vocab_movil.png')
+            await xclick('#main-act', 300)
+            # play_all y answer contestan en `pg`: el tiempo de esta lección, en la página del plan
+            pg_main, pg = pg, xp
+            n2 = await play_all({}, wrong_first=True)
+            pg = pg_main
+            check(await xp.locator('.resumen').count() == 1 and 'plx-1' in (await xdoc('pl'))['lec'], f'plan: la lección del día 1 se termina y queda hecha ({n2} ejercicios)')
+            await xp.goto(URL + '?prueba#hoy'); await xp.wait_for_timeout(500)
+            check(await xp.locator('.xp-steps i.ok').count() == 1 and await xp.locator('.tasks .task.done').count() >= 1, 'plan: en Hoy, el día 1 hecho')
+            await xp.goto(URL + '?prueba#repasar'); await xp.wait_for_timeout(400)
+            check(await xp.locator('.flash .flash-pron').count() == 1, 'plan: la tarjeta enseña cómo suena')
+            await xp.screenshot(path=f'{SHOTS}/63_plan_tarjeta_movil.png')
+            await xp.goto(URL + '?prueba#drill'); await xp.wait_for_timeout(400)
+            check(await xp.locator('#dpron').count() == 1, 'plan: escuchar y repetir con la pronunciación')
+            await xp.goto(URL + '?prueba#progreso'); await xp.wait_for_timeout(400)
+            check('Control de la semana 1 del plan' in await xtext(), 'plan: Progreso enseña el control de la semana del plan')
+            await xp.locator('[data-act="ctrl"][data-w="x1"]').first.check(); await xp.wait_for_timeout(200)
+            check(((await xdoc('pl'))['ctrl'].get('x1') or [False])[0] is True, 'plan: el control se guarda en su semana (x1)')
+            await xp.screenshot(path=f'{SHOTS}/64_plan_progreso_movil.png', full_page=True)
+            for route in ['#leccion/plx-12/todo', '#leccion/plx-20', '#aprender', '#pareja']:
+                await xp.goto(URL + '?prueba' + route); await xp.wait_for_timeout(400)
+                print('  ruta', route, '→', (await xtext())[:90])
+            await xp.screenshot(path=f'{SHOTS}/65_plan_pareja_movil.png')
+            # subir: nombres y claves puestos; los dos ficheros, sin ellos
+            await xp.goto(URL + '?prueba#ajustes'); await xp.wait_for_timeout(400)
+            for sel, val in [('#f-nombre', 'Álvaro'), ('#f-ella', 'Ania'), ('#f-familia', 'Ewa: su madre\nMarek: su padre'), ('#f-key', 'sk-ant-prueba')]:
+                await xp.fill(sel, val); await xp.locator(sel).dispatch_event('change'); await xp.wait_for_timeout(120)
+            await xp.fill('[data-set="kairos.token"]', 'ghp_prueba'); await xp.locator('[data-set="kairos.token"]').dispatch_event('change'); await xp.wait_for_timeout(200)
+            await xclick('[data-act="kairos-subir"]', 1200)
+            # poner el token ya sube una vez; «Subir ahora» vuelve a subir
+            rutas = sorted(set(x['url'].split('/contents/')[1] for x in puts))
+            check(rutas == ['perfil/aprendizaje.json', 'perfil/expediente.json'] and all(x['auth'] == 'Bearer ghp_prueba' for x in puts), 'plan: se suben los dos ficheros (%s; %d subidas)' % (', '.join(rutas), len(puts)))
+            ap = next((x for x in puts if x['url'].endswith('aprendizaje.json')), None)
+            if ap:
+                j, raw = ap['json'], json.dumps(ap['json'], ensure_ascii=False)
+                pl = j['idiomas'].get('pl', {})
+                check(j.get('formato') == 'glossa-aprendizaje' and (j.get('plan') or {}).get('dia') == 1 and (j.get('plan') or {}).get('hechas') == 1, 'aprendizaje.json: formato y plan (día 1, 1 hecha)')
+                check(any(l['id'] == 'plx-1' for l in pl.get('lecciones', {}).get('hechas', [])) and len(pl.get('intentos', [])) >= 5, f"aprendizaje.json: lecciones hechas e intentos ({len(pl.get('intentos', []))})")
+                bad = [w for w in ('ghp_prueba', 'sk-ant', 'Álvaro', 'Ania', 'Ewa', 'Marek') if w in raw]
+                check(not bad, 'aprendizaje.json: sin claves, sin token y con los nombres tachados' + (' (se cuela: ' + ', '.join(bad) + ')' if bad else ''))
+            st = await xtext('.settings') if await xp.locator('.settings').count() else await xtext()
+            check('Kairós: subido' in st and 'Claude: subido' in st, 'Ajustes: estado de los dos ficheros')
+            await xp.locator('[data-set="pron"]').uncheck(); await xp.wait_for_timeout(200)
+            await xp.goto(URL + '?prueba#leccion/plx-2/vocab'); await xp.wait_for_timeout(400)
+            check(await xp.locator('.vcard').count() > 0 and await xp.locator('.vcard .vp').count() == 0, 'plan: la pronunciación se puede quitar')
+            await xp.goto(URL + '?prueba#ajustes'); await xp.wait_for_timeout(300)
+            await xp.locator('[data-set="pron"]').check(); await xp.wait_for_timeout(150)
+            # cuatro días después, con solo el día 1 hecho: va retrasado
+            await xc.clock.set_system_time(datetime.datetime(2026, 12, 8, 10, 0, 0))
+            await xp.goto(URL + '?prueba#hoy'); await xp.wait_for_timeout(300); await xp.reload(); await xp.wait_for_timeout(800)
+            t4 = await xtext()
+            check('día 4 de 20' in t4.lower() and 'por detrás' in t4, 'plan: el día 4 avisa del retraso')
+            await xp.emulate_media(color_scheme='dark'); await xp.screenshot(path=f'{SHOTS}/66_plan_oscuro_hoy_movil.png'); await xp.emulate_media(color_scheme='light')
+            await xp.set_viewport_size({'width': 884, 'height': 1104}); await xp.wait_for_timeout(300)
+            await xp.screenshot(path=f'{SHOTS}/67_plan_hoy_fold.png')
+            await xp.goto(URL + '?prueba#leccion/plx-2/vocab'); await xp.wait_for_timeout(400); await xp.screenshot(path=f'{SHOTS}/68_plan_vocab_fold.png')
+            await xp.set_viewport_size({'width': 412, 'height': 915})
+            await xp.goto(URL + '?prueba#ajustes'); await xp.wait_for_timeout(300)
+            await xp.locator('[data-set="plan.on"]').uncheck(); await xp.wait_for_timeout(200)
+            await xp.goto(URL + '?prueba#hoy'); await xp.wait_for_timeout(400)
+            check(await xp.locator('.hoy-col.xp').count() == 0 and (await xdoc('perfil'))['plan'].get('off') is True, 'plan: se apaga en Ajustes y Hoy vuelve a ser el de siempre')
+            await xc.close()
             await b.close()
     finally:
         srv.terminate()

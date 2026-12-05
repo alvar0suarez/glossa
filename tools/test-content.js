@@ -34,6 +34,54 @@ for (const f of weekFiles) {
 
 const str = v => typeof v === 'string' && v.trim().length > 0;
 const stars = s => typeof s === 'string' && (s.replace(/\*\*/g, '').split('*').length - 1) % 2 === 1;
+// Una lección (del curso o del plan express): texto, tarjetas, bloques y ejercicios. Devuelve cuántas tarjetas tiene.
+function checkLesson(co, l, at, vseen, express) {
+  let nv = 0;
+  if (!str(l.titulo) || !str(l.intro) || !(l.min > 0)) bad(at, 'falta titulo, intro o min');
+  if (stars(l.intro)) bad(at, 'asteriscos desparejados en intro');
+  if (!Array.isArray(l.vocab) || !Array.isArray(l.bloques) || !Array.isArray(l.ejercicios)) { bad(at, 'vocab, bloques o ejercicios no son listas'); return 0; }
+  for (const v of l.vocab) {
+    nv++;
+    if (!Array.isArray(v) || !str(v[0]) || !str(v[1])) { bad(at, 'tarjeta mal formada', JSON.stringify(v)); continue; }
+    if (v.length > 2 && !(express && v.length === 3 && v[2] === 'entender')) bad(at, 'tarjeta con un tercer campo raro (solo vale «entender», y solo en el plan express)', JSON.stringify(v));
+    const k = C.normKey(v[0]);
+    if (vseen.has(k)) bad(at, 'vocabulario repetido:', v[0], '(ya está en', vseen.get(k) + ')'); else vseen.set(k, l.id);
+  }
+  for (const b of l.bloques) {
+    if (b.t === 'tabla') {
+      if (!Array.isArray(b.cab) || !Array.isArray(b.filas)) { bad(at, 'tabla sin cab o filas'); continue; }
+      for (const f of b.filas) if (f.length !== b.cab.length) bad(at, 'fila con columnas distintas', JSON.stringify(f));
+      for (const j of b.audio || []) if (!(j >= 0 && j < b.cab.length)) bad(at, 'columna de audio fuera de la tabla', j);
+    } else if (b.t === 'p' || b.t === 'nota') {
+      if (!str(b.x)) bad(at, 'bloque', b.t, 'sin texto x'); else if (stars(b.x)) bad(at, 'asteriscos desparejados en', b.x.slice(0, 50));
+    } else if (b.t === 'ej') {
+      if (!Array.isArray(b.items) || b.items.some(it => !Array.isArray(it) || !str(it[0]) || !str(it[1]))) bad(at, 'ejemplos mal formados');
+    } else bad(at, 'tipo de bloque desconocido', b.t);
+  }
+  for (const e of l.ejercicios) {
+    if (!['mc', 'oir', 'orden', 'decir'].includes(e.t)) { bad(at, 'tipo de ejercicio desconocido', e.t); continue; }
+    if (e.t === 'mc' && (!str(e.q) || stars(e.q))) bad(at, 'mc sin pregunta o con asteriscos desparejados');
+    if ((e.t === 'mc' || e.t === 'oir') && (!Array.isArray(e.ops) || e.ops.length < 2 || !(e.ok >= 0 && e.ok < e.ops.length))) bad(at, 'opciones o respuesta mal', JSON.stringify(e).slice(0, 80));
+    if (e.ops && new Set(e.ops).size !== e.ops.length) bad(at, 'opciones repetidas', JSON.stringify(e.ops));
+    if (e.t === 'oir' && e.ops && e.ops[e.ok] !== e.x) bad(at, 'oir: ops[ok] debe ser igual a x', e.x);
+    if (e.t === 'orden' && (!str(e.es) || !str(e.x) || e.x.split(' ').length < 2)) bad(at, 'orden necesita es y una x de 2 palabras o más', e.x);
+    if (e.t === 'decir' && !co.oido) bad(at, 'decir en un idioma sin reconocimiento de voz');
+    if (e.t === 'decir' && (!str(e.es) || !str(e.x))) bad(at, 'decir incompleto');
+    // otros órdenes que también valen: solo en «orden», y con las mismas palabras (son las fichas que se ordenan)
+    const bolsa = t => String(t).split(' ').map(w => C.normSentence(w)).sort().join(' ');
+    if (e.alt != null && (e.t !== 'orden' || !Array.isArray(e.alt) || e.alt.some(x => !str(x) || bolsa(x) !== bolsa(e.x)))) bad(at, 'alt va solo en «orden», con las mismas palabras que x', JSON.stringify(e.alt));
+  }
+  if (express && !l.ejercicios.length) bad(at, 'lección del plan sin ejercicios');
+  return nv;
+}
+const checkPareja = (where, n, p) => {
+  if (!(p && str(p.tema) && Array.isArray(p.preguntas) && p.preguntas.length && Array.isArray(p.frases) && p.frases.length)) bad(where, 'semana', n, 'sin sesión con ella (pareja)');
+  else {
+    if (p.preguntas.some(q => !Array.isArray(q) || !str(q[0]) || !str(q[1]))) bad(where, 'pareja.preguntas debe ser [[pl, es], …]');
+    if (p.frases.some(f => !str(f))) bad(where, 'pareja.frases debe ser una lista de frases');
+    if (p.reto && (!Array.isArray(p.reto) || !str(p.reto[0]) || !str(p.reto[1]))) bad(where, 'pareja.reto debe ser [pl, es]');
+  }
+};
 for (const co of ACTIVE) {
   const data = window.CONTENT[co.id];
   if (!data) { bad('falta contenido de', co.id); continue; }
@@ -49,36 +97,7 @@ for (const co of ACTIVE) {
       const at = `${where} ${l.id}`;
       if (ids.has(l.id)) bad('id repetido', l.id); ids.add(l.id);
       if (!new RegExp(`^${co.id}${s.n}-\\d+$`).test(l.id)) bad(at, `id de lección debe ser ${co.id}${s.n}-<número>`);
-      if (!str(l.titulo) || !str(l.intro) || !(l.min > 0)) bad(at, 'falta titulo, intro o min');
-      if (stars(l.intro)) bad(at, 'asteriscos desparejados en intro');
-      if (!Array.isArray(l.vocab) || !Array.isArray(l.bloques) || !Array.isArray(l.ejercicios)) { bad(at, 'vocab, bloques o ejercicios no son listas'); continue; }
-      for (const v of l.vocab) {
-        nv++;
-        if (!Array.isArray(v) || !str(v[0]) || !str(v[1])) { bad(at, 'tarjeta mal formada', JSON.stringify(v)); continue; }
-        const k = C.normKey(v[0]);
-        if (vseen.has(k)) bad(at, 'vocabulario repetido:', v[0], '(ya está en', vseen.get(k) + ')'); else vseen.set(k, l.id);
-      }
-      for (const b of l.bloques) {
-        if (b.t === 'tabla') {
-          if (!Array.isArray(b.cab) || !Array.isArray(b.filas)) { bad(at, 'tabla sin cab o filas'); continue; }
-          for (const f of b.filas) if (f.length !== b.cab.length) bad(at, 'fila con columnas distintas', JSON.stringify(f));
-          for (const j of b.audio || []) if (!(j >= 0 && j < b.cab.length)) bad(at, 'columna de audio fuera de la tabla', j);
-        } else if (b.t === 'p' || b.t === 'nota') {
-          if (!str(b.x)) bad(at, 'bloque', b.t, 'sin texto x'); else if (stars(b.x)) bad(at, 'asteriscos desparejados en', b.x.slice(0, 50));
-        } else if (b.t === 'ej') {
-          if (!Array.isArray(b.items) || b.items.some(it => !Array.isArray(it) || !str(it[0]) || !str(it[1]))) bad(at, 'ejemplos mal formados');
-        } else bad(at, 'tipo de bloque desconocido', b.t);
-      }
-      for (const e of l.ejercicios) {
-        if (!['mc', 'oir', 'orden', 'decir'].includes(e.t)) { bad(at, 'tipo de ejercicio desconocido', e.t); continue; }
-        if (e.t === 'mc' && (!str(e.q) || stars(e.q))) bad(at, 'mc sin pregunta o con asteriscos desparejados');
-        if ((e.t === 'mc' || e.t === 'oir') && (!Array.isArray(e.ops) || e.ops.length < 2 || !(e.ok >= 0 && e.ok < e.ops.length))) bad(at, 'opciones o respuesta mal', JSON.stringify(e).slice(0, 80));
-        if (e.ops && new Set(e.ops).size !== e.ops.length) bad(at, 'opciones repetidas', JSON.stringify(e.ops));
-        if (e.t === 'oir' && e.ops && e.ops[e.ok] !== e.x) bad(at, 'oir: ops[ok] debe ser igual a x', e.x);
-        if (e.t === 'orden' && (!str(e.es) || !str(e.x) || e.x.split(' ').length < 2)) bad(at, 'orden necesita es y una x de 2 palabras o más', e.x);
-        if (e.t === 'decir' && !co.oido) bad(at, 'decir en un idioma sin reconocimiento de voz');
-        if (e.t === 'decir' && (!str(e.es) || !str(e.x))) bad(at, 'decir incompleto');
-      }
+      nv += checkLesson(co, l, at, vseen, false);
     }
     for (const r of s.lecturas || []) {
       nr++;
@@ -98,16 +117,49 @@ for (const co of ACTIVE) {
       if (!Array.isArray(r.preguntas) || !r.preguntas.length) bad(at, 'sin preguntas');
       else for (const q of r.preguntas) if (!str(q.q) || !Array.isArray(q.ops) || !(q.ok >= 0 && q.ok < q.ops.length)) bad(at, 'pregunta mal', JSON.stringify(q).slice(0, 80));
     }
-    if (co.id === 'pl') {
-      const p = s.pareja;
-      if (!(p && str(p.tema) && Array.isArray(p.preguntas) && p.preguntas.length && Array.isArray(p.frases) && p.frases.length)) bad(where, 'semana', s.n, 'sin sesión con ella (pareja)');
-      else {
-        if (p.preguntas.some(q => !Array.isArray(q) || !str(q[0]) || !str(q[1]))) bad(where, 'pareja.preguntas debe ser [[pl, es], …]');
-        if (p.reto && (!Array.isArray(p.reto) || !str(p.reto[0]) || !str(p.reto[1]))) bad(where, 'pareja.reto debe ser [pl, es]');
-      }
-    }
+    if (co.id === 'pl') checkPareja(where, s.n, s.pareja);
   }
   console.log(`${co.id} · semanas ${data.semanas.map(s => s.n).join(',')} · lecciones ${nl} · tarjetas ${nv} · lecturas ${nr}`);
+}
+
+// Plan express (courses/<curso>-express.js → CONTENT.<curso>.express): una lección por día, ids <curso>x-<día>, días
+// seguidos del 1 al último sin huecos, semanas con meta, controles y sesión con ella; frases sin repetir dentro del plan
+// (con el curso sí pueden coincidir: entonces son la misma tarjeta).
+const ymd = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+for (const co of ACTIVE) {
+  const f = `courses/${co.id}-express.js`;
+  if (!fs.existsSync(path.join(ROOT, f)) || !window.CONTENT[co.id]) continue;
+  try { load(f); } catch (e) { bad(f, 'no se puede cargar:', e.message); continue; }
+  const x = window.CONTENT[co.id].express;
+  if (!x) { bad(f, `no define CONTENT.${co.id}.express`); continue; }
+  if (!str(x.id) || !str(x.titulo) || !str(x.lema) || !ymd(x.desde) || !ymd(x.hasta) || !(x.dias > 0) || !(x.minutos > 0)) { bad(f, 'cabecera del plan incompleta (id, titulo, lema, desde, hasta, dias, minutos)'); continue; }
+  if (C.dayNum(x.hasta) - C.dayNum(x.desde) + 1 !== x.dias) bad(f, `dias (${x.dias}) no cuadra con ${x.desde} … ${x.hasta}`);
+  if (!Array.isArray(x.semanas) || !x.semanas.length) { bad(f, 'plan sin semanas'); continue; }
+  const ids = new Set(), vseen = new Map(), dias = new Set(); let nl = 0, nv = 0, ne = 0, prev = 0;
+  for (const s of window.CONTENT[co.id].semanas) for (const l of s.lecciones || []) ids.add(l.id);
+  x.semanas.forEach((s, i) => {
+    const where = `${f} semana ${s.n}`;
+    if (s.n !== i + 1) bad(where, 'las semanas del plan van numeradas 1, 2, 3… en orden');
+    if (!Array.isArray(s.dias) || s.dias.length !== 2 || !(s.dias[0] === prev + 1) || !(s.dias[1] >= s.dias[0])) bad(where, 'dias debe ser [primero, último] y seguir a la semana anterior', JSON.stringify(s.dias));
+    prev = Array.isArray(s.dias) ? s.dias[1] : prev;
+    if (!str(s.titulo) || !str(s.meta)) bad(where, 'falta titulo o meta');
+    if (!Array.isArray(s.controles) || !s.controles.length || s.controles.some(t => !str(t))) bad(where, 'controles debe ser una lista de frases');
+    if (co.id === 'pl') checkPareja(where, s.n, s.pareja);
+    if (!Array.isArray(s.lecciones) || !s.lecciones.length) { bad(where, 'sin lecciones'); return; }
+    for (const l of s.lecciones) {
+      nl++;
+      const at = `${f} ${l.id}`;
+      if (ids.has(l.id)) bad('id repetido', l.id); ids.add(l.id);
+      if (l.id !== `${co.id}x-${l.dia}`) bad(at, `el id de una lección del plan es ${co.id}x-<día> (y dia: ${l.dia})`);
+      if (!(l.dia >= s.dias[0] && l.dia <= s.dias[1])) bad(at, 'el día', l.dia, 'no cae en su semana', JSON.stringify(s.dias));
+      if (dias.has(l.dia)) bad(at, 'dos lecciones el día', l.dia); dias.add(l.dia);
+      nv += checkLesson(co, l, at, vseen, true);
+      ne += (l.ejercicios || []).length;
+    }
+  });
+  for (let d = 1; d <= x.dias; d++) if (!dias.has(d)) bad(f, 'falta la lección del día', d);
+  if (prev !== x.dias) bad(f, `las semanas acaban el día ${prev} y el plan tiene ${x.dias}`);
+  console.log(`${co.id} · plan express ${x.id} · ${x.dias} días · lecciones ${nl} · frases ${nv} · ejercicios ${ne}`);
 }
 console.log(problems ? problems + ' PROBLEMAS' : 'contenido: todo bien');
 process.exit(problems ? 1 : 0);

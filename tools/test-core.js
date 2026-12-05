@@ -115,5 +115,89 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
   eq(Object.keys(pay).sort().join(','), 'app,exportado,formato,glossa,idiomas,porDia,tramos,version', 'kairós: nada más (ni tarjetas, ni errores, ni conversaciones)');
   eq(Buffer.from(C.base64Utf8('Dzień dobry · ἀρετή'), 'base64').toString('utf8'), 'Dzień dobry · ἀρετή', 'kairós: base64 en UTF-8');
 }
+// polaco: cómo suena, con letras españolas (sílabas con guiones, la fuerte en mayúsculas)
+{
+  const pron = {
+    'Dziękuję bardzo.': 'dyen-KU-ye BAR-dzo', 'Przepraszam.': 'pshe-PRA-sham', 'Dzień dobry!': 'dyeñ DO-bri', 'Dobry wieczór!': 'DO-bri VIE-chur',
+    'Wesołych Świąt!': 've-SO-wij shfiont', 'Jestem z Hiszpanii.': 'YES-tem s jish-PA-ñi', 'Gdzie jest łazienka?': 'gdye yest wa-ZHEN-ka',
+    'Możesz powtórzyć?': 'MO-zhesh pof-TU-zhich', 'Wszystkiego najlepszego!': 'fshist-KIE-go nai-lep-SHE-go', 'Smacznego!': 'smach-NE-go',
+    'Na zdrowie!': 'na ZDRO-vie', 'Nie rozumiem.': 'ñe ro-ZU-miem', 'Miło mi.': 'MI-wo mi', 'Jak długo?': 'yak DWU-go',
+    'słabo': 'SUA-bo', 'opłatek': 'o-PUA-tek', 'chleb': 'jlep', 'Kraków': 'KRA-kuf', 'także': 'TAG-zhe', 'kwiat': 'kfiat', 'trzy': 'tshi',
+    'w Polsce': 'f POLS-tse', 'w domu': 'v DO-mu', 'babcia': 'BAP-cha', 'ciocia': 'CHO-cha', 'Wigilia': 'vi-GUI-lia', 'mogę': 'MO-gue',
+    'muzyka': 'MU-zi-ka', 'Poznaliśmy się.': 'poz-NA-lish-mi she', 'jesteście': 'yes-TESH-che', 'pięćdziesiąt': 'pien-DYE-shont',
+    'Napijesz się herbaty?': 'na-PI-yesh she jer-BA-ti', 'Czego się napijesz?': 'CHE-go she na-PI-yesh', 'Żebyśmy za rok znowu byli razem!': 'ZHE-bish-mi za rok ZNO-vu BI-li RA-zem',
+    'Gdybyśmy': 'GDI-bish-mi', 'Zrobiłaby': 'zro-BI-wa-bi', 'Mam … lat.': 'mam… lat',
+    'restauracja': 'res-tau-RA-tsia', 'nauczył': 'na-U-chiu', 'Mam na imię…': 'mam na I-mie…', 'Tak, oczywiście!': 'tak, o-chi-VISH-che',
+    'Barszcz': 'barshch', 'Szczęśliwego Nowego Roku!': 'shchen-shli-VE-go no-VE-go RO-ku', 'Dziękuję, już nie mogę.': 'dyen-KU-ye, yush ñe MO-gue'
+  };
+  for (const [k, v] of Object.entries(pron)) eq(C.plPron(k), v, 'polaco ' + k);
+  eq(C.plPron(''), '', 'polaco vacío');
+}
+// lo que se sube para Claude: cómo vas (perfil/aprendizaje.json)
+{
+  const ahora = Date.UTC(2026, 11, 10, 18, 0, 0), hoy = '2026-12-10', hoyN = C.dayNum(hoy);
+  const pay = C.aprendizajePayload({
+    hoy, ahoraMs: ahora, version: '9', zona: 'Europe/Madrid', racha: 3, ajustes: { pron: true }, plan: { id: 'pl-nochebuena', dia: 6 },
+    idiomas: [{
+      id: 'pl', nombre: 'Polaco', estado: 'curso', inicio: '2026-11-02',
+      lecciones: [
+        { id: 'plx-1', titulo: 'Saludar', hecha: '2026-12-06', dia: 1, res: { n: 8, ok: 6 } },
+        { id: 'plx-2', titulo: 'No entiendo', hecha: '2026-12-05' },
+        { id: 'plx-3', titulo: 'Presentarte', hecha: '', paso: 'practica' },
+        { id: 'plx-4', titulo: 'La familia', hecha: '', paso: 'aprende' }
+      ],
+      siguiente: { id: 'plx-3', titulo: 'Presentarte' },
+      tarjetas: [
+        { t: 'Dziękuję.', es: 'Gracias.', src: 'Saludar', st: [hoyN, 3, 250, 2, 0, hoyN - 3] },
+        { t: 'Przepraszam.', es: 'Perdón.', src: 'Saludar', st: [hoyN + 5, 6, 210, 3, 2, hoyN - 1] },
+        { t: 'Czym się zajmujesz?', es: '¿A qué te dedicas?', src: 'Preguntas', rec: true, st: null }
+      ],
+      nuevasHoy: 4, nuevasDia: 10,
+      ejs: { '2026-12-09': { n: 10, ok: 7, t: { sig: [4, 4], decir: [6, 3] } }, '2026-11-01': { n: 5, ok: 5 } },
+      rev: { '2026-12-09': [5, 1, 1, 2, 1] },
+      fallos: { 'card:plx-1:0:decir': { n: 3, d: '2026-12-09', q: 'Gracias', a: 'Dziękuję.', x: 'dzienkuje' }, 'ex:plx-2#1': { n: 1, d: '2026-12-08', q: '¿Qué?', a: 'Co?' } },
+      min: { '2026-12-09': { lec: 600, rep: 300 }, '2026-12-01': { lec: 120 }, '2026-10-01': { lec: 60 } },
+      err: [{ d: '2026-12-08', dijiste: 'Ja jestem', mejor: 'Jestem', exp: 'Sin «ja».', src: 'Conversación' }],
+      hist: [{ t: ahora - 60000, k: 'card:plx-1:0:decir', ty: 'decir', ok: 0, x: 'dzienkuje', q: 'Gracias', a: 'Dziękuję.', m: 'voz', s: 'mezcla' }, { t: ahora, k: 'ex:plx-2#1', ty: 'oir', ok: 1 }, null],
+      par: { ultima: '2026-12-08', n: 2 }, ctrl: {}
+    }]
+  });
+  const pl = pay.idiomas.pl;
+  eq(pay.formato + ' ' + pay.version + ' ' + pay.exportado, 'glossa-aprendizaje 1 2026-12-10T18:00:00.000Z', 'aprendizaje: formato y fecha');
+  eq(Object.keys(pay).sort().join(','), 'ajustes,app,exportado,formato,glossa,hoy,idiomas,plan,racha,version,zona', 'aprendizaje: solo esto arriba');
+  eq(pl.lecciones.hechas.map(l => l.id).join(','), 'plx-2,plx-1', 'aprendizaje: lecciones hechas, por fecha');
+  eq(pl.lecciones.hechas[1].aciertos + ' ' + pl.lecciones.hechas[1].dia, '6/8 1', 'aprendizaje: con sus aciertos y su día del plan');
+  eq(pl.lecciones.aMedias.map(l => l.id + ':' + l.paso).join(','), 'plx-3:practica', 'aprendizaje: a medias (sin las no empezadas)');
+  eq(pl.tarjetas.vistas + ' ' + pl.tarjetas.sinEstrenar + ' ' + pl.tarjetas.pendientesHoy + ' ' + pl.tarjetas.conFallos, '2 1 1 1', 'aprendizaje: tarjetas');
+  eq(pl.tarjetas.lista[0].t + ' ' + pl.tarjetas.lista[0].fallos + ' ' + pl.tarjetas.lista[0].vence, 'Przepraszam. 2 2026-12-15', 'aprendizaje: primero las que más fallas');
+  eq(pl.ejercicios.aciertos7.pct + ' ' + pl.ejercicios.aciertos30.n, '70 10', 'aprendizaje: aciertos de 7 y 30 días');
+  eq(JSON.stringify(pl.ejercicios.porTipo30.dilo), '{"n":6,"ok":3,"pct":50}', 'aprendizaje: aciertos por tipo');
+  eq(JSON.stringify(pl.repasos['2026-12-09']), '{"n":5,"otraVez":1,"dificil":1,"bien":2,"facil":1}', 'aprendizaje: cómo puntúas las tarjetas');
+  eq(pl.fallos[0].tipo + ' ' + pl.fallos[0].veces + ' ' + pl.fallos[0].dijiste, 'dilo 3 dzienkuje', 'aprendizaje: fallos con lo que dijiste');
+  eq(pl.fallos[1].tipo, 'lección', 'aprendizaje: fallo de una lección');
+  eq(pl.intentos.length + ' ' + pl.intentos[0].dijiste + ' ' + pl.intentos[0].como + ' ' + pl.intentos[1].ok, '2 dzienkuje voz true', 'aprendizaje: intentos');
+  eq(pl.minutos.ultimos7 + ' ' + pl.minutos.ultimos14 + ' ' + pl.minutos.total, '15 17 18', 'aprendizaje: minutos');
+  eq(Object.keys(pl.minutos.porDia).join(','), '2026-12-01,2026-12-09', 'aprendizaje: minutos por día, 60 días');
+  eq(pl.resumen.diasConEstudio14 + ' ' + pl.resumen.aciertos7 + ' ' + pl.resumen.fallosAbiertos, '2 70 2', 'aprendizaje: resumen');
+  eq(pl.correcciones[0].mejor, 'Jestem', 'aprendizaje: correcciones de las conversaciones');
+  const txt = JSON.stringify(pay);
+  eq(/key|token|clave de|vozpro|nombre":"[^P]/i.test(txt.replace(/"clave":"[^"]*"/g, '')), false, 'aprendizaje: ni claves ni tokens');
+  // ordenar: el orden de la frase, sus alternativas y, en polaco, «się» con un átono en cualquier orden
+  eq([C.ordenVale('pl', 'Jak się to mówi po polsku?', 'Jak to się mówi po polsku?'), C.ordenVale('pl', 'jak to się mówi po polsku', 'Jak to się mówi po polsku?'),
+    C.ordenVale('pl', 'Jak mówi się to po polsku?', 'Jak to się mówi po polsku?'), C.ordenVale('la', 'se to', 'to se'),
+    C.ordenVale('pl', 'Żebyśmy za rok byli znowu razem!', 'Żebyśmy za rok znowu byli razem!', ['Żebyśmy za rok byli znowu razem!']), C.ordenVale('pl', '', 'Tak')].join(' '),
+    'true true false false true false', 'ordenVale: alternativas y átonos');
+  // nombres tachados: el tuyo, el de ella y los de su familia, con o sin tilde y declinados
+  const T = (t, pares) => C.tacharNombres(t, pares);
+  const P3 = [['Álvaro', '[tú]'], ['Ania', '[ella]'], ['Ewa', '[familia]'], ['Marek', '[familia]']];
+  eq(T('Mam na imię Alvaro. Kocham Anię, a mama Ani to Ewa.', P3), 'Mam na imię [tú]. Kocham [ella], a mama [ella] to [familia].', 'tachar: nombre, ella (declinado) y familia');
+  eq(T('Z Markiem i Ewą, u Marka. ÁLVARO!', P3), 'Z [familia] i [familia], u [familia]. [tú]!', 'tachar: formas polacas y mayúsculas');
+  eq(T('Ewentualnie aniołek, marchewka i Anielka.', P3), 'Ewentualnie aniołek, marchewka i Anielka.', 'tachar: no toca otras palabras');
+  eq(JSON.stringify(T({ a: ['Ania'], b: { c: 'Ewa', n: 3 } }, P3)), '{"a":["[ella]"],"b":{"c":"[familia]","n":3}}', 'tachar: a cualquier profundidad');
+  eq(T('Ania', [['', '[tú]'], ['A', '[x]']]), 'Ania', 'tachar: sin nombres no hace nada');
+  const pay2 = C.aprendizajePayload({ hoy: '2026-12-10', ahoraMs: Date.parse('2026-12-10T18:00:00Z'), tachar: [['Ania', '[ella]']],
+    idiomas: [{ id: 'pl', nombre: 'Polaco', hist: [{ t: Date.parse('2026-12-10T17:00:00Z'), k: 'x', ty: 'decir', ok: false, x: 'Kocham Anię', a: 'Kocham cię' }], err: [{ dijiste: 'Ania jest ladna', mejor: 'Ania jest ładna' }] }] });
+  eq(pay2.idiomas.pl.intentos[0].dijiste + ' | ' + pay2.idiomas.pl.correcciones[0].mejor, 'Kocham [ella] | [ella] jest ładna', 'aprendizaje: con los nombres tachados');
+}
 console.log(fails ? fails + ' FALLOS' : 'ratos: todo bien');
 process.exit(fails ? 1 : 0);
