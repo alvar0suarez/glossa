@@ -1179,7 +1179,7 @@
     if (b.t === 'ej') return `<ul class="examples">${b.items.map(it => `<li>${sayBtn(c, it[0])}<span><span class="t" lang="${c}">${esc(it[0])}</span>${pronHtml(c, it[0])}<span class="muted">${esc(it[1])}</span>${glosasHtml(c, it[0])}</span></li>`).join('')}</ul>`;
     if (b.t === 'tabla') {
       const aud = b.audio || [];
-      return `<div class="tablewrap"><table><thead><tr>${b.cab.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.filas.map(f => `<tr>${f.map((cell, j) => `<td>${aud.indexOf(j) >= 0 ? `<span class="cellsay">${sayBtn(c, cell)}<span class="t" lang="${c}">${esc(cell)}</span></span>${pronHtml(c, cell)}` : esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+      return `<div class="tablewrap"><table><thead><tr>${b.cab.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.filas.map(f => `<tr>${f.map((cell, j) => `<td>${aud.indexOf(j) >= 0 ? `<span class="cellsay">${sayBtn(c, cell)}<span class="t" lang="${c}">${esc(cell)}</span></span>${pronHtml(c, cell)}${glosasHtml(c, cell)}` : esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     }
     return '';
   }
@@ -2109,7 +2109,7 @@
     let res = '';
     if (st.err) res += `<p class="err small">${esc(st.err)}</p>`;
     if (st.heard != null) { const v = verdict(st.score); res += `<p class="heard">Te he oído: «<span class="t">${esc(st.heard)}</span>»</p><p class="${v[0]}">${v[1]}</p>`; }
-    return h + `<div class="card center"><p class="t big" lang="${c}">${esc(it.t)}</p><p class="muted">${esc(it.es)}</p>
+    return h + `<div class="card center grabar-frase"><p class="t big" lang="${c}">${esc(it.t)}</p>${pronHtml(c, it.t)}<p class="muted">${esc(it.es)}</p>${glosasHtml(c, it.t)}
       <div class="row-btns center">${sayBtn(c, it.t, 'Escuchar el modelo')}<button class="btn small" data-act="slow" data-text="${esc(it.t)}">Más despacio</button></div></div>
       <div class="row-btns center">
         ${VO.REC.ok ? `<button class="btn ${st.recording ? 'danger' : 'primary'}" data-act="rec-toggle">${st.recording ? I.stop + 'Parar' : I.rec + 'Grabarme'}</button>` : ''}
