@@ -107,7 +107,7 @@
     if (/-niveles$/.test(k)) return { u: {} };
     // Los ratos de estudio con su hora, de todos los idiomas, para Kairós (Core.addTramo).
     if (k === 'ratos') return { t: [] };
-    return { lec: {}, lee: {}, min: {}, ctrl: {}, err: [], par: { ultima: '', n: 0 }, prog: {}, ejs: {}, fallos: {}, hist: [] };
+    return { lec: {}, lee: {}, min: {}, ctrl: {}, err: [], par: { ultima: '', n: 0 }, prog: {}, ejs: {}, fallos: {}, hist: [], pron: {} };
   }
   const P = () => ST.doc('perfil');
   const L = c => ST.doc(c);
@@ -457,7 +457,8 @@
   }
   // Para Claude: cómo vas (perfil/aprendizaje.json, Core.aprendizajePayload). Solo lo que sirve para ver cómo
   // aprendes: ni claves, ni tokens, ni tu nombre o el de ella, ni las conversaciones. De la clave de Claude, solo si
-  // está puesta: sin ella, la noche del plan es «Repite y grábate».
+  // está puesta: sin ella, la noche del plan es «Repite y grábate». Del micro, si puede oírte: sin él no hay notas
+  // de pronunciación.
   function payloadAprendizaje() {
     const idiomas = [];
     for (const co of ACTIVE) {
@@ -471,7 +472,7 @@
         lecturas: allReadings(c).filter(r => l.lee[r.id]).map(r => ({ id: r.id, titulo: r.origen === 'propio' ? 'Texto tuyo' : r.titulo, hecha: l.lee[r.id] })),
         tarjetas: Array.from(defs.values()).map(d => ({ t: d.t, es: d.es, src: d.src, rec: d.rec, st: st[d.id] || null })),
         nuevasHoy: newToday(c), nuevasDia: nuevasDia(c),
-        ejs: l.ejs, rev: T(c).rev || {}, fallos: l.fallos, min: l.min, err: l.err, hist: l.hist || [], par: c === 'pl' ? l.par : null, ctrl: l.ctrl
+        ejs: l.ejs, rev: T(c).rev || {}, fallos: l.fallos, min: l.min, err: l.err, hist: l.hist || [], pron: l.pron || {}, par: c === 'pl' ? l.par : null, ctrl: l.ctrl
       });
     }
     const a = P().ajustes;
@@ -482,7 +483,7 @@
     const tachar = [[P().nombre, '[tú]'], [P().pareja.nombre, '[ella]']].concat(fam.map(n => [n, '[familia]']));
     return K.aprendizajePayload({
       idiomas, hoy: todayStr(), ahoraMs: Date.now(), version: VERSION, zona, racha: streak(), plan: planInfo(), tachar,
-      ajustes: { nuevasAlDia: a.nuevas, minutosAlDia: a.minutos, velocidadVoz: a.rate, audioAutomatico: !!a.autoAudio, escribirEnVezDeHablar: !!a.escribir, silencio: !!a.silencio, pronunciacionFigurada: a.pron !== false, audioParaHablar: a.drill, conClaveDeClaude: aiReady() }
+      ajustes: { nuevasAlDia: a.nuevas, minutosAlDia: a.minutos, velocidadVoz: a.rate, audioAutomatico: !!a.autoAudio, escribirEnVezDeHablar: !!a.escribir, silencio: !!a.silencio, pronunciacionFigurada: a.pron !== false, audioParaHablar: a.drill, escucharme: !!a.escucharme, microDisponible: !!VO.STT.ok && !ui.noMic, conClaveDeClaude: aiReady() }
     });
   }
   function publicarKairos(forzar) {
@@ -521,8 +522,29 @@
   function logHist(c, o) {
     const l = L(c), h = Array.isArray(l.hist) ? l.hist : (l.hist = []);
     h.push(Object.assign({ t: Date.now() }, o));
-    if (h.length > 400) h.splice(0, h.length - 400);
+    if (h.length > 600) h.splice(0, h.length - 600);
     ST.mark(c);
+  }
+  // Cuánto tardaste, si se puede contar: más de 2 minutos es que estabas a otra cosa.
+  const tardaste = t0 => { const ms = t0 ? Date.now() - t0 : 0; return ms > 0 && ms < 120000 ? { ms } : {}; };
+  // Cómo te entiende el micro cada frase (Dilo en voz alta, Audio para hablar, Repite y grábate), por frase: veces,
+  // cuántas bien (≥ 60 %), la suma y la última nota (0-100), el día y lo último que oyó cuando no fue perfecto.
+  function logPron(c, t, score, heard) {
+    const k = K.normSentence(t);
+    if (!k || score == null) return;
+    const l = L(c), pr = l.pron && typeof l.pron === 'object' && !Array.isArray(l.pron) ? l.pron : (l.pron = {});
+    const p = Math.round(clamp(score, 0, 1) * 100), x = pr[k] || (pr[k] = { t: clip(t, 80), n: 0, ok: 0, s: 0 });
+    x.n++; if (p >= 60) x.ok++; x.s += p; x.u = p; x.d = todayStr();
+    if (p < 85) x.x = clip(heard, 80);
+    const ks = Object.keys(pr);
+    if (ks.length > 400) ks.sort((a, b) => (pr[a].d < pr[b].d ? -1 : pr[a].d > pr[b].d ? 1 : 0)).slice(0, ks.length - 400).forEach(q => { delete pr[q]; });
+    ST.mark(c);
+  }
+  // Lo que oyó el micro en Audio para hablar o en Repite y grábate: un intento más, con su nota (0-100).
+  function logOido(c, ty, donde, t, es, heard, score) {
+    const p = Math.round(clamp(score, 0, 1) * 100), ok = p >= 60;
+    logHist(c, Object.assign({ k: 'frase:' + K.normSentence(t), ty, ok: ok ? 1 : 0, s: donde, m: 'voz', p, a: clip(t, 80) }, p < 100 ? { x: clip(heard, 80) } : {}, ok ? {} : { q: clip(es, 80) }));
+    logPron(c, t, score, heard);
   }
   function accuracy(c, days) {
     const td = today(); let n = 0, ok = 0;
@@ -1141,7 +1163,8 @@
   // Un ejercicio cada vez; los fallos vuelven al final hasta que salen bien. Sesiones: lección (se guarda
   // en <c>.prog), mezcla (ejercicios variados) y errores. Los ejercicios sueltos (Ver todo, lecturas) usan las mismas piezas.
   const PLY = {};
-  const freshSt = () => ({ pick: null, built: [], res: null, heard: null, score: null, err: '', listening: false, reveal: false, typed: '', wrote: false, exact: false });
+  // t0: cuándo salió el ejercicio, para saber cuánto tardas en contestarlo (0 = no se cuenta: la app se fue al fondo).
+  const freshSt = () => ({ pick: null, built: [], res: null, heard: null, score: null, err: '', listening: false, reveal: false, typed: '', wrote: false, exact: false, t0: Date.now() });
   // Ejercicio de una lección como pieza del reproductor. Si la respuesta de un «mc» está en el idioma
   // (sale en las tarjetas o los ejemplos de la lección), sus opciones se muestran en serif y se pueden oír.
   function lessonItem(l, e, i) {
@@ -1333,10 +1356,16 @@
     if (st.res) return;
     st.res = ok ? 'ok' : 'bad';
     const first = e.mode === 'P' ? plyAnswered(e.s, ok) : true, donde = e.mode === 'P' ? e.s.mode : 'suelto', tipo = tipoOf(e.it), given = givenOf(e.it, st);
+    // Dicho en voz alta: cuánto se parece lo que oyó el micro (0-100), y qué oyó si no fue «¡Bien dicho!».
+    const voz = e.it.t === 'decir' && !st.wrote && st.heard != null && st.score != null, p = voz ? Math.round(clamp(st.score, 0, 1) * 100) : null;
     logEx(e.c, ok, tipo);
     noteFallo(e.c, e.it, ok, donde, first, given);
-    logHist(e.c, Object.assign({ k: e.it.k || '', ty: tipo, ok: ok ? 1 : 0, s: donde }, e.it.t === 'decir' ? { m: st.wrote ? 'escrito' : 'voz' } : {},
-      ok ? {} : { x: clip(given, 80), q: clip(questionText(e.it), 80), a: clip(answerOf(e.it), 80) }));
+    // La pregunta siempre (para saber qué te cuesta aunque lo aciertes, p. ej. lo que más tardas); el tiempo, solo en las
+    // sesiones de uno en uno (en una lección abierta, el ejercicio está ahí desde que la abres).
+    logHist(e.c, Object.assign({ k: e.it.k || '', ty: tipo, ok: ok ? 1 : 0, s: donde, q: clip(questionText(e.it), 80) }, e.it.t === 'decir' ? { m: st.wrote ? 'escrito' : 'voz' } : {},
+      e.mode === 'P' ? tardaste(st.t0) : {}, voz ? { p } : {},
+      ok ? (voz && p < 85 ? { x: clip(given, 80), a: clip(answerOf(e.it), 80) } : {}) : { x: clip(given, 80), a: clip(answerOf(e.it), 80) }));
+    if (voz) logPron(e.c, e.it.x, st.score, st.heard);
     render();
     const au = audioOf(e.it);
     if (au && P().ajustes.autoAudio) say(e.c, au);
@@ -1628,6 +1657,8 @@
       return h + actbar(`<div class="actbar-btns">${more ? `<button class="btn" data-act="rep-more">Seguir con ${more} más</button>` : `<button class="btn" data-act="close" data-to="practicar">Volver</button>`}${cc.total ? `<button class="btn primary big" id="main-act" data-act="ses-new" data-kind="mezcla">Ejercicios variados${I.next}</button>` : `<button class="btn primary big" id="main-act" data-go="leccion">Ir a la lección</button>`}</div>`);
     }
     const id = ses.queue[ses.pos], d = ses.defs.get(id), st = T(c).c[id];
+    // Cuándo salió esta tarjeta: lo que tardas en darle la vuelta es lo que tardas en acordarte.
+    if (!ses.flip && ses.t0 == null) ses.t0 = Date.now();
     h += `<div class="ply-top"><div class="bar ply-bar" role="progressbar" aria-label="Tarjetas repasadas" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${ses.pos}"><i style="width:${pct(ses.pos, total)}%"></i></div><span class="num small muted" aria-label="Quedan ${left}">${left}</span></div>`;
     h += `<div class="review"><button class="flash${ses.flip ? ' flipped' : ''}" data-act="card-say" data-key="card-${esc(id)}-${ses.pos}" aria-label="Escuchar otra vez">${st ? '' : '<span class="tag">Nueva</span>'}<span class="front t" lang="${c}">${esc(d.t)}</span>${pronHtml(c, d.t, 'flash-pron')}${silent() ? '' : `<span class="flash-play" aria-hidden="true">${I.play}</span>`}${ses.flip ? `<span class="backside"><span class="es">${esc(d.es)}</span>${dictHtml(c, d.t).replace(/<(\/?)(ul|li)\b/g, '<$1span')}<span class="muted small">${esc(d.src)}</span></span>` : `<span class="muted small flash-hint">${silent() ? '¿Lo sabes? Piénsalo y comprueba.' : '¿Lo sabes? Dilo en voz alta y comprueba.'}</span>`}</button></div>`;
     if (!ses.flip) h += actbar(`<div class="actbar-btns"><button class="btn primary big" id="main-act" data-act="flip">Mostrar respuesta</button></div>`);
@@ -1637,6 +1668,11 @@
     }
     return h;
   }
+  function flipCard() {
+    if (!ses || ses.flip || ses.pos >= ses.queue.length) return;
+    ses.flip = true; if (ses.t0) ses.tf = Date.now();
+    render(); focusMain();
+  }
   function gradeCard(g) {
     if (!ses || ses.pos >= ses.queue.length) return;
     const id = ses.queue[ses.pos], c = ses.c, st = T(c).c[id], td = today();
@@ -1645,10 +1681,10 @@
     if (!st) { const nh = T(c).nh; if (nh && nh.d === td) nh.n++; else T(c).nh = { d: td, n: 1 }; }
     T(c).c[id] = K.schedule(st, g, td);
     revCount(c, g, 1);
-    const d = ses.defs.get(id);
-    logHist(c, { k: 'card:' + id, ty: 'tarjeta', ok: g >= 2 ? 1 : 0, x: ['otra vez', 'difícil', 'bien', 'fácil'][g], s: st ? 'repaso' : 'nueva', q: d ? clip(d.t, 80) : '' });
+    const d = ses.defs.get(id), ms = ses.t0 && ses.tf ? ses.tf - ses.t0 : 0;
+    logHist(c, Object.assign({ k: 'card:' + id, ty: 'tarjeta', ok: g >= 2 ? 1 : 0, x: ['otra vez', 'difícil', 'bien', 'fácil'][g], s: st ? 'repaso' : 'nueva', q: d ? clip(d.t, 80) : '' }, ms > 0 && ms < 120000 ? { ms } : {}));
     if (g === 0) ses.queue.splice(Math.min(ses.queue.length, ses.pos + 4), 0, id);
-    ses.pos++; ses.flip = false; ses.hechas++;
+    ses.pos++; ses.flip = false; ses.hechas++; ses.t0 = ses.tf = null;
     ST.mark(c + '-tarjetas');
     touch(); render();
     if (P().ajustes.autoAudio && ses.pos < ses.queue.length) { const nd = ses.defs.get(ses.queue[ses.pos]); if (nd) say(c, nd.t); }
@@ -1664,7 +1700,7 @@
     if (!ses || !ses.hist.length) return;
     const h = ses.hist.pop(), c = ses.c;
     if (h.prev) T(c).c[h.id] = h.prev; else delete T(c).c[h.id];
-    T(c).nh = h.nh; ses.queue = h.queue; ses.pos = h.pos; ses.hechas = h.hechas; ses.flip = true;
+    T(c).nh = h.nh; ses.queue = h.queue; ses.pos = h.pos; ses.hechas = h.hechas; ses.flip = true; ses.t0 = ses.tf = null;
     if (h.g != null) revCount(c, h.g, -1);
     const hl = L(c).hist; if (Array.isArray(hl) && hl.length && hl[hl.length - 1].k === 'card:' + h.id) { hl.pop(); ST.mark(c); }
     ST.mark(c + '-tarjetas'); render();
@@ -1841,11 +1877,17 @@
       DR.phase = label; drillUi(); touch();
       if (kind === 'wait') DR.timer = setTimeout(next, val);
       else if (kind === 'listen') {
+        let oido = null;
         VO.STT.listen(co.oido, {
           maxMs: val,
-          onresult: alts => { const b = K.bestMatch(alts, it.t); DR.heard = b.text; DR.score = b.score; },
+          onresult: alts => { const b = K.bestMatch(alts, it.t); DR.heard = b.text; DR.score = b.score; oido = b; },
           onerror: err => { if (err === 'not-allowed' || err === 'service-not-allowed') { P().ajustes.escucharme = false; ST.mark('perfil'); toast('Sin permiso de micrófono: sigo sin escucharte.'); } },
-          onend: () => { if (!DR.on) return; drillUi(); DR.timer = setTimeout(next, 500); }
+          onend: () => {
+            // Lo que te oyó (si te oyó algo), con su nota: para saber qué frases te cuestan de decir.
+            if (oido) logOido(c, 'drill', 'audio', it.t, it.es, oido.text, oido.score);
+            if (!DR.on) return;
+            drillUi(); DR.timer = setTimeout(next, 500);
+          }
         });
       } else if (kind === 'es') sayEs(val, { onend: next });
       else say(c, val, { onend: next });
@@ -2544,7 +2586,12 @@
   // ---------------- Eventos ----------------
   document.addEventListener('pointerdown', touch, { passive: true });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { commitAct(); drillStop(); ST.flush(); updateNow(window.__swReg); publicarKairos(false); }
+    if (document.visibilityState === 'hidden') {
+      commitAct(); drillStop(); ST.flush(); updateNow(window.__swReg); publicarKairos(false);
+      // Lo que tenías delante ya no cuenta el tiempo: no sabemos cuánto has estado fuera.
+      if (ui.ply && ui.ply.st) ui.ply.st.t0 = 0;
+      if (ses && !ses.flip) ses.t0 = 0;
+    }
     else { UPD.since = Date.now(); UPD.touched = false; if (window.__swReg) window.__swReg.update().catch(() => {}); }
   });
   window.addEventListener('pagehide', () => { commitAct(); ST.flush(); });
@@ -2628,7 +2675,7 @@
     if (typing) return;
     const onBtn = tg && tg.closest && tg.closest('button');
     if (ui.view === 'repasar' && ses && ses.pos < ses.queue.length) {
-      if ((e.key === ' ' || (e.key === 'Enter' && !onBtn)) && !ses.flip) { e.preventDefault(); ses.flip = true; render(); focusMain(); return; }
+      if ((e.key === ' ' || (e.key === 'Enter' && !onBtn)) && !ses.flip) { e.preventDefault(); flipCard(); return; }
       if (ses.flip && /^[1-4]$/.test(e.key)) { e.preventDefault(); gradeCard(Number(e.key) - 1); return; }
     }
     const s = ui.ply;
@@ -2753,7 +2800,7 @@
         break;
       }
       // tarjetas
-      case 'flip': if (ses) { ses.flip = true; render(); focusMain(); } break;
+      case 'flip': flipCard(); break;
       case 'grade': gradeCard(Number(el.dataset.g)); break;
       case 'undo': undoGrade(); break;
       case 'rep-more': ses = buildSession(c); render({ top: true }); break;
@@ -2802,13 +2849,18 @@
         break;
       }
       case 'rec-check': {
-        const st = ui.rec, target = el.dataset.x;
+        const st = ui.rec, target = el.dataset.x, its = grabarItems(c), it = its[(st.i || 0) % its.length] || {};
+        let oido = null;
         st.listening = true; st.err = ''; render(); VO.TTS.stop();
         VO.STT.listen(courseOf(c).oido, {
           maxMs: 8000,
-          onresult: alts => { const b = K.bestMatch(alts, target); st.heard = b.text; st.score = b.score; },
+          onresult: alts => { const b = K.bestMatch(alts, target); st.heard = b.text; st.score = b.score; oido = b; },
           onerror: err => { st.err = sttError(err); },
-          onend: () => { st.listening = false; if (ui.view === 'grabar') render(); }
+          onend: () => {
+            st.listening = false;
+            if (oido) logOido(c, 'pron', 'grabar', target, it.t === target ? it.es : '', oido.text, oido.score);
+            if (ui.view === 'grabar') render();
+          }
         });
         break;
       }
