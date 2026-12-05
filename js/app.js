@@ -456,7 +456,8 @@
     return K.kairosPayload({ tramos: ST.doc('ratos').t, porCurso, nombres, ahoraMs: Date.now(), dias: 60, version: VERSION, resumen: resumenKairos(), plan: planKairos() });
   }
   // Para Claude: cómo vas (perfil/aprendizaje.json, Core.aprendizajePayload). Solo lo que sirve para ver cómo
-  // aprendes: ni claves, ni tokens, ni tu nombre o el de ella, ni las conversaciones.
+  // aprendes: ni claves, ni tokens, ni tu nombre o el de ella, ni las conversaciones. De la clave de Claude, solo si
+  // está puesta: sin ella, la noche del plan es «Repite y grábate».
   function payloadAprendizaje() {
     const idiomas = [];
     for (const co of ACTIVE) {
@@ -481,7 +482,7 @@
     const tachar = [[P().nombre, '[tú]'], [P().pareja.nombre, '[ella]']].concat(fam.map(n => [n, '[familia]']));
     return K.aprendizajePayload({
       idiomas, hoy: todayStr(), ahoraMs: Date.now(), version: VERSION, zona, racha: streak(), plan: planInfo(), tachar,
-      ajustes: { nuevasAlDia: a.nuevas, minutosAlDia: a.minutos, velocidadVoz: a.rate, audioAutomatico: !!a.autoAudio, escribirEnVezDeHablar: !!a.escribir, silencio: !!a.silencio, pronunciacionFigurada: a.pron !== false, audioParaHablar: a.drill }
+      ajustes: { nuevasAlDia: a.nuevas, minutosAlDia: a.minutos, velocidadVoz: a.rate, audioAutomatico: !!a.autoAudio, escribirEnVezDeHablar: !!a.escribir, silencio: !!a.silencio, pronunciacionFigurada: a.pron !== false, audioParaHablar: a.drill, conClaveDeClaude: aiReady() }
     });
   }
   function publicarKairos(forzar) {

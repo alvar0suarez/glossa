@@ -551,6 +551,7 @@ async def main():
             if ap:
                 pbl = (ap['json'].get('plan') or {}).get('bloques') or []
                 check([x.get('id') for x in pbl] == ['manana', 'dia', 'noche'] and all(isinstance(x.get('hoy'), int) for x in pbl), 'aprendizaje.json: los minutos de hoy en cada rato')
+                check((ap['json'].get('ajustes') or {}).get('conClaveDeClaude') is True, 'aprendizaje.json: dice que la clave de Claude está puesta, sin la clave')
             st = await xtext('.settings') if await xp.locator('.settings').count() else await xtext()
             check('Kairós: subido' in st and 'Claude: subido' in st, 'Ajustes: estado de los dos ficheros')
             # con la clave, la noche trae la conversación con la escena de la semana
