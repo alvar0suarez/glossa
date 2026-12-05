@@ -1,6 +1,6 @@
 # Prueba de humo en navegador: python3 tools/smoke.py  (sirve la app en localhost:8765)
 # Simula voz, micrófono y la API de Claude; guarda capturas en .shots/ (móvil 412×915, Fold abierta 884×1104, claro y oscuro).
-import asyncio, base64, datetime, json, subprocess, sys, time, os
+import asyncio, base64, datetime, json, re, subprocess, sys, time, os
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = os.environ.get('GLOSSA_SHOTS', os.path.join(ROOT, '.shots'))
@@ -590,7 +590,7 @@ async def main():
                 pl = j['idiomas'].get('pl', {})
                 check(j.get('formato') == 'glossa-aprendizaje' and (j.get('plan') or {}).get('dia') == 1 and (j.get('plan') or {}).get('hechas') == 1
                       and (j.get('plan') or {}).get('idioma') == 'pl' and (j.get('plan') or {}).get('titulo') == 'Plan Nochebuena', 'aprendizaje.json: formato y plan (día 1, 1 hecha, de qué idioma)')
-                check(any(l['id'] == 'plx-1' for l in pl.get('lecciones', {}).get('hechas', [])) and len(pl.get('intentos', [])) >= 5, f"aprendizaje.json: lecciones hechas e intentos ({len(pl.get('intentos', []))})")
+                check(any(l['id'] == 'plx-1' and re.fullmatch(r'\d+/\d+', l.get('repaso') or '') for l in pl.get('lecciones', {}).get('hechas', [])) and len(pl.get('intentos', [])) >= 5, f"aprendizaje.json: lecciones hechas e intentos ({len(pl.get('intentos', []))})")
                 its, prs = pl.get('intentos', []), pl.get('pronunciacion', [])
                 check(any(i.get('segundos') for i in its if i.get('donde') == 'leccion') and any(i.get('segundos') for i in its if i.get('tipo') == 'tarjeta')
                       and any(isinstance(i.get('parecido'), int) for i in its if i.get('tipo') == 'dilo' and i.get('como') == 'voz')

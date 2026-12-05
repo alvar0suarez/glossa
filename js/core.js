@@ -729,7 +729,7 @@
           minutos7: Math.round(m7 / 60), diasConEstudio14: dias14, fallosAbiertos: Object.keys(f).length
         },
         lecciones: {
-          hechas: hechas.map(l => Object.assign({ id: l.id, titulo: l.titulo, fecha: l.hecha }, l.dia ? { dia: l.dia } : {}, l.res ? { aciertos: l.res.ok + '/' + l.res.n } : {})),
+          hechas: hechas.map(l => Object.assign({ id: l.id, titulo: l.titulo, fecha: l.hecha }, l.dia ? { dia: l.dia } : {}, l.res ? { aciertos: l.res.ok + '/' + l.res.n } : {}, l.res && l.res.rep ? { repaso: l.res.rep.ok + '/' + l.res.rep.n } : {})),
           aMedias: lec.filter(l => !l.hecha && l.paso && l.paso !== 'aprende').map(l => ({ id: l.id, titulo: l.titulo, paso: l.paso, ejercicio: l.ejercicio || undefined })),
           siguiente: x.siguiente || null, total: lec.length
         },

@@ -148,7 +148,7 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
     idiomas: [{
       id: 'pl', nombre: 'Polaco', estado: 'curso', inicio: '2026-11-02',
       lecciones: [
-        { id: 'plx-1', titulo: 'Saludar', hecha: '2026-12-06', dia: 1, res: { n: 8, ok: 6 } },
+        { id: 'plx-1', titulo: 'Saludar', hecha: '2026-12-06', dia: 1, res: { n: 8, ok: 6, mal: [2, 5], rep: { n: 2, ok: 1 } } },
         { id: 'plx-2', titulo: 'No entiendo', hecha: '2026-12-05' },
         { id: 'plx-3', titulo: 'Presentarte', hecha: '', paso: 'practica' },
         { id: 'plx-4', titulo: 'La familia', hecha: '', paso: 'aprende' }
@@ -176,6 +176,7 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
   eq(Object.keys(pay).sort().join(','), 'ajustes,app,exportado,formato,glossa,hoy,idiomas,plan,racha,version,zona', 'aprendizaje: solo esto arriba');
   eq(pl.lecciones.hechas.map(l => l.id).join(','), 'plx-2,plx-1', 'aprendizaje: lecciones hechas, por fecha');
   eq(pl.lecciones.hechas[1].aciertos + ' ' + pl.lecciones.hechas[1].dia, '6/8 1', 'aprendizaje: con sus aciertos y su día del plan');
+  eq(pl.lecciones.hechas[1].repaso + ' ' + pl.lecciones.hechas[0].repaso + ' ' + ('mal' in pl.lecciones.hechas[1]), '1/2 undefined false', 'aprendizaje: y cómo fue el repaso de lo que costó, si lo hizo');
   eq(pl.lecciones.aMedias.map(l => l.id + ':' + l.paso).join(','), 'plx-3:practica', 'aprendizaje: a medias (sin las no empezadas)');
   eq(pl.tarjetas.vistas + ' ' + pl.tarjetas.sinEstrenar + ' ' + pl.tarjetas.pendientesHoy + ' ' + pl.tarjetas.conFallos, '2 1 1 1', 'aprendizaje: tarjetas');
   eq(pl.tarjetas.lista[0].t + ' ' + pl.tarjetas.lista[0].fallos + ' ' + pl.tarjetas.lista[0].vence, 'Przepraszam. 2 2026-12-15', 'aprendizaje: primero las que más fallas');
