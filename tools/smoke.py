@@ -578,7 +578,10 @@ async def main():
                       'expediente.json: cada rato dice cómo se llama su rutina y a qué hora va, para «Tu plan de estudio» de Kairós')
             if ap:
                 pbl = (ap['json'].get('plan') or {}).get('bloques') or []
-                check([x.get('id') for x in pbl] == ['manana', 'dia', 'noche'] and all(isinstance(x.get('hoy'), int) for x in pbl), 'aprendizaje.json: los minutos de hoy en cada rato')
+                check([x.get('id') for x in pbl] == ['manana', 'dia', 'noche'] and all(isinstance(x.get('hoy'), int) for x in pbl)
+                      and [x.get('act') for x in pbl] == [['lec', 'rep'], ['aud', 'esc'], ['con', 'hab', 'par']] and [x.get('listo') for x in pbl] == [20, 15, 25]
+                      and pbl[1].get('que') == 'Escuchar' and pbl[2].get('titulo') == 'Por la noche',
+                      'aprendizaje.json: cada rato, con lo que cuenta en él, cuándo está hecho y los minutos de hoy')
                 check((ap['json'].get('ajustes') or {}).get('conClaveDeClaude') is True, 'aprendizaje.json: dice que la clave de Claude está puesta, sin la clave')
                 check((ap['json'].get('ajustes') or {}).get('escucharme') is True and (ap['json'].get('ajustes') or {}).get('microDisponible') is True, 'aprendizaje.json: dice si el micro puede oírte (escucharme, microDisponible)')
             st = await xtext('.settings') if await xp.locator('.settings').count() else await xtext()
@@ -663,7 +666,8 @@ async def main():
                   'otro idioma: Kairós recibe su plan, con sus ratos y el «Te toca» (%s)' % json.dumps(gpl, ensure_ascii=False)[:200])
             gap = next((x for x in reversed(gputs) if x['url'].endswith('aprendizaje.json')), None)
             gpi = (gap['json'].get('plan') or {}) if gap else {}
-            check(gpi.get('idioma') == 'grc' and gpi.get('nombre') == 'Griego antiguo' and gpi.get('titulo') == 'Plan de prueba' and gpi.get('activo') is True,
+            check(gpi.get('idioma') == 'grc' and gpi.get('nombre') == 'Griego antiguo' and gpi.get('titulo') == 'Plan de prueba' and gpi.get('activo') is True
+                  and [(x.get('id'), x.get('act'), x.get('listo')) for x in gpi.get('bloques') or []] == [('manana', ['lec', 'rep'], 15), ('noche', ['con', 'hab'], 10)],
                   'otro idioma: lo que sube para Claude dice qué plan va (%s)' % json.dumps(gpi, ensure_ascii=False)[:160])
             await gp.goto(URL + '?prueba#ajustes'); await gp.wait_for_timeout(300)
             await gp.locator('[data-set="plan.on"]').uncheck(); await gp.wait_for_timeout(200)

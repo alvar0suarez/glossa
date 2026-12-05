@@ -238,7 +238,7 @@
     if (!c) return null;
     const x = XP(c), pe = planEstado(c);
     return { id: x.id, idioma: c, nombre: courseOf(c).nombre, titulo: x.titulo, activo: planOn(c), apagado: planPrefs(x).off, desde: x.desde, hasta: x.hasta, dia: pe.dia, de: x.dias, minutos: x.minutos, hechas: pe.done, total: pe.total, atraso: pe.atraso, adelanto: pe.adelanto, siguiente: pe.sig ? { id: pe.sig.id, dia: pe.sig.dia, titulo: pe.sig.titulo } : null,
-      bloques: (x.bloques || []).map(b => ({ id: b.id, min: b.min, hoy: minutes(c, b.act) })) };
+      bloques: (x.bloques || []).map(b => ({ id: b.id, titulo: b.titulo, que: b.que, min: b.min, listo: b.listo, act: (b.act || []).slice(), hoy: minutes(c, b.act) })) };
   }
   // Una frase del plan que ya está en el curso es la MISMA tarjeta (mismo id): no se repasa dos veces.
   const CANON = {};
