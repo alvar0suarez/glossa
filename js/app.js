@@ -766,7 +766,7 @@
   function route(pop) {
     lastHash = location.hash;
     const r = parseHash();
-    VO.TTS.stop(); drillStop(); VO.STT.stop(); stopRec(); vocStop(); hfStop();
+    VO.TTS.stop(); drillStop(); DR.paso = -1; VO.STT.stop(); stopRec(); vocStop(); hfStop();
     ui.view = VIEWS.indexOf(r.view) >= 0 ? r.view : 'hoy';
     ui.param = r.param; ui.word = null; ui.sheet = null;
     if ((ui.view === 'leccion' || ui.view === 'lectura') && ui.param) { const c = courseOfItem(splitParam(ui.param)[0]); if (c) setCourse(c); }
@@ -2003,8 +2003,19 @@
     return h + '</div>';
   }
   // Audio para hablar
-  const DR = { on: false, items: [], i: 0, timer: null, c: null, phase: '', heard: null, score: null };
+  const DR = { on: false, items: [], i: 0, timer: null, c: null, phase: '', paso: -1, heard: null, score: null };
   const drillMode = c => P().ajustes.drill[c] || (courseOf(c).oido ? 'producir' : 'entender');
+  // Los cuatro pasos de cada frase, en los dos modos: lo que oyes, tu turno, la respuesta y repetirla.
+  const DR_PASOS = { producir: ['Escucha', 'Tu turno', 'Así se dice', 'Repite'], entender: ['Escucha', 'Tu turno', 'Significa', 'Repite'] };
+  // Lo que se ve de la frase: con «Ver texto», todo. Si no, lo que se pregunta (en «Español → …», el español) y, desde
+  // la respuesta, también la respuesta: así ves lo que acabas de oír.
+  function drillVer(mode) { const r = ui.showDrill || DR.paso >= 2; return { t: r, es: r || mode === 'producir' }; }
+  // Cómo va el ejercicio, en una línea, según el modo.
+  function drillComo(c, mode) {
+    const len = esc(lower(c));
+    if (mode === 'producir') return `Así va: oyes una frase en español → en tu turno la dices tú en ${len}, en voz alta${canHear(c) && P().ajustes.escucharme ? ', y el micro te dice qué te ha oído' : ''} → oyes cómo se dice y la repites. Pasa sola a la siguiente.`;
+    return `Así va: oyes una frase en ${len} → en tu turno dices en voz alta qué significa → oyes la respuesta en español y otra vez la frase, para repetirla. Pasa sola a la siguiente.${canHear(c) ? ` Aquí el micro no te escucha: para que te escuche, «Español → ${len}».` : ''}`;
+  }
   function drillItems(c) {
     const out = [], xp = planOn(c), seen = new Set();
     const push = v => { const t = v[0].replace(/\s*\([^)]*\)/g, '').replace(/…/g, '').trim(), k = K.normSentence(t); if (t && !seen.has(k)) { seen.add(k); out.push({ t, es: v[1] }); } };
@@ -2018,16 +2029,17 @@
   }
   function vDrill() {
     const c = ui.course, mode = drillMode(c);
-    if (!DR.items.length || DR.c !== c) { DR.items = drillItems(c); DR.i = 0; DR.c = c; }
+    if (!DR.items.length || DR.c !== c) { DR.items = drillItems(c); DR.i = 0; DR.c = c; DR.paso = -1; }
     const it = DR.items[DR.i];
-    const listen = mode === 'producir' && canHear(c);
+    const listen = mode === 'producir' && canHear(c), v = drillVer(mode), bl = x => (x ? '' : 'blur');
     let h = `${backBtn('hablar', 'Hablar')}<h1 class="page">Audio para hablar</h1>`;
     if (silent()) return h + `<div class="card center empty"><p class="big">Modo silencio</p><p class="muted">El audio para hablar necesita sonido. Mientras, repasa sin sonido con Tarjetas o Ejercicios variados.</p><div class="row-btns center"><button class="btn primary" data-go="repasar">Tarjetas</button><button class="btn" data-go="ejercicios">Ejercicios</button><button class="btn ghost" data-act="silencio">Quitar el modo silencio</button></div></div>`;
     if (!VO.TTS.ok) h += `<p class="banner warn">Este navegador no tiene voz sintética. Abre Glossa con Chrome.</p>`;
     if (!it) return h + `<div class="card center empty"><p>Aún no hay frases: aparecerán cuando tengas lecciones.</p></div>`;
     h += `<div class="seg wide" role="group" aria-label="Modo"><button aria-pressed="${mode === 'producir'}" data-act="drill-mode" data-m="producir">Español → ${esc(lower(c))}</button><button aria-pressed="${mode === 'entender'}" data-act="drill-mode" data-m="entender">${esc(courseOf(c).nombre)} → español</button></div>
-      <div class="card center drillcard"><p class="eyebrow num" id="dcount">${DR.i + 1} de ${DR.items.length}</p><p class="phase" id="dphase">${esc(DR.phase || (DR.on ? '' : 'Pulsa Empezar y deja el móvil a un lado'))}</p>
-      <p class="t big ${ui.showDrill ? '' : 'blur'}" id="dt" lang="${c}">${esc(it.t)}</p>${pronOn(c) ? `<p class="pron ${ui.showDrill ? '' : 'blur'}" id="dpron" aria-hidden="true">${esc(K.plPron(it.t))}</p>` : ''}<p class="muted ${ui.showDrill ? '' : 'blur'}" id="des">${esc(it.es)}</p><div class="dgl ${ui.showDrill ? '' : 'blur'}" id="dgl">${glosasHtml(c, it.t)}</div><p class="heard" id="dheard"></p></div>
+      <p class="hint drill-como">${drillComo(c, mode)}</p>
+      <div class="card center drillcard"><p class="eyebrow num" id="dcount">${DR.i + 1} de ${DR.items.length}</p><ol class="dsteps" id="dsteps" aria-hidden="true">${DR_PASOS[mode].map((p, i) => `<li class="${DR.on && i < DR.paso ? 'done' : DR.on && i === DR.paso ? 'on' : ''}">${esc(p)}</li>`).join('')}</ol><p class="phase" id="dphase" aria-live="polite">${esc(DR.phase || (DR.on ? '' : 'Pulsa Empezar: va sola, frase a frase'))}</p>
+      <p class="t big ${bl(v.t)}" id="dt" lang="${c}">${esc(it.t)}</p>${pronOn(c) ? `<p class="pron ${bl(v.t)}" id="dpron" aria-hidden="true">${esc(K.plPron(it.t))}</p>` : ''}<p class="muted ${bl(v.es)}" id="des">${esc(it.es)}</p><div class="dgl ${bl(v.t)}" id="dgl">${glosasHtml(c, it.t)}</div><p class="heard" id="dheard"></p></div>
       <div class="row-btns center"><button class="btn primary" data-act="drill-toggle">${DR.on ? 'Pausar' : 'Empezar'}</button><button class="btn" data-act="drill-next">Siguiente</button><button class="btn ghost" data-act="drill-show">${ui.showDrill ? 'Ocultar texto' : 'Ver texto'}</button></div>
       <label class="field"><span>Pausa para responder: <strong id="pausav">${P().ajustes.pausa} s</strong></span><input type="range" min="2" max="8" step="1" value="${P().ajustes.pausa}" data-set="pausa"></label>
       ${listen ? `<label class="check"><input type="checkbox" data-set="escucharme" ${P().ajustes.escucharme ? 'checked' : ''}> Escucharme y comprobar lo que digo</label>` : ''}
@@ -2039,6 +2051,11 @@
     const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
     set('#dphase', DR.phase); set('#dcount', (DR.i + 1) + ' de ' + DR.items.length);
     if (it) { set('#dt', it.t); set('#des', it.es); if (pronOn(DR.c)) set('#dpron', K.plPron(it.t)); const g = $('#dgl'); if (g) g.innerHTML = glosasHtml(DR.c, it.t); }
+    const v = drillVer(drillMode(DR.c || ui.course));
+    [['#dt', v.t], ['#dpron', v.t], ['#dgl', v.t], ['#des', v.es]].forEach(([id, on]) => { const el = $(id); if (el) el.classList.toggle('blur', !on); });
+    // en pausa, ningún paso marcado; lo que ya se vio de la frase sigue a la vista
+    const cur = DR.on ? DR.paso : -1;
+    $$('#dsteps li').forEach((li, i) => { li.classList.toggle('done', i < cur); li.classList.toggle('on', i === cur); });
     const hd = $('#dheard');
     if (hd) {
       if (DR.heard != null) { const v = verdict(DR.score); hd.className = 'heard ' + v[0]; hd.textContent = 'Te he oído: «' + DR.heard + '»'; }
@@ -2052,16 +2069,18 @@
     touch();
     const c = DR.c, co = courseOf(c), pausa = (P().ajustes.pausa || 4) * 1000, mode = drillMode(c);
     const listen = mode === 'producir' && P().ajustes.escucharme && canHear(c);
+    // [qué, valor, lo que dice la pantalla, paso (DR_PASOS)]
+    const len = lower(c), turno = mode === 'producir' ? `Tu turno: dilo en ${len}, en voz alta` : 'Tu turno: ¿qué significa? Dilo en voz alta';
     const seq = mode === 'producir'
-      ? [['es', '¿Cómo se dice: ' + it.es + '?', 'Escucha'], listen ? ['listen', pausa + 3000, 'Dilo tú, en voz alta'] : ['wait', pausa, 'Dilo tú, en voz alta'], ['t', it.t, 'Así se dice'], ['wait', 2200, 'Repite'], ['t', it.t, 'Otra vez'], ['wait', 1600, 'Repite']]
-      : [['t', it.t, 'Escucha'], ['wait', pausa, '¿Qué significa?'], ['es', it.es, 'Significa'], ['wait', 900, ''], ['t', it.t, 'Repite'], ['wait', 1600, 'Repite']];
-    DR.heard = null; DR.score = null; drillUi();
+      ? [['es', '¿Cómo se dice: ' + it.es + '?', 'Escucha: ¿cómo se dice en ' + len + '?', 0], [listen ? 'listen' : 'wait', listen ? pausa + 3000 : pausa, listen ? turno + ' (te escucho)' : turno, 1], ['t', it.t, 'Así se dice', 2], ['wait', 2200, 'Repítelo tú', 3], ['t', it.t, 'Otra vez', 3], ['wait', 1600, 'Repítelo tú', 3]]
+      : [['t', it.t, 'Escucha la frase en ' + len, 0], ['wait', pausa, turno, 1], ['es', it.es, 'Significa…', 2], ['wait', 900, 'Significa…', 2], ['t', it.t, 'Otra vez en ' + len, 3], ['wait', 1600, 'Repítelo tú', 3]];
+    DR.heard = null; DR.score = null; DR.paso = -1; drillUi();
     let k = 0;
     const next = () => {
       if (!DR.on) return;
       if (k >= seq.length) { DR.i = (DR.i + 1) % DR.items.length; if (DR.i === 0) DR.items = drillItems(c); drillStep(); return; }
-      const [kind, val, label] = seq[k++];
-      DR.phase = label; drillUi(); touch();
+      const [kind, val, label, paso] = seq[k++];
+      DR.phase = label; DR.paso = paso; drillUi(); touch();
       if (kind === 'wait') DR.timer = setTimeout(next, val);
       else if (kind === 'listen') {
         let oido = null;
@@ -3042,9 +3061,9 @@
       case 'gen-reading': genReading(c); break;
       case 'gen-clear': G(c).l = []; ST.mark(c + '-generadas'); render(); break;
       // hablar
-      case 'drill-mode': P().ajustes.drill[c] = el.dataset.m; ST.mark('perfil'); drillStop(); render(); break;
+      case 'drill-mode': P().ajustes.drill[c] = el.dataset.m; ST.mark('perfil'); drillStop(); DR.paso = -1; render(); break;
       case 'drill-toggle': if (DR.on) { drillStop(); render(); } else { DR.on = true; DR.c = c; render(); drillStep(); } break;
-      case 'drill-next': { const was = DR.on; drillStop(); DR.i = (DR.i + 1) % Math.max(1, DR.items.length); render(); if (was) { DR.on = true; render(); drillStep(); } break; }
+      case 'drill-next': { const was = DR.on; drillStop(); DR.paso = -1; DR.i = (DR.i + 1) % Math.max(1, DR.items.length); render(); if (was) { DR.on = true; render(); drillStep(); } break; }
       case 'drill-show': ui.showDrill = !ui.showDrill; render(); break;
       case 'slow': say(c, el.dataset.text, { rate: 0.6 }); break;
       case 'rec-toggle': {

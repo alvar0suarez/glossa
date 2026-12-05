@@ -402,6 +402,12 @@ p.t.big { font-size: 1.5rem; font-weight: 400; }
 .menu-item strong svg { width: 20px; height: 20px; color: var(--accent); }
 .drillcard { min-height: 210px; display: grid; align-content: center; }
 .phase { font-weight: 700; color: var(--accent); min-height: 1.5em; }
+/* Audio para hablar: cómo va y en qué paso de la frase estás */
+.drill-como { margin: 10px 0 12px; }
+.dsteps { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; list-style: none; margin: 6px 0 4px; padding: 0; }
+.dsteps li { font-family: var(--font-ui); font-size: .78rem; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; }
+.dsteps li.done { opacity: .55; }
+.dsteps li.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .blur { filter: blur(7px); user-select: none; }
 audio { width: 100%; margin: 6px 0; }
 .links { list-style: none; padding: 0; display: grid; gap: 10px; }
