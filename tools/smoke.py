@@ -547,7 +547,8 @@ async def main():
             if ap:
                 j, raw = ap['json'], json.dumps(ap['json'], ensure_ascii=False)
                 pl = j['idiomas'].get('pl', {})
-                check(j.get('formato') == 'glossa-aprendizaje' and (j.get('plan') or {}).get('dia') == 1 and (j.get('plan') or {}).get('hechas') == 1, 'aprendizaje.json: formato y plan (día 1, 1 hecha)')
+                check(j.get('formato') == 'glossa-aprendizaje' and (j.get('plan') or {}).get('dia') == 1 and (j.get('plan') or {}).get('hechas') == 1
+                      and (j.get('plan') or {}).get('idioma') == 'pl' and (j.get('plan') or {}).get('titulo') == 'Plan Nochebuena', 'aprendizaje.json: formato y plan (día 1, 1 hecha, de qué idioma)')
                 check(any(l['id'] == 'plx-1' for l in pl.get('lecciones', {}).get('hechas', [])) and len(pl.get('intentos', [])) >= 5, f"aprendizaje.json: lecciones hechas e intentos ({len(pl.get('intentos', []))})")
                 its, prs = pl.get('intentos', []), pl.get('pronunciacion', [])
                 check(any(i.get('segundos') for i in its if i.get('donde') == 'leccion') and any(i.get('segundos') for i in its if i.get('tipo') == 'tarjeta')
@@ -572,9 +573,15 @@ async def main():
                       and d1[0].get('que', '').startswith('Saludar y dar las gracias (lección de 15 min)') and all(isinstance(x.get('listo'), bool) and isinstance(x.get('hecho'), int) for x in d1)
                       and d2[0].get('hecho') == 0 and d2[0].get('listo') is False,
                       'expediente.json: los tres ratos de cada día, con lo que toca y lo hecho (%s)' % json.dumps(d1, ensure_ascii=False)[:160])
+                check(len(pb) == 3 and (j.get('plan') or {}).get('idioma') == 'Polaco' and pb[0].get('rutina') == 'Lección y tarjetas de polaco' and pb[0].get('hora') == '9:45'
+                      and pb[1].get('rutina') == 'Escuchar polaco' and 'hora' not in pb[1] and pb[2].get('hora') == '21:30' and pb[2].get('detalle', '').startswith('conversación con Claude'),
+                      'expediente.json: cada rato dice cómo se llama su rutina y a qué hora va, para «Tu plan de estudio» de Kairós')
             if ap:
                 pbl = (ap['json'].get('plan') or {}).get('bloques') or []
-                check([x.get('id') for x in pbl] == ['manana', 'dia', 'noche'] and all(isinstance(x.get('hoy'), int) for x in pbl), 'aprendizaje.json: los minutos de hoy en cada rato')
+                check([x.get('id') for x in pbl] == ['manana', 'dia', 'noche'] and all(isinstance(x.get('hoy'), int) for x in pbl)
+                      and [x.get('act') for x in pbl] == [['lec', 'rep'], ['aud', 'esc'], ['con', 'hab', 'par']] and [x.get('listo') for x in pbl] == [20, 15, 25]
+                      and pbl[1].get('que') == 'Escuchar' and pbl[2].get('titulo') == 'Por la noche',
+                      'aprendizaje.json: cada rato, con lo que cuenta en él, cuándo está hecho y los minutos de hoy')
                 check((ap['json'].get('ajustes') or {}).get('conClaveDeClaude') is True, 'aprendizaje.json: dice que la clave de Claude está puesta, sin la clave')
                 check((ap['json'].get('ajustes') or {}).get('escucharme') is True and (ap['json'].get('ajustes') or {}).get('microDisponible') is True, 'aprendizaje.json: dice si el micro puede oírte (escucharme, microDisponible)')
             st = await xtext('.settings') if await xp.locator('.settings').count() else await xtext()
@@ -602,8 +609,72 @@ async def main():
             await xp.goto(URL + '?prueba#ajustes'); await xp.wait_for_timeout(300)
             await xp.locator('[data-set="plan.on"]').uncheck(); await xp.wait_for_timeout(200)
             await xp.goto(URL + '?prueba#hoy'); await xp.wait_for_timeout(400)
-            check(await xp.locator('.hoy-col.xp').count() == 0 and (await xdoc('perfil'))['plan'].get('off') is True, 'plan: se apaga en Ajustes y Hoy vuelve a ser el de siempre')
+            check(await xp.locator('.hoy-col.xp').count() == 0 and ((await xdoc('perfil'))['plan'].get('pl-nochebuena') or {}).get('off') is True, 'plan: se apaga en Ajustes y Hoy vuelve a ser el de siempre')
             await xc.close()
+            # ---------- Un plan de otro idioma: el mismo motor y, donde el plan no dice nada, lo general ----------
+            # Un plan de griego de dos días, de prueba, pegado al final de courses/grc.js (en Glossa aún no hay ninguno).
+            # En este perfil el griego no se ha empezado: el plan lo empieza.
+            print('· plan de otro idioma')
+            gc = await b.new_context(viewport={'width': 412, 'height': 915}, service_workers='block')
+            await gc.add_init_script(STUB)
+            await gc.clock.install(time=datetime.datetime(2027, 2, 1, 10, 0, 0)); await gc.clock.resume()
+            PLAN_GRC = ("window.CONTENT.grc.express = { id: 'grc-prueba', titulo: 'Plan de prueba', lema: 'Dos días', desde: '2027-02-01', hasta: '2027-02-02', dias: 2, minutos: 30,"
+                        " bloques: [{ id: 'manana', titulo: 'Por la mañana', que: 'Lección y tarjetas', min: 20, listo: 15, act: ['lec', 'rep'], tareas: [['lec', 'Lección del día', 15, 'leccion'], ['rep', 'Tarjetas', 5, 'repasar']] },"
+                        " { id: 'noche', titulo: 'Por la noche', que: 'Hablar', min: 10, listo: 10, act: ['con', 'hab'], rutina: 'Hablar griego', hora: '21:00', tareas: [['con', 'Conversación', 10, 'chat']] }],"
+                        " semanas: [{ n: 1, titulo: 'Saludar', dias: [1, 2], escena: 'filosofia', hablar: 'Saluda y preséntate.', meta: 'Saludar sin mirar.', controles: ['Saludo sin mirar'],"
+                        " lecciones: [{ id: 'grcx-1', dia: 1, titulo: 'Saludar', min: 15, intro: 'Hola.', bloques: [], vocab: [['χαῖρε', 'hola']], ejercicios: [] },"
+                        " { id: 'grcx-2', dia: 2, titulo: 'Despedirse', min: 15, intro: 'Adiós.', bloques: [], vocab: [['ἔρρωσο', 'adiós']], ejercicios: [] }] }] };")
+            async def con_plan(route):
+                r = await route.fetch(); await route.fulfill(response=r, body=(await r.text()) + '\n' + PLAN_GRC)
+            await gc.route('**/courses/grc.js', con_plan)
+            gputs = []
+            async def ggh(route, request):
+                if request.method == 'PUT':
+                    body = json.loads(request.post_data)
+                    gputs.append({'url': request.url, 'json': json.loads(base64.b64decode(body['content']).decode('utf-8'))})
+                    await route.fulfill(status=201, headers={'content-type': 'application/json', 'access-control-allow-origin': '*'}, body=json.dumps({'content': {'sha': 'g%d' % len(gputs)}}))
+                else:
+                    await route.fulfill(status=404, headers={'access-control-allow-origin': '*'}, body='{}')
+            await gc.route('https://api.github.com/repos/**', ggh)
+            gp = await gc.new_page()
+            gp.on('pageerror', lambda e: errors.append('pageerror (plan de otro idioma): ' + str(e)))
+            # (sin service worker, para que la ruta de prueba sirva courses/grc.js; el aviso de que está bloqueado no es un error)
+            gp.on('console', lambda m: errors.append('console.' + m.type + ' (plan de otro idioma): ' + m.text) if m.type in ('error', 'warning') and 'Service Worker registration blocked' not in m.text else None)
+            async def gtext(sel='main'): return (await gp.locator(sel).first.inner_text()).replace('\n', ' | ')
+            await gp.goto(URL + '?prueba#hoy'); await gp.wait_for_timeout(900)
+            gh0 = (await gtext('.hero')).lower()
+            check(await gp.locator('.hoy-col.xp[data-course="grc"]').count() == 1 and await gp.locator('.hoy-col').count() == 1 and 'griego antiguo · plan de prueba · día 1 de 2' in gh0
+                  and 'falta 1 día para acabar el plan' in gh0, 'otro idioma: Hoy enseña su plan, con lo general donde el plan no dice nada (%s)' % gh0[:120])
+            gi = await gtext('.xp-intro')
+            check('Tu plan de griego antiguo.' in gi and 'polaco, latín e italiano siguen donde los dejaste' in gi and 'Empezar el día 1' in gi, 'otro idioma: la presentación, con lo general (%s)' % gi[:160])
+            gbh = [(await x.inner_text()).replace('\n', ' ') for x in await gp.locator('.xp-bh').all()]
+            gn = await gp.locator('.xp-bh').nth(1).evaluate("h => h.nextElementSibling.innerText") if len(gbh) > 1 else ''
+            check(len(gbh) == 2 and 'Repite y grábate' in gn and 'Conversación' not in gn, 'otro idioma: sus dos ratos; sin clave, la conversación es «Repite y grábate» (%s)' % ' | '.join(gbh))
+            await gp.screenshot(path=f'{SHOTS}/69_plan_otro_idioma_hoy.png', full_page=True)
+            await gp.goto(URL + '?prueba#ajustes'); await gp.wait_for_timeout(400)
+            ga = await gtext('.settings')
+            check('Plan de prueba' in ga and 'Hoy solo enseña griego antiguo' in ga and await gp.locator('[data-set="plan.on"]:checked').count() == 1, 'otro idioma: Ajustes enseña su plan, encendido')
+            await gp.fill('[data-set="kairos.token"]', 'ghp_prueba'); await gp.locator('[data-set="kairos.token"]').dispatch_event('change'); await gp.wait_for_timeout(200)
+            await gp.locator('[data-act="kairos-subir"] >> visible=true').first.click(); await gp.wait_for_timeout(1200)
+            gx = next((x for x in reversed(gputs) if x['url'].endswith('expediente.json')), None)
+            gpl = (gx['json'].get('plan') or {}) if gx else {}
+            gsig = ((gx['json'].get('resumen') or {}).get('siguiente') or {}) if gx else {}
+            gdias, gbl = gpl.get('dias') or [], gpl.get('bloques') or []
+            check(gpl.get('idioma') == 'Griego antiguo' and gpl.get('id') == 'grc-prueba' and [x.get('id') for x in gbl] == ['manana', 'noche'] and gbl[1].get('rutina') == 'Hablar griego'
+                  and gbl[1].get('hora') == '21:00' and 'rutina' not in gbl[0] and len(gdias) == 2 and [x.get('id') for x in gdias[1].get('bloques') or []] == ['manana', 'noche']
+                  and gdias[0]['bloques'][1].get('que') == 'Repite y grábate: las frases de estos días' and gsig.get('id') == 'grcx-1' and gsig.get('donde') == 'Griego antiguo · Plan de prueba',
+                  'otro idioma: Kairós recibe su plan, con sus ratos y el «Te toca» (%s)' % json.dumps(gpl, ensure_ascii=False)[:200])
+            gap = next((x for x in reversed(gputs) if x['url'].endswith('aprendizaje.json')), None)
+            gpi = (gap['json'].get('plan') or {}) if gap else {}
+            check(gpi.get('idioma') == 'grc' and gpi.get('nombre') == 'Griego antiguo' and gpi.get('titulo') == 'Plan de prueba' and gpi.get('activo') is True
+                  and [(x.get('id'), x.get('act'), x.get('listo')) for x in gpi.get('bloques') or []] == [('manana', ['lec', 'rep'], 15), ('noche', ['con', 'hab'], 10)],
+                  'otro idioma: lo que sube para Claude dice qué plan va (%s)' % json.dumps(gpi, ensure_ascii=False)[:160])
+            await gp.goto(URL + '?prueba#ajustes'); await gp.wait_for_timeout(300)
+            await gp.locator('[data-set="plan.on"]').uncheck(); await gp.wait_for_timeout(200)
+            await gp.goto(URL + '?prueba#hoy'); await gp.wait_for_timeout(400)
+            check(await gp.locator('.hoy-col.xp').count() == 0 and (await gp.evaluate("() => JSON.parse(JSON.stringify(Store.doc('perfil').plan))")).get('grc-prueba', {}).get('off') is True,
+                  'otro idioma: se apaga en Ajustes, en lo suyo')
+            await gc.close()
             await b.close()
     finally:
         srv.terminate()
