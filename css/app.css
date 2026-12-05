@@ -559,14 +559,15 @@ html.zoomed body { overflow-x: clip; }
 .vocab li .vt2 { flex: 1; display: grid; min-width: 0; }
 .flash .flash-pron { font-size: 1rem; margin-top: -6px; }
 .fb .fb-pron, .exres .fb-pron { margin: -2px 0 6px; font-size: .9rem; }
-.drillcard .pron { font-size: 1rem; margin: 2px 0 6px; }
+.drillcard .pron, .grabar-frase .pron { font-size: 1rem; margin: 2px 0 6px; }
 /* Palabra a palabra: cada palabra con lo que significa debajo (Core.glosas) */
 .glosas { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 2px 0 6px; line-height: 1.2; text-align: left; }
 .glosas .gl { display: inline-flex; flex-direction: column; min-width: 0; }
 .glosas .gl .t { font-size: .92rem; font-weight: 600; color: var(--ink); flex: none; }
 .glosas .gl .ge { font-family: var(--font-ui); font-size: .76rem; color: var(--muted); }
 .vcard .glosas { grid-area: g; margin: 6px 0 0; }
-.backside .glosas, .drillcard .glosas { justify-content: center; }
+.backside .glosas, .drillcard .glosas, .grabar-frase .glosas { justify-content: center; }
+.tablewrap td .glosas { margin: 4px 0 0; }
 .drillcard .dgl:empty { display: none; }
 .fb-es { margin: -2px 0 6px; color: var(--muted); font-size: .95rem; }
 .costo .costo-t { display: flex; align-items: center; gap: 8px; }

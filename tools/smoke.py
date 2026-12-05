@@ -480,6 +480,8 @@ async def main():
             await xclick('.xp-intro [data-act="plan-ok"]:not([data-quedar])', 400)
             check('leccion/plx-1' in xp.url and await xp.locator('.stepper').count() == 1, 'plan: «Empezar» abre la lección del día 1 (' + xp.url.split('#')[1] + ')')
             check(await xp.locator('.paso .pron').count() > 0, 'plan: cómo suena, debajo de las frases de la lección')
+            tg = [(await x.inner_text()).replace('\n', ' ') for x in await xp.locator('.paso table .glosas').all()]
+            check(len(tg) >= 2 and any('día' in g for g in tg), 'plan: palabra a palabra también en la tabla de la lección (%d; p. ej. «%s»)' % (len(tg), tg[0] if tg else ''))
             await xp.screenshot(path=f'{SHOTS}/61_plan_leccion_movil.png')
             await xclick('#main-act', 300)
             nv, nvp = await xp.locator('.vcard').count(), await xp.locator('.vcard .vp').count()
@@ -542,6 +544,9 @@ async def main():
             await xp.screenshot(path=f'{SHOTS}/60b_plan_ratos_movil.png', full_page=True)
             await xp.goto(URL + '?prueba#grabar'); await xp.wait_for_timeout(400)
             check('Mam na imię' in await xtext(), 'plan: «Repite y grábate» empieza por el reto de la semana')
+            check(await xp.locator('.grabar-frase .pron').count() == 1 and await xp.locator('.grabar-frase .glosas .gl').count() >= 8,
+                  'plan: «Repite y grábate», con cómo suena y palabra a palabra (%d palabras)' % await xp.locator('.grabar-frase .glosas .gl').count())
+            await xp.screenshot(path=f'{SHOTS}/63b_plan_grabar_movil.png')
             # lo que oye el micro, frase a frase: «Comprobar pronunciación» lo apunta con su nota
             await xp.evaluate("window.__stt = 'Dobry wieczór mam na imię'"); await xclick('[data-act="rec-check"]', 400)
             hp = [h for h in (await xdoc('pl')).get('hist', []) if h.get('ty') == 'pron']
