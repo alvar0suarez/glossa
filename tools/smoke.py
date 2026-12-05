@@ -564,8 +564,26 @@ async def main():
             await xp.goto(URL + '?prueba#drill'); await xp.wait_for_timeout(400)
             check(await xp.locator('#dpron').count() == 1, 'plan: escuchar y repetir con la pronunciación')
             await xp.locator('[data-set="escucharme"]').check(); await xp.wait_for_timeout(150)
+            como, bl0, ns0 = await xtext('.drill-como'), await xp.locator('#dt.blur').count(), await xp.locator('#dsteps li').count()
             await xp.evaluate("window.__stt = 'Dzień dobry'")
-            await xclick('[data-act="drill-toggle"]', 1500); await xclick('[data-act="drill-toggle"]', 200)
+            await xclick('[data-act="drill-toggle"]', 1500)
+            paso = await xp.evaluate("() => [...document.querySelectorAll('#dsteps li')].findIndex(li => li.classList.contains('on'))")
+            bl1 = await xp.locator('#dt.blur').count() + await xp.locator('#des.blur').count()
+            await xp.screenshot(path=f'{SHOTS}/63c_plan_audio_movil.png')
+            await xclick('[data-act="drill-toggle"]', 200)
+            check(como.startswith('Así va: oyes una frase en español') and 'el micro te dice qué te ha oído' in como and ns0 == 4 and bl0 == 1
+                  and paso >= 2 and bl1 == 0 and await xp.locator('#dt.blur').count() == 0 and await xp.locator('#dsteps li.on').count() == 0,
+                  'plan: Audio para hablar dice cómo va y en qué paso estás, y enseña la frase después de tu turno (paso %d)' % paso)
+            await xp.evaluate("location.hash = '#hablar'"); await xp.wait_for_timeout(250)
+            await xp.evaluate("location.hash = '#drill'"); await xp.wait_for_timeout(350)
+            check(await xp.locator('#dt.blur').count() == 1 and await xp.locator('#dsteps li.on').count() == 0,
+                  'plan: al volver a Audio para hablar, la frase vuelve a estar tapada')
+            await xclick('[data-act="drill-mode"][data-m="entender"]', 200)
+            await xp.screenshot(path=f'{SHOTS}/63d_plan_audio_entender_movil.png')
+            como2 = await xtext('.drill-como')
+            check('dices en voz alta qué significa' in como2 and 'el micro no te escucha' in como2 and await xp.locator('#dt.blur').count() == 1 and await xp.locator('#des.blur').count() == 1,
+                  'plan: en «Polaco → español» dice que el micro no escucha y no enseña la respuesta antes de tiempo')
+            await xclick('[data-act="drill-mode"][data-m="producir"]', 200)
             hd = [h for h in (await xdoc('pl')).get('hist', []) if h.get('ty') == 'drill']
             check(len(hd) >= 1 and hd[0].get('s') == 'audio' and hd[0].get('m') == 'voz' and isinstance(hd[0].get('p'), int) and hd[0].get('a') and hd[0].get('k', '').startswith('frase:'),
                   'plan: Audio para hablar apunta lo que te oyó, frase a frase (%s)' % json.dumps(hd[:1], ensure_ascii=False)[:200])
