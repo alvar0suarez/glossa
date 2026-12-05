@@ -97,7 +97,7 @@
       ajustes: {
         nuevas: { pl: 30, la: 20 }, rate: 0.9, pausa: 4, voces: { pl: '', es: '' }, autoAudio: true, escucharme: true, escribir: false, silencio: false,
         drill: { pl: 'producir', la: 'entender' }, ia: { key: '', modelo: 'claude-sonnet-5-5', rapido: 'claude-haiku-5-5' },
-        minutos: {}, vozpro: {}, compartir: true, pron: true
+        minutos: {}, vozpro: {}, compartir: true, pron: true, palabras: true
       },
       ui: { ocultarInstalar: false, ultimaCopia: '' }
     };
@@ -549,7 +549,7 @@
     const tachar = [[P().nombre, '[tú]'], [P().pareja.nombre, '[ella]']].concat(fam.map(n => [n, '[familia]']));
     return K.aprendizajePayload({
       idiomas, hoy: todayStr(), ahoraMs: Date.now(), version: VERSION, zona, racha: streak(), plan: planInfo(), tachar,
-      ajustes: { nuevasAlDia: a.nuevas, minutosAlDia: a.minutos, velocidadVoz: a.rate, audioAutomatico: !!a.autoAudio, escribirEnVezDeHablar: !!a.escribir, silencio: !!a.silencio, pronunciacionFigurada: a.pron !== false, audioParaHablar: a.drill, escucharme: !!a.escucharme, microDisponible: !!VO.STT.ok && !ui.noMic, conClaveDeClaude: aiReady() }
+      ajustes: { nuevasAlDia: a.nuevas, minutosAlDia: a.minutos, velocidadVoz: a.rate, audioAutomatico: !!a.autoAudio, escribirEnVezDeHablar: !!a.escribir, silencio: !!a.silencio, pronunciacionFigurada: a.pron !== false, palabraAPalabra: a.palabras !== false, audioParaHablar: a.drill, escucharme: !!a.escucharme, microDisponible: !!VO.STT.ok && !ui.noMic, conClaveDeClaude: aiReady() }
     });
   }
   function publicarKairos(forzar) {
@@ -620,12 +620,13 @@
   const errOf = e => 'err:' + K.hash(e.mejor + '|' + e.dijiste);
   const errItems = c => L(c).err.filter(e => e.dijiste && e.mejor && !e.dom && K.normSentence(e.dijiste) !== K.normSentence(e.mejor));
   const errCount = c => Object.keys(L(c).fallos).length + errItems(c).length;
-  function noteFallo(c, it, ok, mode, first, given) {
+  // ns: no lo sabía («No lo sé»), sin contestar nada.
+  function noteFallo(c, it, ok, mode, first, given, ns) {
     if (!it || !it.k) return;
     const f = L(c).fallos;
     if (!ok) {
       const x = f[it.k];
-      f[it.k] = Object.assign({ n: (x ? x.n : 0) + 1, d: todayStr(), q: clip(questionText(it), 90), a: clip(answerOf(it), 90), t: tipoOf(it) }, given ? { x: clip(given, 90) } : {});
+      f[it.k] = Object.assign({ n: (x ? x.n : 0) + 1, d: todayStr(), q: clip(questionText(it), 90), a: clip(answerOf(it), 90), t: tipoOf(it) }, given ? { x: clip(given, 90) } : {}, ns ? { ns: 1 } : {});
       const keys = Object.keys(f);
       if (keys.length > 200) keys.sort((a, b) => (f[a].d < f[b].d ? -1 : 1)).slice(0, keys.length - 200).forEach(k => { delete f[k]; });
       ST.mark(c);
@@ -661,6 +662,38 @@
   // Cómo suena el polaco con letras españolas («DO-bri VIE-chur»; Core.plPron). Se quita en Ajustes.
   const pronOn = c => c === 'pl' && P().ajustes.pron !== false;
   const pronHtml = (c, t, cls) => (pronOn(c) && t ? `<span class="pron${cls ? ' ' + cls : ''}" aria-hidden="true">${esc(K.plPron(String(t).replace(/\s*\([^)]*\)/g, '')))}</span>` : '');
+  // Palabra a palabra (CONTENT.<c>.palabras, Core.glosas): debajo de cada frase del plan, qué significa cada palabra
+  // («Nie wiem, jak to powiedzieć» → no · sé · cómo · lo · decir). Solo en las frases del plan, revisadas una a una
+  // (Core.frasesDelPlan), estén donde estén. Se quita en Ajustes.
+  const palabrasOn = c => !!(CONTENT[c] && CONTENT[c].palabras) && P().ajustes.palabras !== false;
+  const GLOS = {};
+  function frasesGlosadas(c) {
+    if (!GLOS[c]) GLOS[c] = new Set(K.frasesDelPlan(CONTENT[c] && CONTENT[c].express).map(K.normSentence));
+    return GLOS[c];
+  }
+  function glosasDe(c, t) {
+    if (!t || !CONTENT[c] || !CONTENT[c].palabras || !frasesGlosadas(c).has(K.normSentence(t))) return null;
+    return K.glosas(CONTENT[c].palabras, t);
+  }
+  function glosasHtml(c, t) {
+    const g = palabrasOn(c) ? glosasDe(c, t) : null;
+    return g ? `<span class="glosas" aria-label="Palabra a palabra">${g.map(x => `<span class="gl"><span class="t" lang="${c}">${esc(x[0])}</span><span class="ge">${esc(x[1])}</span></span>`).join('')}</span>` : '';
+  }
+  // Lo que significa una frase del curso o de su plan (sus tarjetas y ejemplos), para enseñarlo con la respuesta.
+  const SENT = {};
+  function sentidoDe(c, t) {
+    if (!SENT[c]) {
+      const m = new Map(), co = CONTENT[c] || {}, add = (x, es) => { const k = K.normSentence(x); if (k && es && !m.has(k)) m.set(k, es); };
+      for (const s of (co.semanas || []).concat((co.express && co.express.semanas) || [])) {
+        for (const l of s.lecciones || []) {
+          (l.vocab || []).forEach(v => add(v[0], v[1]));
+          (l.bloques || []).forEach(b => { if (b.t === 'ej') (b.items || []).forEach(it => add(it[0], it[1])); });
+        }
+      }
+      SENT[c] = m;
+    }
+    return (t && SENT[c].get(K.normSentence(t))) || '';
+  }
   const silent = () => !!P().ajustes.silencio;
   const silentBtn = () => `<button class="icon-btn silent${silent() ? ' lit' : ''}" data-act="silencio" aria-pressed="${silent()}" aria-label="Modo silencio" title="Modo silencio">${I.moon}</button>`;
   const silentToast = () => toast('Modo silencio: no suena nada. Quítalo con la luna de arriba.');
@@ -1143,7 +1176,7 @@
   function blockHtml(c, b) {
     if (b.t === 'p') return `<p>${fmt(b.x)}</p>`;
     if (b.t === 'nota') return `<aside class="note">${fmt(b.x)}</aside>`;
-    if (b.t === 'ej') return `<ul class="examples">${b.items.map(it => `<li>${sayBtn(c, it[0])}<span><span class="t" lang="${c}">${esc(it[0])}</span>${pronHtml(c, it[0])}<span class="muted">${esc(it[1])}</span></span></li>`).join('')}</ul>`;
+    if (b.t === 'ej') return `<ul class="examples">${b.items.map(it => `<li>${sayBtn(c, it[0])}<span><span class="t" lang="${c}">${esc(it[0])}</span>${pronHtml(c, it[0])}<span class="muted">${esc(it[1])}</span>${glosasHtml(c, it[0])}</span></li>`).join('')}</ul>`;
     if (b.t === 'tabla') {
       const aud = b.audio || [];
       return `<div class="tablewrap"><table><thead><tr>${b.cab.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.filas.map(f => `<tr>${f.map((cell, j) => `<td>${aud.indexOf(j) >= 0 ? `<span class="cellsay">${sayBtn(c, cell)}<span class="t" lang="${c}">${esc(cell)}</span></span>${pronHtml(c, cell)}` : esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -1162,6 +1195,12 @@
     if (!l) return noLessons(c);
     if (sub === 'todo') return vLeccionTodo(c, l);
     ui.flow = true;
+    const rs = sub === 'repaso' ? PLY['R:' + l.id] : null;
+    if (rs && !rs.done) {
+      ui.ply = rs;
+      const p = playerParts(rs);
+      return lessonHead(c, l) + stepper(c, l, 'practica') + `<section class="paso" data-key="p-repaso-${esc(l.id)}"><p class="muted small">Lo que te costó, otra vez.</p>${p.body}</section>` + p.bar;
+    }
     const pr = progOf(c, l.id) || {}, done = !!L(c).lec[l.id];
     let paso = PASOS.some(p => p[0] === sub) ? sub : (pr.p || 'aprende');
     if (paso === 'resumen' && !pr.res && !done) paso = 'practica';
@@ -1173,7 +1212,7 @@
     } else if (paso === 'vocab') {
       const on = VOC.on && VOC.id === l.id;
       body = !l.vocab.length ? `<section class="paso" data-key="p-vocab-${esc(l.id)}"><div class="card center empty"><p>Esta lección no añade palabras nuevas: trabaja con las que ya conoces.</p></div></section>`
-        : `<section class="paso" data-key="p-vocab-${esc(l.id)}"><p class="muted">${l.vocab.length} palabras y frases. Toca cada una para oírla y repítela en voz alta${pronOn(c) ? ' (debajo, cómo suena: la sílaba en MAYÚSCULAS es la fuerte)' : ''}.${l.vocab.some(v => v[2] === 'entender') ? ' Las marcadas «para entender» te las dirán a ti: basta con reconocerlas.' : ''}</p><ul class="vgrid">${l.vocab.map((v, i) => `<li><button class="vcard${on && VOC.i === i ? ' playing' : ''}" data-act="voc-say" data-i="${i}"><span class="vt t" lang="${c}">${esc(v[0])}</span>${pronHtml(c, v[0], 'vp')}<span class="ve">${esc(v[1])}${v[2] === 'entender' ? ' <span class="tag-rec">para entender</span>' : ''}</span><span class="vi" aria-hidden="true">${I.play}</span></button></li>`).join('')}</ul></section>`;
+        : `<section class="paso" data-key="p-vocab-${esc(l.id)}"><p class="muted">${l.vocab.length} palabras y frases. Toca cada una para oírla y repítela en voz alta${pronOn(c) ? ' (debajo, cómo suena: la sílaba en MAYÚSCULAS es la fuerte)' : ''}.${l.vocab.some(v => v[2] === 'entender') ? ' Las marcadas «para entender» te las dirán a ti: basta con reconocerlas.' : ''}</p><ul class="vgrid">${l.vocab.map((v, i) => `<li><button class="vcard${on && VOC.i === i ? ' playing' : ''}" data-act="voc-say" data-i="${i}"><span class="vt t" lang="${c}">${esc(v[0])}</span>${pronHtml(c, v[0], 'vp')}<span class="ve">${esc(v[1])}${v[2] === 'entender' ? ' <span class="tag-rec">para entender</span>' : ''}</span>${glosasHtml(c, v[0])}<span class="vi" aria-hidden="true">${I.play}</span></button></li>`).join('')}</ul></section>`;
       bar = actbar(`<div class="actbar-btns">${l.vocab.length ? `<button class="btn${on ? ' danger' : ''}" data-act="${on ? 'voc-stop' : 'voc-all'}">${on ? I.stop + 'Parar' : I.play + 'Escuchar todo'}</button>` : ''}<button class="btn primary big" id="main-act" data-act="paso" data-p="practica">Seguir: practicar${I.next}</button></div>`);
     } else if (paso === 'practica') {
       const s = lessonSession(c, l);
@@ -1188,8 +1227,11 @@
     } else {
       body = resumenHtml(c, l); bar = resumenBar(c, l);
     }
-    const head = `<header class="flowhead"><button class="icon-btn close" data-act="close" data-to="aprender" aria-label="Cerrar la lección">${I.close}</button><div class="fh-main"><p class="eyebrow">${esc(lessonMeta(l))}${done ? ' · hecha' : ''}</p><h1 class="fh-title">${esc(l.titulo)}</h1></div><button class="btn small ghost" data-go="leccion" data-param="${esc(l.id)}/todo">Ver todo</button>${silentBtn()}</header>`;
-    return head + stepper(c, l, paso) + body + bar;
+    return lessonHead(c, l) + stepper(c, l, paso) + body + bar;
+  }
+  function lessonHead(c, l) {
+    const done = !!L(c).lec[l.id];
+    return `<header class="flowhead"><button class="icon-btn close" data-act="close" data-to="aprender" aria-label="Cerrar la lección">${I.close}</button><div class="fh-main"><p class="eyebrow">${esc(lessonMeta(l))}${done ? ' · hecha' : ''}</p><h1 class="fh-title">${esc(l.titulo)}</h1></div><button class="btn small ghost" data-go="leccion" data-param="${esc(l.id)}/todo">Ver todo</button>${silentBtn()}</header>`;
   }
   function stepper(c, l, paso) {
     const pr = progOf(c, l.id) || {}, done = !!L(c).lec[l.id], idx = PASOS.findIndex(p => p[0] === paso);
@@ -1199,25 +1241,46 @@
       return `<button class="step ${cls}" data-act="paso" data-p="${p[0]}" ${can ? '' : 'disabled'}${i === idx ? ' aria-current="step"' : ''}><span class="step-n num">${i < idx ? I.check : i + 1}</span><span class="step-l">${p[1]}</span></button>`;
     }).join('')}</nav>`;
   }
+  // Lo que no salió a la primera en la lección (fallos y «No lo sé»), como ejercicios: para enseñarlo y repasarlo.
+  function costoDe(c, l) {
+    const res = (progOf(c, l.id) || {}).res;
+    return res && Array.isArray(res.mal) ? res.mal.map(i => (l.ejercicios || [])[i] && lessonItem(l, l.ejercicios[i], i, c)).filter(Boolean) : [];
+  }
+  // Lo que te ha costado: la pregunta y la respuesta; la frase en el idioma, con su audio, cómo suena, qué significa (si
+  // la pregunta no lo dice) y palabra a palabra.
+  function costoHtml(c, items) {
+    return `<ul class="corr costo">${items.map(it => {
+      const ans = answerOf(it), tgt = answerIsTarget(it), t = tgt ? ans : audioOf(it), visto = it.t === 'decir' || it.t === 'orden';
+      const es = !t ? '' : visto ? '' : (it.es || sentidoDe(c, t));
+      return `<li><span class="muted small">${esc(it.t === 'oir' ? 'De oído' : clip(questionText(it), 110))}</span>${tgt ? '' : `<span class="ok">${esc(ans)}</span>`}`
+        + (t ? `<span class="costo-t">${sayBtn(c, t)}<span class="ok t" lang="${c}">${esc(t)}</span></span>${pronHtml(c, t)}${es && (tgt || K.normSentence(es) !== K.normSentence(ans)) ? `<span class="muted small">«${esc(es)}»</span>` : ''}${glosasHtml(c, t)}` : '') + '</li>';
+    }).join('')}</ul>`;
+  }
   function resumenHtml(c, l) {
-    const pr = progOf(c, l.id) || {}, res = pr.res, nl = nextLesson(c);
+    const pr = progOf(c, l.id) || {}, res = pr.res, nl = nextLesson(c), mal = costoDe(c, l);
     let h = `<section class="paso resumen" data-key="p-resumen-${esc(l.id)}"><div class="card center done-card"><span class="done-badge">${I.check}</span><h2>Lección terminada</h2>`;
-    if (res && res.n) h += `<p class="score num">${res.ok} de ${res.n}</p><p class="muted">ejercicios bien a la primera${res.ok === res.n ? '. ¡Perfecto!' : '. Los fallos han vuelto hasta salir bien.'}</p>`;
+    if (res && res.n) h += `<p class="score num">${res.ok} de ${res.n}</p><p class="muted">ejercicios bien a la primera${res.ok === res.n ? '. ¡Perfecto!' : mal.length ? '' : '. Los fallos han vuelto hasta salir bien.'}</p>`;
     h += '</div>';
+    if (mal.length) {
+      const rep = res.rep;
+      h += `<h2>Lo que te ha costado</h2><p class="muted small">${rep ? `Ya lo has repasado: ${rep.ok} de ${rep.n} bien a la primera.${rep.ok < rep.n ? ' Lo que no, sigue en Tus errores.' : ''}` : 'Míralo con calma: cómo suena y qué es cada palabra. Después, repásalo antes de pasar a la siguiente.'}</p>` + costoHtml(c, mal);
+    }
     if (l.vocab.length) h += `<h2>${l.vocab.length} tarjetas a tu repaso</h2><p class="muted small">Salen en Tarjetas desde hoy, con un máximo de ${nuevasDia(c)} nuevas al día.</p><ul class="mini-cards">${l.vocab.map(v => `<li><span class="t" lang="${c}">${esc(v[0])}</span><span class="muted">${esc(v[1])}</span></li>`).join('')}</ul>`;
     if (nl) h += `<p class="next-up"><span class="muted small">A continuación</span><strong>${esc(nl.titulo)}</strong><span class="muted small">${esc(lessonMeta(nl))}</span></p>`;
-    h += `<div class="row-btns"><button class="btn ghost" data-act="ply-reset">Repetir los ejercicios</button><button class="btn ghost" data-go="leccion" data-param="${esc(l.id)}/todo">Ver la lección entera</button></div></section>`;
+    h += `<div class="row-btns">${mal.length && (pr.res || {}).rep ? `<button class="btn ghost" data-act="lesson-rep">Repasarlo otra vez</button>` : ''}<button class="btn ghost" data-act="ply-reset">Repetir los ejercicios</button><button class="btn ghost" data-go="leccion" data-param="${esc(l.id)}/todo">Ver la lección entera</button></div></section>`;
     return h;
   }
+  // Con algo que no salió a la primera, lo primero es repasarlo; la siguiente lección queda al lado.
   function resumenBar(c, l) {
-    const nl = nextLesson(c);
+    const nl = nextLesson(c), res = (progOf(c, l.id) || {}).res || {}, n = costoDe(c, l).length;
+    if (n && !res.rep) return actbar(`<div class="actbar-btns">${nl ? `<button class="btn" data-go="leccion" data-param="${esc(nl.id)}" data-replace="1">Siguiente lección</button>` : `<button class="btn" data-go="aprender" data-replace="1">Volver a la ruta</button>`}<button class="btn primary big" id="main-act" data-act="lesson-rep">Repasar ${n === 1 ? 'lo que te costó' : `esas ${n}`}${I.next}</button></div>`);
     return actbar(`<div class="actbar-btns"><button class="btn" data-go="aprender" data-replace="1">Volver a la ruta</button>${nl ? `<button class="btn primary big" id="main-act" data-go="leccion" data-param="${esc(nl.id)}" data-replace="1">Siguiente lección${I.next}</button>` : ''}</div>`);
   }
   function vLeccionTodo(c, l) {
     const done = L(c).lec[l.id];
     const left = `<p class="lead">${fmt(l.intro)}</p>${(l.bloques || []).map(b => blockHtml(c, b)).join('')}`;
-    const right = `<h2>Vocabulario</h2><ul class="vocab">${l.vocab.map(v => `<li>${sayBtn(c, v[0])}<span class="vt2"><span class="t" lang="${c}">${esc(v[0])}</span>${pronHtml(c, v[0])}</span><span class="muted">${esc(v[1])}</span></li>`).join('')}</ul>
-      <h2>Ejercicios</h2>${(l.ejercicios || []).map((e, i) => inlineEx(c, l.id + '#' + i, lessonItem(l, e, i))).join('')}
+    const right = `<h2>Vocabulario</h2><ul class="vocab">${l.vocab.map(v => `<li>${sayBtn(c, v[0])}<span class="vt2"><span class="t" lang="${c}">${esc(v[0])}</span>${pronHtml(c, v[0])}${glosasHtml(c, v[0])}</span><span class="muted">${esc(v[1])}</span></li>`).join('')}</ul>
+      <h2>Ejercicios</h2>${(l.ejercicios || []).map((e, i) => inlineEx(c, l.id + '#' + i, lessonItem(l, e, i, c))).join('')}
       <div class="endbar">${done ? `<p class="hint">Lección terminada el ${esc(done)}. Sus tarjetas ya están en tu repaso.</p>` : `<button class="btn primary wide" data-act="lesson-done" data-id="${esc(l.id)}">Marcar como hecha y añadir ${l.vocab.length} tarjetas</button>`}</div>`;
     return `${backBtn('leccion', 'Lección paso a paso', l.id)}<p class="eyebrow">${esc(lessonMeta(l))} · ${l.min} min</p><h1 class="page">${esc(l.titulo)}</h1><div class="two lesson"><div class="col-main">${left}</div><div class="col-side">${right}</div></div>`;
   }
@@ -1245,40 +1308,50 @@
   const freshSt = () => ({ pick: null, built: [], res: null, heard: null, score: null, err: '', listening: false, reveal: false, typed: '', wrote: false, exact: false, t0: Date.now() });
   // Ejercicio de una lección como pieza del reproductor. Si la respuesta de un «mc» está en el idioma
   // (sale en las tarjetas o los ejemplos de la lección), sus opciones se muestran en serif y se pueden oír.
-  function lessonItem(l, e, i) {
+  // En un idioma con palabra a palabra (el polaco), también si sale en otra lección o en el plan; y si la respuesta es
+  // en español pero la pregunta cita una frase en el idioma («Jak się masz?» significa:), esa frase es la que suena
+  // y se enseña con la respuesta.
+  function lessonItem(l, e, i, c) {
     const it = Object.assign({ k: 'ex:' + l.id + '#' + i, seed: K.hash(l.id).length + i * 7 + 3 }, e);
     if (e.t === 'mc' && Array.isArray(e.ops) && e.ops[e.ok]) {
-      const ans = K.normSentence(e.ops[e.ok]), forms = new Set();
+      const forms = new Set(), amplio = !!(c && CONTENT[c] && CONTENT[c].palabras);
       (l.vocab || []).forEach(v => forms.add(K.normSentence(v[0])));
       (l.bloques || []).forEach(b => { if (b.t === 'ej') b.items.forEach(x => forms.add(K.normSentence(x[0]))); if (b.t === 'tabla') b.filas.forEach(f => (b.audio || []).forEach(j => forms.add(K.normSentence(f[j] || '')))); });
-      if (ans && forms.has(ans)) { it.opsT = true; it.say = e.ops[e.ok]; }
+      const enIdioma = t => { const k = K.normSentence(t); return !!k && (forms.has(k) || (amplio && (!!sentidoDe(c, t) || !!glosasDe(c, t)))); };
+      if (enIdioma(e.ops[e.ok])) { it.opsT = true; it.say = e.ops[e.ok]; }
+      else if (amplio) { const cita = (String(e.q || '').match(/«[^»]+»/g) || []).map(x => x.slice(1, -1)).find(enIdioma); if (cita) it.say = cita; }
     }
     return it;
   }
   const curItem = s => s.items[s.q[s.i]];
   function plyNew(key, c, items, o) {
-    const s = { key, c, items, q: items.map((_, i) => i), i: 0, r: {}, fin: {}, done: false, mode: o.mode, lid: o.lid || '', t0: Date.now(), st: freshSt() };
+    const s = { key, c, items, q: items.map((_, i) => i), i: 0, r: {}, fin: {}, sk: {}, done: false, mode: o.mode, lid: o.lid || '', t0: Date.now(), st: freshSt() };
     const sv = o.saved;
     if (sv && Array.isArray(sv.q)) {
       s.q = sv.q.filter(i => i >= 0 && i < items.length);
       if (!s.q.length) s.q = items.map((_, i) => i);
       s.i = clamp(sv.i || 0, 0, s.q.length);
-      s.r = sv.r || {}; s.fin = sv.fin || {};
+      s.r = sv.r || {}; s.fin = sv.fin || {}; s.sk = sv.sk || {};
     }
     return s;
   }
   function lessonSession(c, l) {
     const key = 'L:' + l.id;
     if (!PLY[key]) {
-      const items = (l.ejercicios || []).map((e, i) => lessonItem(l, e, i));
+      const items = (l.ejercicios || []).map((e, i) => lessonItem(l, e, i, c));
       const pr = progOf(c, l.id);
       PLY[key] = plyNew(key, c, items, { mode: 'leccion', lid: l.id, saved: pr && pr.pl });
       if (PLY[key].i >= PLY[key].q.length) PLY[key] = plyNew(key, c, items, { mode: 'leccion', lid: l.id });
     }
     return PLY[key];
   }
-  function plySave(s) { if (s.mode === 'leccion') progSet(s.c, s.lid, { p: 'practica', pl: { q: s.q, i: s.i, r: s.r, fin: s.fin } }); }
-  function plyScore(s) { let n = 0, ok = 0; for (const k of Object.keys(s.r)) { if (s.r[k] >= 0) n++; if (s.r[k] === 1) ok++; } return { n, ok }; }
+  function plySave(s) { if (s.mode === 'leccion') progSet(s.c, s.lid, { p: 'practica', pl: { q: s.q, i: s.i, r: s.r, fin: s.fin, sk: s.sk } }); }
+  // Cuántos bien a la primera, de cuántos; mal: los que no salieron a la primera (fallos y «no lo sé»), para repasarlos.
+  function plyScore(s) {
+    let n = 0, ok = 0; const mal = [];
+    for (const k of Object.keys(s.r)) { if (s.r[k] >= 0) n++; if (s.r[k] === 1) ok++; else if (s.r[k] === 0) mal.push(Number(k)); }
+    return { n, ok, mal: mal.sort((a, b) => a - b) };
+  }
   function plyAnswered(s, ok) {
     const idx = s.q[s.i], first = s.r[idx] == null;
     if (first) s.r[idx] = ok ? 1 : 0;
@@ -1287,6 +1360,26 @@
     return first;
   }
   function plySkipMark(s) { const idx = s.q[s.i]; s.fin[idx] = 1; if (s.r[idx] == null) s.r[idx] = -1; plySave(s); }
+  // «No lo sé» (en «Dilo»): enseña cómo se dice y lo vuelve a poner una vez al final. Cuenta como no sabido: no sale bien
+  // a la primera, va al resumen con lo que te costó y queda en Tus errores. Si vuelve y tampoco, ya no vuelve más.
+  function plyNoLoSe(s) {
+    const st = s.st, it = curItem(s);
+    if (!it || st.res) return;
+    const idx = s.q[s.i], first = s.r[idx] == null, sk = s.sk || (s.sk = {});
+    if (first) s.r[idx] = 0;
+    sk[idx] = (sk[idx] || 0) + 1;
+    st.res = 'skip'; st.nolose = true; st.vuelve = sk[idx] === 1;
+    if (st.vuelve) s.q.push(idx); else s.fin[idx] = 1;
+    plySave(s);
+    const c = s.c, tipo = tipoOf(it);
+    logEx(c, false, tipo);
+    noteFallo(c, it, false, s.mode, first, '', true);
+    logHist(c, Object.assign({ k: it.k || '', ty: tipo, ok: 0, s: s.mode, q: clip(questionText(it), 80), a: clip(answerOf(it), 80), ns: 1 }, tardaste(st.t0)));
+    render();
+    const au = audioOf(it);
+    if (au && P().ajustes.autoAudio) say(c, au);
+    focusMain();
+  }
   function plyNext(s) {
     VO.STT.stop();
     s.i++; s.st = freshSt();
@@ -1299,6 +1392,14 @@
   }
   function plyFinish(s) {
     s.done = true;
+    if (s.vuelta) {
+      const sc = plyScore(s), pr = progOf(s.c, s.vuelta) || {};
+      progSet(s.c, s.vuelta, { p: 'resumen', res: Object.assign({}, pr.res, { rep: { n: sc.n, ok: sc.ok } }) });
+      delete PLY[s.key];
+      setHashQuiet('#leccion/' + encodeURIComponent(s.vuelta) + '/resumen');
+      ui.param = s.vuelta + '/resumen';
+      return;
+    }
     if (s.mode !== 'leccion') return;
     const c = s.c, l = lessonById(c, s.lid);
     progSet(c, s.lid, { p: 'resumen', res: plyScore(s), pl: null });
@@ -1371,21 +1472,29 @@
     }
     return '';
   }
+  // Lo que sale al contestar. La frase en el idioma va siempre entera: con su audio, cómo suena, lo que significa (si la
+  // pregunta no lo dice ya) y palabra a palabra; también al acertar, para que se quede. Si la respuesta es en español,
+  // debajo va la frase en el idioma de la que se pregunta.
   function feedbackHtml(c, it, st, salt, inPlayer) {
     const au = audioOf(it), ans = answerOf(it), tgt = answerIsTarget(it);
-    const line = (txt, isT) => `<p class="fb-ans"><span class="${isT ? 't' : ''}"${isT ? ` lang="${c}"` : ''}>${esc(txt)}</span>${au ? sayBtn(c, au, 'Escuchar') : ''}</p>` + (isT ? pronHtml(c, txt, 'fb-pron') + dictHtml(c, txt) : '');
-    if (st.res === 'skip' || (!st.res && st.reveal)) return `<p class="fb-msg">Así se dice:</p>` + line(ans, tgt);
+    const frase = txt => {
+      const es = it.es ? '' : sentidoDe(c, txt);
+      return `<p class="fb-ans"><span class="t" lang="${c}">${esc(txt)}</span>${sayBtn(c, txt, 'Escuchar')}</p>` + pronHtml(c, txt, 'fb-pron') + dictHtml(c, txt) + (es && K.normSentence(es) !== K.normSentence(ans) ? `<p class="fb-es">«${esc(es)}»</p>` : '') + glosasHtml(c, txt);
+    };
+    const line = (txt, isT) => (isT ? frase(txt) : `<p class="fb-ans"><span>${esc(txt)}</span></p>` + (au && K.normSentence(au) !== K.normSentence(txt) ? frase(au) : ''));
+    const otraVez = inPlayer ? '<p class="small muted">Te lo vuelvo a poner al final.</p>' : '';
+    if (st.res === 'skip' || (!st.res && st.reveal)) return `<p class="fb-msg">Así se dice:</p>` + line(ans, tgt) + (st.nolose && st.vuelve ? otraVez : '');
     if (it.t === 'decir' && st.wrote) {
       const v = st.exact ? ['okmsg', '¡Perfecto!'] : st.res === 'ok' ? (st.score >= 1 ? ['midmsg', 'Bien, pero ojo con las tildes y letras especiales.'] : ['midmsg', 'Casi: compáralo con el modelo.']) : ['badmsg', 'No es eso: compáralo y escúchalo.'];
-      return `<p class="fb-msg ${v[0]}">${st.res === 'ok' ? I.check : I.cross}${esc(v[1])}</p><p class="small heard">Has escrito: «<span class="t">${esc(st.heard || '')}</span>»</p>` + line(it.x, true) + (st.res === 'bad' && inPlayer ? '<p class="small muted">Te lo vuelvo a poner al final.</p>' : '');
+      return `<p class="fb-msg ${v[0]}">${st.res === 'ok' ? I.check : I.cross}${esc(v[1])}</p><p class="small heard">Has escrito: «<span class="t">${esc(st.heard || '')}</span>»</p>` + line(it.x, true) + (st.res === 'bad' ? otraVez : '');
     }
     if (it.t === 'decir') {
       const v = verdict(st.score || 0);
-      return `<p class="fb-msg ${v[0]}">${st.res === 'ok' ? I.check : I.cross}${esc(v[1])}</p><p class="small heard">Te he oído: «<span class="t">${esc(st.heard || '')}</span>»</p>` + line(it.x, true) + (st.res === 'bad' && inPlayer ? '<p class="small muted">Te lo vuelvo a poner al final.</p>' : '');
+      return `<p class="fb-msg ${v[0]}">${st.res === 'ok' ? I.check : I.cross}${esc(v[1])}</p><p class="small heard">Te he oído: «<span class="t">${esc(st.heard || '')}</span>»</p>` + line(it.x, true) + (st.res === 'bad' ? otraVez : '');
     }
-    if (st.res === 'ok') return `<p class="fb-msg okmsg">${I.check}${['¡Bien!', '¡Correcto!', '¡Eso es!'][(salt || 0) % 3]}</p>` + (au ? line(au, true) : '');
-    if (it.t === 'orden' && (c === 'la' || c === 'grc')) return `<p class="fb-msg midmsg">${I.cross}En ${c === 'la' ? 'latín' : 'griego'} el orden es libre, pero el original lo dice así:</p>` + line(ans, tgt) + (inPlayer ? '<p class="small muted">Te lo vuelvo a poner al final.</p>' : '');
-    return `<p class="fb-msg badmsg">${I.cross}No es eso</p>` + line(ans, tgt) + (it.nota ? `<p class="small muted">${esc(it.nota)}</p>` : '') + (inPlayer ? '<p class="small muted">Te lo vuelvo a poner al final.</p>' : '');
+    if (st.res === 'ok') return `<p class="fb-msg okmsg">${I.check}${['¡Bien!', '¡Correcto!', '¡Eso es!'][(salt || 0) % 3]}</p>` + (au ? frase(au) : '');
+    if (it.t === 'orden' && (c === 'la' || c === 'grc')) return `<p class="fb-msg midmsg">${I.cross}En ${c === 'la' ? 'latín' : 'griego'} el orden es libre, pero el original lo dice así:</p>` + line(ans, tgt) + otraVez;
+    return `<p class="fb-msg badmsg">${I.cross}No es eso</p>` + line(ans, tgt) + (it.nota ? `<p class="small muted">${esc(it.nota)}</p>` : '') + otraVez;
   }
   function plyBar(s) {
     const c = s.c, it = curItem(s), st = s.st;
@@ -1401,10 +1510,10 @@
       if (st.err) fb = `<p class="fb-msg err">${esc(st.err)}</p>`;
       const sw = micOk(c) && !silent() ? `<button class="btn" data-act="ex-mode">${writeMode(c) ? 'Hablar' : 'Escribir'}</button>` : '';
       btns = writeMode(c)
-        ? `<button class="btn" data-act="ex-skip">Saltar</button>${sw}<button class="btn primary big" id="main-act" data-act="ex-write" data-k="P">Comprobar</button>`
+        ? `<button class="btn" data-act="ex-skip">No lo sé</button>${sw}<button class="btn primary big" id="main-act" data-act="ex-write" data-k="P">Comprobar</button>`
         : micOk(c)
-          ? `<button class="btn" data-act="ex-skip">Saltar</button>${sw}<button class="btn primary big mic${st.listening ? ' on' : ''}" id="main-act" data-act="ex-say" data-k="P" aria-disabled="${st.listening}">${I.mic}${st.listening ? 'Te escucho…' : 'Hablar'}</button>`
-          : `<button class="btn" data-act="ex-skip">Saltar</button><button class="btn primary big" id="main-act" data-act="ex-reveal" data-k="P">Ver respuesta</button>`;
+          ? `<button class="btn" data-act="ex-skip">No lo sé</button>${sw}<button class="btn primary big mic${st.listening ? ' on' : ''}" id="main-act" data-act="ex-say" data-k="P" aria-disabled="${st.listening}">${I.mic}${st.listening ? 'Te escucho…' : 'Hablar'}</button>`
+          : `<button class="btn" data-act="ex-skip">No lo sé</button><button class="btn primary big" id="main-act" data-act="ex-reveal" data-k="P">Ver respuesta</button>`;
     } else {
       btns = `<button class="btn primary big" id="main-act" aria-disabled="true">Elige una respuesta</button>`;
     }
@@ -1491,7 +1600,7 @@
     }
     for (const l of allLessons(c)) {
       if (!L(c).lec[l.id]) continue;
-      (l.ejercicios || []).forEach((e, i) => exs.push(lessonItem(l, e, i)));
+      (l.ejercicios || []).forEach((e, i) => exs.push(lessonItem(l, e, i, c)));
       (l.bloques || []).forEach((b, bi) => {
         if (b.t !== 'ej') return;
         b.items.forEach((it, ii) => {
@@ -1590,7 +1699,7 @@
   // false: su origen ya no existe (el contenido ha cambiado) y el fallo se puede olvidar.
   function rebuildItem(c, k, bank, R) {
     let m;
-    if ((m = /^ex:(.+)#(\d+)$/.exec(k))) { const l = lessonById(c, m[1]), e = l && (l.ejercicios || [])[+m[2]]; if (!e) return false; const it = lessonItem(l, e, +m[2]); it.seed += Math.floor(R() * 50); return it; }
+    if ((m = /^ex:(.+)#(\d+)$/.exec(k))) { const l = lessonById(c, m[1]), e = l && (l.ejercicios || [])[+m[2]]; if (!e) return false; const it = lessonItem(l, e, +m[2], c); it.seed += Math.floor(R() * 50); return it; }
     if ((m = /^rq:(.+)#(\d+)$/.exec(k))) { const r = readingById(c, m[1]), q = r && (r.preguntas || [])[+m[2]]; return q ? { t: 'mc', k, q: q.q, ops: q.ops, ok: q.ok, seed: Math.floor(R() * 9000) + 1 } : false; }
     if ((m = /^card:(.+):(\w+)$/.exec(k))) {
       const d = bank.cards.find(x => x.id === m[1]); if (!d) return false;
@@ -1708,7 +1817,7 @@
     const sc = plyScore(s), mins = Math.max(1, Math.round((Date.now() - s.t0) / 60000));
     const wrong = s.items.filter((it, i) => s.r[i] === 0);
     let h = `<section class="paso resumen" data-key="ses-fin-${esc(s.key)}-${s.t0}"><div class="card center done-card"><span class="done-badge">${I.check}</span><h2>Sesión terminada</h2><p class="score num">${sc.ok} de ${sc.n}</p><p class="muted">bien a la primera · ${mins} min</p></div>`;
-    if (wrong.length) h += `<h2>Lo que más te ha costado</h2><ul class="corr">${wrong.map(it => `<li><span class="muted small">${esc(clip(questionText(it), 90))}</span><span class="ok t" lang="${s.c}">${esc(answerOf(it))}</span></li>`).join('')}</ul><p class="hint">Quedan en Tus errores hasta que los aciertes en otra sesión.</p>`;
+    if (wrong.length) h += `<h2>Lo que más te ha costado</h2>${costoHtml(s.c, wrong)}<p class="hint">Quedan en Tus errores hasta que los aciertes en otra sesión.</p>`;
     h += '</section>';
     return h + actbar(`<div class="actbar-btns"><button class="btn" data-act="close" data-to="practicar">Volver</button><button class="btn primary big" id="main-act" data-act="ses-new" data-kind="${kind}">Otra sesión${I.next}</button></div>`);
   }
@@ -1738,7 +1847,7 @@
     // Cuándo salió esta tarjeta: lo que tardas en darle la vuelta es lo que tardas en acordarte.
     if (!ses.flip && ses.t0 == null) ses.t0 = Date.now();
     h += `<div class="ply-top"><div class="bar ply-bar" role="progressbar" aria-label="Tarjetas repasadas" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${ses.pos}"><i style="width:${pct(ses.pos, total)}%"></i></div><span class="num small muted" aria-label="Quedan ${left}">${left}</span></div>`;
-    h += `<div class="review"><button class="flash${ses.flip ? ' flipped' : ''}" data-act="card-say" data-key="card-${esc(id)}-${ses.pos}" aria-label="Escuchar otra vez">${st ? '' : '<span class="tag">Nueva</span>'}<span class="front t" lang="${c}">${esc(d.t)}</span>${pronHtml(c, d.t, 'flash-pron')}${silent() ? '' : `<span class="flash-play" aria-hidden="true">${I.play}</span>`}${ses.flip ? `<span class="backside"><span class="es">${esc(d.es)}</span>${dictHtml(c, d.t).replace(/<(\/?)(ul|li)\b/g, '<$1span')}<span class="muted small">${esc(d.src)}</span></span>` : `<span class="muted small flash-hint">${silent() ? '¿Lo sabes? Piénsalo y comprueba.' : '¿Lo sabes? Dilo en voz alta y comprueba.'}</span>`}</button></div>`;
+    h += `<div class="review"><button class="flash${ses.flip ? ' flipped' : ''}" data-act="card-say" data-key="card-${esc(id)}-${ses.pos}" aria-label="Escuchar otra vez">${st ? '' : '<span class="tag">Nueva</span>'}<span class="front t" lang="${c}">${esc(d.t)}</span>${pronHtml(c, d.t, 'flash-pron')}${silent() ? '' : `<span class="flash-play" aria-hidden="true">${I.play}</span>`}${ses.flip ? `<span class="backside"><span class="es">${esc(d.es)}</span>${glosasHtml(c, d.t)}${dictHtml(c, d.t).replace(/<(\/?)(ul|li)\b/g, '<$1span')}<span class="muted small">${esc(d.src)}</span></span>` : `<span class="muted small flash-hint">${silent() ? '¿Lo sabes? Piénsalo y comprueba.' : '¿Lo sabes? Dilo en voz alta y comprueba.'}</span>`}</button></div>`;
     if (!ses.flip) h += actbar(`<div class="actbar-btns"><button class="btn primary big" id="main-act" data-act="flip">Mostrar respuesta</button></div>`);
     else {
       const td = today(), lbl = g => K.intervalLabel(K.schedule(st, g, td)[1]);
@@ -1918,7 +2027,7 @@
     if (!it) return h + `<div class="card center empty"><p>Aún no hay frases: aparecerán cuando tengas lecciones.</p></div>`;
     h += `<div class="seg wide" role="group" aria-label="Modo"><button aria-pressed="${mode === 'producir'}" data-act="drill-mode" data-m="producir">Español → ${esc(lower(c))}</button><button aria-pressed="${mode === 'entender'}" data-act="drill-mode" data-m="entender">${esc(courseOf(c).nombre)} → español</button></div>
       <div class="card center drillcard"><p class="eyebrow num" id="dcount">${DR.i + 1} de ${DR.items.length}</p><p class="phase" id="dphase">${esc(DR.phase || (DR.on ? '' : 'Pulsa Empezar y deja el móvil a un lado'))}</p>
-      <p class="t big ${ui.showDrill ? '' : 'blur'}" id="dt" lang="${c}">${esc(it.t)}</p>${pronOn(c) ? `<p class="pron ${ui.showDrill ? '' : 'blur'}" id="dpron" aria-hidden="true">${esc(K.plPron(it.t))}</p>` : ''}<p class="muted ${ui.showDrill ? '' : 'blur'}" id="des">${esc(it.es)}</p><p class="heard" id="dheard"></p></div>
+      <p class="t big ${ui.showDrill ? '' : 'blur'}" id="dt" lang="${c}">${esc(it.t)}</p>${pronOn(c) ? `<p class="pron ${ui.showDrill ? '' : 'blur'}" id="dpron" aria-hidden="true">${esc(K.plPron(it.t))}</p>` : ''}<p class="muted ${ui.showDrill ? '' : 'blur'}" id="des">${esc(it.es)}</p><div class="dgl ${ui.showDrill ? '' : 'blur'}" id="dgl">${glosasHtml(c, it.t)}</div><p class="heard" id="dheard"></p></div>
       <div class="row-btns center"><button class="btn primary" data-act="drill-toggle">${DR.on ? 'Pausar' : 'Empezar'}</button><button class="btn" data-act="drill-next">Siguiente</button><button class="btn ghost" data-act="drill-show">${ui.showDrill ? 'Ocultar texto' : 'Ver texto'}</button></div>
       <label class="field"><span>Pausa para responder: <strong id="pausav">${P().ajustes.pausa} s</strong></span><input type="range" min="2" max="8" step="1" value="${P().ajustes.pausa}" data-set="pausa"></label>
       ${listen ? `<label class="check"><input type="checkbox" data-set="escucharme" ${P().ajustes.escucharme ? 'checked' : ''}> Escucharme y comprobar lo que digo</label>` : ''}
@@ -1929,7 +2038,7 @@
     const it = DR.items[DR.i];
     const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
     set('#dphase', DR.phase); set('#dcount', (DR.i + 1) + ' de ' + DR.items.length);
-    if (it) { set('#dt', it.t); set('#des', it.es); if (pronOn(DR.c)) set('#dpron', K.plPron(it.t)); }
+    if (it) { set('#dt', it.t); set('#des', it.es); if (pronOn(DR.c)) set('#dpron', K.plPron(it.t)); const g = $('#dgl'); if (g) g.innerHTML = glosasHtml(DR.c, it.t); }
     const hd = $('#dheard');
     if (hd) {
       if (DR.heard != null) { const v = verdict(DR.score); hd.className = 'heard ' + v[0]; hd.textContent = 'Te he oído: «' + DR.heard + '»'; }
@@ -2029,9 +2138,9 @@
     return `${backBtn('hablar', 'Hablar')}<h1 class="page">Sesión con ${esc(ella())}</h1><p class="lead">${esc(status)} Dale el móvil cuando haga falta: lo que tiene que leer está en polaco.</p>
       <div class="two"><div>
         <section class="card step"><p class="eyebrow">1 · Que te pregunte · 5 min</p><p class="muted small">Que te haga estas preguntas en polaco, sin traducir. Tú respondes como puedas.</p>
-          <ul class="examples">${(pj.preguntas || []).map(q => `<li>${sayBtn(c, q[0])}<span><span class="t big2" lang="pl">${esc(q[0])}</span>${pronHtml(c, q[0])}<span class="muted">${esc(q[1])}</span></span></li>`).join('')}</ul></section>
+          <ul class="examples">${(pj.preguntas || []).map(q => `<li>${sayBtn(c, q[0])}<span><span class="t big2" lang="pl">${esc(q[0])}</span>${pronHtml(c, q[0])}<span class="muted">${esc(q[1])}</span>${glosasHtml(c, q[0])}</span></li>`).join('')}</ul></section>
         <section class="card step"><p class="eyebrow">2 · Que te corrija · 5 min</p><p class="muted small">Léelas en voz alta. Que te corrija la pronunciación y repite hasta que te diga «dobrze».</p>
-          <ul class="examples">${frases.map(f => `<li>${sayBtn(c, f)}<span><span class="t" lang="pl">${esc(f)}</span>${pronHtml(c, f)}</span></li>`).join('')}</ul>
+          <ul class="examples">${frases.map(f => `<li>${sayBtn(c, f)}<span><span class="t" lang="pl">${esc(f)}</span>${pronHtml(c, f)}${glosasHtml(c, f)}</span></li>`).join('')}</ul>
           ${pj.reto ? `<aside class="note"><strong>Reto:</strong> <span class="t" lang="pl">${esc(pj.reto[0])}</span><br><span class="muted">${esc(pj.reto[1])}</span></aside>` : ''}</section>
       </div><div>
         <section class="card step"><p class="eyebrow">3 · Que te cuente · 5 min</p><p>${esc(pj.tema || 'Que te cuente algo de su familia o de cómo celebran la Navidad, despacio. Pregúntale dos cosas.')}</p></section>
@@ -2571,6 +2680,7 @@
       <label class="check"><input type="checkbox" data-set="escucharme" ${a.escucharme ? 'checked' : ''}> Escucharme con el micrófono en el audio para hablar</label>
       <label class="check"><input type="checkbox" data-set="escribir" ${a.escribir ? 'checked' : ''}> En los ejercicios «Dilo», escribir la respuesta en vez de hablar (después suena cómo se dice)</label>
       <label class="check"><input type="checkbox" data-set="pron" ${a.pron !== false ? 'checked' : ''}> Escribir debajo de cada frase polaca cómo suena, con letras españolas («DO-bri VIE-chur»: la sílaba en mayúsculas es la fuerte)</label>
+      <label class="check"><input type="checkbox" data-set="palabras" ${a.palabras !== false ? 'checked' : ''}> Palabra a palabra: debajo de cada frase del plan, qué significa cada palabra («Nie wiem» → no · sé)</label>
       <label class="check"><input type="checkbox" data-set="silencio" ${a.silencio ? 'checked' : ''}> Modo silencio, para estudiar de noche: no suena nada, «Dilo» se escribe y los ejercicios de oído se saltan (también con la luna de arriba)</label>
       <div class="row-btns">${sayBtn('pl', 'Dzień dobry! Miło mi Panią poznać.', 'Probar voz polaca')}<span class="muted">Polaco</span>${sayBtn('la', 'Cōgitō, ergō sum. Vīta brevis, ars longa.', 'Probar latín')}<span class="muted">Latín</span>${ACTIVE.some(co => co.id === 'it') ? sayBtn('it', 'Buongiorno, piacere di conoscerLa.', 'Probar italiano') + '<span class="muted">Italiano</span>' : ''}</div>
       ${VO.TTS.ok && !VO.TTS.list('pl').length ? '<p class="hint">No veo ninguna voz polaca. En los ajustes del móvil busca «texto a voz», elige como motor «Servicios de voz de Google» e instala en él la voz polaca. Después cierra y vuelve a abrir Glossa.</p>' : ''}
@@ -2628,6 +2738,7 @@
     else if (path === 'autoAudio') a.autoAudio = !!v;
     else if (path === 'escribir') { a.escribir = !!v; rerender = true; }
     else if (path === 'pron') { a.pron = !!v; rerender = true; }
+    else if (path === 'palabras') { a.palabras = !!v; rerender = true; }
     else if (path === 'compartir') { a.compartir = !!v; rerender = true; if (v) setTimeout(() => publicarKairos(true), 50); }
     else if (path === 'plan.on') { const xc = planUltimo(); if (xc) setPlanPrefs(XP(xc), { off: !v }); ses = null; DR.items = []; rerender = true; }
     else if (path === 'silencio') { setSilencio(!!v); rerender = true; }
@@ -2835,6 +2946,16 @@
       case 'voc-all': { const l = lessonById(c, splitParam(ui.param)[0]); if (l) vocPlay(c, l); break; }
       case 'voc-stop': vocStop(); render(); break;
       case 'voc-say': { const l = lessonById(c, splitParam(ui.param)[0]), v = l && l.vocab[Number(el.dataset.i)]; if (!v) break; if (VOC.on) { vocStop(); render(); } say(c, v[0]); break; }
+      case 'lesson-rep': {
+        // repasar lo que costó: esos ejercicios otra vez, como en Tus errores (lo que sale bien a la primera sale de ahí)
+        const [id] = splitParam(ui.param), l = lessonById(c, id), items = l ? costoDe(c, l) : [];
+        if (!items.length) break;
+        const key = 'R:' + id;
+        PLY[key] = plyNew(key, c, items, { mode: 'errores', lid: id });
+        PLY[key].vuelta = id;
+        setHashQuiet('#leccion/' + encodeURIComponent(id) + '/repaso'); ui.param = id + '/repaso';
+        render({ top: true }); autoPlay(PLY[key]); break;
+      }
       case 'ply-reset': { const [id] = splitParam(ui.param); delete PLY['L:' + id]; progSet(c, id, { p: 'practica', pl: null }); setHashQuiet('#leccion/' + encodeURIComponent(id) + '/practica'); ui.param = id + '/practica'; render({ top: true }); autoPlay(ui.ply); break; }
       case 'lesson-finish': { const [id] = splitParam(ui.param), l = lessonById(c, id); if (!l) break; plyFinish({ mode: 'leccion', c, lid: id, key: 'L:' + id, r: {} }); render({ top: true }); break; }
       case 'lesson-done': {
@@ -2871,7 +2992,13 @@
         if (e.mode === 'P') { if (e.st.res) break; e.st.res = 'skip'; plySkipMark(e.s); } else e.st.reveal = true;
         render(); if (P().ajustes.autoAudio) say(e.c, e.it.x); if (e.mode === 'P') focusMain(); break;
       }
-      case 'ex-skip': { const s = ui.ply; if (s && !s.done) { plySkipMark(s); plyNext(s); } break; }
+      case 'ex-skip': {
+        const s = ui.ply; if (!s || s.done) break;
+        const it = curItem(s);
+        // de oído en modo silencio: se salta sin contar; en «Dilo», «No lo sé»
+        if (it && it.t === 'oir' && silent()) { plySkipMark(s); plyNext(s); } else plyNoLoSe(s);
+        break;
+      }
       case 'ex-next': { const s = ui.ply; if (s && !s.done && s.st.res) plyNext(s); break; }
       case 'ex-reset': { const e = ui.ex[el.dataset.k]; if (e) { e.st = freshSt(); render(); } break; }
       case 'ses-new': {
