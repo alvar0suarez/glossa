@@ -424,8 +424,9 @@
   // El plan exprés con la fecha de cada día: Kairós pone en cada vez de tu rutina de polaco la lección de ese día y,
   // con `bloques`, cada rato (mañana, durante el día, noche) en la suya, con lo que toca, los minutos que llevas
   // (`hecho`, de las actividades del rato) y `listo` cuando llegas a los suyos. El día 20, por la noche, la cena.
+  // `que` no lleva el número del día: Kairós lo pone delante («Día 3 de 20 · …»).
   function queBloque(c, b, l, ultimo, ia) {
-    if (b.id === 'manana') return `Día ${l.dia}: ${l.titulo} (lección de ${l.min} min) y tarjetas`;
+    if (b.id === 'manana') return `${l.titulo} (lección de ${l.min} min) y tarjetas`;
     if (b.id === 'dia') return ultimo ? 'En el viaje: escuchar y repetir la chuleta' : 'Escuchar y repetir 10 min y escucha nativa 10 min';
     const wk = xWeekOf(c, l.dia);
     return ia ? `${escenaDe(c, wk.escena)}: conversación 20 min y repite y grábate 10 min` : 'Repite y grábate: las frases de estos días y el reto de la semana';

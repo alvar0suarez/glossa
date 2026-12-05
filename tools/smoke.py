@@ -545,7 +545,7 @@ async def main():
                 pb, d1, d2 = (j.get('plan') or {}).get('bloques') or [], (pd[0] if pd else {}).get('bloques') or [], (pd[1] if len(pd) > 1 else {}).get('bloques') or []
                 check([x.get('id') for x in pb] == ['manana', 'dia', 'noche'] and sum(x.get('min', 0) for x in pb) == 75 and [x.get('id') for x in d1] == ['manana', 'dia', 'noche']
                       and [x.get('id') for x in (pd[19].get('bloques') or [])] == ['manana', 'dia'] and 'Conocer a sus padres' in d1[2].get('que', '')
-                      and d1[0].get('que', '').startswith('Día 1: ') and all(isinstance(x.get('listo'), bool) and isinstance(x.get('hecho'), int) for x in d1)
+                      and d1[0].get('que', '').startswith('Saludar y dar las gracias (lección de 15 min)') and all(isinstance(x.get('listo'), bool) and isinstance(x.get('hecho'), int) for x in d1)
                       and d2[0].get('hecho') == 0 and d2[0].get('listo') is False,
                       'expediente.json: los tres ratos de cada día, con lo que toca y lo hecho (%s)' % json.dumps(d1, ensure_ascii=False)[:160])
             if ap:

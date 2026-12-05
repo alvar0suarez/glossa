@@ -124,7 +124,7 @@ El progreso se guarda en el dispositivo (IndexedDB). Ajustes › *Guardar copia*
   plan: { id, idioma: 'Polaco', titulo, desde, hasta, minutos: 75,                     // solo mientras dura el plan express
           bloques: [{ id: 'manana' | 'dia' | 'noche', titulo: 'Por la mañana', que: 'Lección y tarjetas', min: 25, listo: 20 }],
           dias: [{ dia: 1, fecha: 'AAAA-MM-DD', id: 'plx-1', titulo, min: 15, hecha: 'AAAA-MM-DD' | null,
-                   bloques: [{ id: 'manana', que: 'Día 1: Saludar… (lección de 15 min) y tarjetas', min: 25, hecho: 12, listo: false }] }] } }
+                   bloques: [{ id: 'manana', que: 'Saludar… (lección de 15 min) y tarjetas', min: 25, hecho: 12, listo: false }] }] } }
 ```
 
 `resumen` es el «Te toca» de Kairós (su formato, en `docs/kairos2/formato-resumen.md` del repo de Kairós): lo mismo que el primer «Continuar» de Hoy; con el plan express, la lección del plan, y sin él, la siguiente del idioma que tienes delante. `plan` es el plan express con la fecha de cada día: Kairós pone en cada vez de tu rutina de polaco la lección de ese día y, con `bloques`, cada rato del día (por la mañana, durante el día, por la noche) en la suya, con lo que toca; `hecho` son los minutos de ese día en las actividades del rato y `listo`, que ya llegan a los suyos (Kairós lo da por hecho). El día 20 no hay rato de noche: es la cena. Los dos los calcula la app al subir (`resumenKairos`, `planKairos`) y la hora del resumen no cuenta para decidir si hay algo nuevo.
