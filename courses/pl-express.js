@@ -1,17 +1,34 @@
-// Glossa · polaco · plan express de Nochebuena: 20 días, unos 35 minutos al día, solo lo que vas a usar.
+// Glossa · polaco · plan express de Nochebuena: 20 días, una hora y cuarto al día en tres ratos, solo lo que vas a usar.
 // Del 5 al 24 de diciembre (llega el 24 por la tarde, justo para la cena: el día 20 es la chuleta del viaje). Cada
-// día, una lección de 15 minutos con 5-10 frases; debajo de cada frase, cómo
-// suena con letras españolas (Core.plPron). Casi todas las frases son las mismas del curso de 8 semanas, con su
-// misma tarjeta: lo que aprendes aquí sigue valiendo después. Vocabulario: [polaco, español] o
-// [polaco, español, 'entender'] para lo que basta con entender (lo que te dirán): esas no salen en «Dilo» ni en «Ordena».
+// día: por la mañana, una lección de 15 minutos con 5-10 frases y las tarjetas; durante el día, escuchar; por la
+// noche, hablar (`bloques`). Debajo de cada frase, cómo suena con letras españolas (Core.plPron). Casi todas las
+// frases son las mismas del curso de 8 semanas, con su misma tarjeta: lo que aprendes aquí sigue valiendo después.
+// Vocabulario: [polaco, español] o [polaco, español, 'entender'] para lo que basta con entender (lo que te dirán):
+// esas no salen en «Dilo» ni en «Ordena».
 window.CONTENT.pl.express = {
   id: 'pl-nochebuena',
   titulo: 'Plan Nochebuena',
-  lema: '20 días, 35 minutos al día: lo que vas a decir y a oír en Navidad',
-  desde: '2026-12-05', hasta: '2026-12-24', dias: 20, minutos: 35,
+  lema: '20 días, una hora y cuarto al día en tres ratos: lo que vas a decir y a oír en Navidad',
+  desde: '2026-12-05', hasta: '2026-12-24', dias: 20, minutos: 75,
+  // Los tres ratos de cada día. `tareas`: [actividad, nombre, minutos, vista]; la actividad es la clave con la que
+  // Glossa cuenta el tiempo (lec lección, rep tarjetas y ejercicios, aud escuchar y repetir, esc escucha nativa, hab
+  // grabarte, con conversación con Claude). `act`: todo lo que cuenta en ese rato (por la noche, también la sesión
+  // con ella, par). Kairós pone cada rato en tu agenda con lo que toca ese día y lo da por hecho cuando llevas
+  // `listo` minutos (planKairos, en js/app.js).
+  bloques: [
+    { id: 'manana', titulo: 'Por la mañana', que: 'Lección y tarjetas', min: 25, listo: 20, act: ['lec', 'rep'],
+      tareas: [['lec', 'Lección del día', 15, 'leccion'], ['rep', 'Tarjetas', 10, 'repasar']] },
+    { id: 'dia', titulo: 'Durante el día', que: 'Escuchar', min: 20, listo: 15, act: ['aud', 'esc'],
+      tareas: [['aud', 'Escuchar y repetir', 10, 'drill'], ['esc', 'Escucha nativa', 10, 'escucha']] },
+    { id: 'noche', titulo: 'Por la noche', que: 'Hablar', min: 30, listo: 25, act: ['con', 'hab', 'par'],
+      tareas: [['con', 'Conversación', 20, 'chat'], ['hab', 'Repite y grábate', 10, 'grabar']] }
+  ],
   semanas: [
     {
       n: 1, titulo: 'Lo básico: saludar, entender y presentarte', dias: [1, 7],
+      escena: 'padres',
+      escucha: 'Super Easy Polish (el pódcast A1) o Easy Polish: gente saludándose y presentándose. No intentes entenderlo todo: caza lo que ya sabes (dzień dobry, dziękuję, nie rozumiem, mam na imię).',
+      hablar: 'Conoce a sus padres: te saludan en la puerta y te hacen las preguntas típicas. Contesta con tu presentación y, si te pierdes, «Przepraszam, wolniej, proszę».',
       meta: 'Al acabar la semana saludas bien según la hora, das las gracias, pides que te repitan más despacio y te presentas en 30 segundos sin mirar.',
       controles: ['Saludo correcto de día, de noche y al irme a dormir', 'Sé pedir que me lo repitan más despacio', 'Me presento en 30 segundos sin mirar', 'Entiendo las 6 preguntas típicas (nombre, de dónde, trabajo…)'],
       pareja: {
@@ -262,6 +279,9 @@ window.CONTENT.pl.express = {
     },
     {
       n: 2, titulo: 'La casa y la mesa', dias: [8, 14],
+      escena: 'mesa',
+      escucha: 'Vídeos de comida polaca y de la cena de Nochebuena (barszcz, pierogi, karp) en Easy Polish o en YouTube: escucha cómo ofrecen, insisten y alaban la comida (Smacznego, pyszne, jeszcze, poproszę).',
+      hablar: 'La cena de Nochebuena: te ofrecen de todo e insisten. Acepta, pide un poquito, di que está buenísimo, di que ya no puedes y brinda.',
       meta: 'Al acabar la semana sabes llegar a su casa, dar el regalo, comer con ellos, pedir y rechazar comida sin ofender, y brindar.',
       controles: ['Llego, saludo, doy el regalo y doy las gracias por la invitación', 'Digo «¡Que aproveche!» y que algo está buenísimo', 'Pido un poco más y digo que ya no puedo sin ofender', 'Brindo por los anfitriones'],
       pareja: {
@@ -519,6 +539,9 @@ window.CONTENT.pl.express = {
     },
     {
       n: 3, titulo: 'Las fiestas: desear, charlar y despedirte', dias: [15, 20],
+      escena: 'fiestas',
+      escucha: 'Kolędy (villancicos polacos) y vídeos sobre la Wigilia y el opłatek: escucha cómo se desean las fiestas (Wesołych Świąt, zdrowia, szczęścia, wzajemnie) y repite los deseos.',
+      hablar: 'El opłatek y la charla: cada uno te desea algo y tú respondes con un deseo; después, las preguntas de la tía curiosa (cómo os conocisteis, cuánto lleváis, si te gusta Polonia).',
       meta: 'Al acabar: felicitas las fiestas, compartes el opłatek con un buen deseo, aguantas la charla sobre vosotros y España, ayudas en casa y te despides dando las gracias.',
       controles: ['Felicito la Navidad de usted y de tú', 'Hago un deseo con el opłatek sin mirar', 'Contesto cómo nos conocimos y que es mi primera Navidad en Polonia', 'Me despido dando las gracias por todo'],
       pareja: {

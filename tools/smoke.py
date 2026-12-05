@@ -494,6 +494,15 @@ async def main():
             check(await xp.locator('.resumen').count() == 1 and 'plx-1' in (await xdoc('pl'))['lec'], f'plan: la lección del día 1 se termina y queda hecha ({n2} ejercicios)')
             await xp.goto(URL + '?prueba#hoy'); await xp.wait_for_timeout(500)
             check(await xp.locator('.xp-steps i.ok').count() == 1 and await xp.locator('.tasks .task.done').count() >= 1, 'plan: en Hoy, el día 1 hecho')
+            bh = [(await x.inner_text()).replace('\n', ' ') for x in await xp.locator('.xp-bh').all()]
+            noche = await xp.locator('.xp-bh').nth(2).evaluate("h => h.nextElementSibling.innerText")
+            check(len(bh) == 3 and bh[0].lower().startswith('por la mañana') and bh[2].endswith('/30 min') and 'Repite y grábate' in noche and '/30 min' in noche and 'Conversación' not in noche,
+                  'plan: Hoy en tres ratos; sin clave de Claude, la noche es «Repite y grábate» (%s)' % ' | '.join(bh))
+            await xp.screenshot(path=f'{SHOTS}/60b_plan_ratos_movil.png', full_page=True)
+            await xp.goto(URL + '?prueba#grabar'); await xp.wait_for_timeout(400)
+            check('Mam na imię' in await xtext(), 'plan: «Repite y grábate» empieza por el reto de la semana')
+            await xp.goto(URL + '?prueba#escucha'); await xp.wait_for_timeout(300)
+            check('Esta semana:' in await xtext() and await xp.locator('[data-act="log-esc"][data-m="10"]').count() == 1, 'plan: la escucha nativa dice qué escuchar esta semana y se apunta de 10 en 10')
             await xp.goto(URL + '?prueba#repasar'); await xp.wait_for_timeout(400)
             check(await xp.locator('.flash .flash-pron').count() == 1, 'plan: la tarjeta enseña cómo suena')
             await xp.screenshot(path=f'{SHOTS}/63_plan_tarjeta_movil.png')
@@ -533,8 +542,23 @@ async def main():
                       and sg.get('donde') == 'Polaco · Plan Nochebuena', 'expediente.json: el «Te toca» de Kairós (%s)' % json.dumps(sg, ensure_ascii=False))
                 check(len(pd) == 20 and pd[0]['fecha'] == '2026-12-05' and pd[0]['hecha'] == '2026-12-05' and pd[19]['fecha'] == '2026-12-24'
                       and pd[19]['hecha'] is None and pd[19]['min'] == 10 and pd[17]['min'] == 15, 'expediente.json: el plan día a día, con su fecha y lo hecho')
+                pb, d1, d2 = (j.get('plan') or {}).get('bloques') or [], (pd[0] if pd else {}).get('bloques') or [], (pd[1] if len(pd) > 1 else {}).get('bloques') or []
+                check([x.get('id') for x in pb] == ['manana', 'dia', 'noche'] and sum(x.get('min', 0) for x in pb) == 75 and [x.get('id') for x in d1] == ['manana', 'dia', 'noche']
+                      and [x.get('id') for x in (pd[19].get('bloques') or [])] == ['manana', 'dia'] and 'Conocer a sus padres' in d1[2].get('que', '')
+                      and d1[0].get('que', '').startswith('Saludar y dar las gracias (lección de 15 min)') and all(isinstance(x.get('listo'), bool) and isinstance(x.get('hecho'), int) for x in d1)
+                      and d2[0].get('hecho') == 0 and d2[0].get('listo') is False,
+                      'expediente.json: los tres ratos de cada día, con lo que toca y lo hecho (%s)' % json.dumps(d1, ensure_ascii=False)[:160])
+            if ap:
+                pbl = (ap['json'].get('plan') or {}).get('bloques') or []
+                check([x.get('id') for x in pbl] == ['manana', 'dia', 'noche'] and all(isinstance(x.get('hoy'), int) for x in pbl), 'aprendizaje.json: los minutos de hoy en cada rato')
+                check((ap['json'].get('ajustes') or {}).get('conClaveDeClaude') is True, 'aprendizaje.json: dice que la clave de Claude está puesta, sin la clave')
             st = await xtext('.settings') if await xp.locator('.settings').count() else await xtext()
             check('Kairós: subido' in st and 'Claude: subido' in st, 'Ajustes: estado de los dos ficheros')
+            # con la clave, la noche trae la conversación con la escena de la semana
+            await xp.goto(URL + '?prueba#hoy'); await xp.wait_for_timeout(400)
+            await xclick('.task-go[data-go="chat"]', 400)
+            check('chat/padres' in xp.url and await xp.locator('.chip.on[data-s="padres"]').count() == 1, 'plan: con clave, «Conversación» abre la escena de la semana (Conocer a sus padres)')
+            await xp.goto(URL + '?prueba#ajustes'); await xp.wait_for_timeout(300)
             await xp.locator('[data-set="pron"]').uncheck(); await xp.wait_for_timeout(200)
             await xp.goto(URL + '?prueba#leccion/plx-2/vocab'); await xp.wait_for_timeout(400)
             check(await xp.locator('.vcard').count() > 0 and await xp.locator('.vcard .vp').count() == 0, 'plan: la pronunciación se puede quitar')

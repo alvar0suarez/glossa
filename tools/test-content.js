@@ -124,8 +124,29 @@ for (const co of ACTIVE) {
 
 // Plan express (courses/<curso>-express.js → CONTENT.<curso>.express): una lección por día, ids <curso>x-<día>, días
 // seguidos del 1 al último sin huecos, semanas con meta, controles y sesión con ella; frases sin repetir dentro del plan
-// (con el curso sí pueden coincidir: entonces son la misma tarjeta).
+// (con el curso sí pueden coincidir: entonces son la misma tarjeta). Los ratos del día (`bloques`) suman los minutos
+// del plan y sus tareas, los del rato; cada tarea cuenta con una actividad de Glossa que está en el rato.
 const ymd = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const ACTIVIDADES = ['lec', 'rep', 'aud', 'esc', 'con', 'par', 'hab', 'lee'];
+const VISTAS = ['leccion', 'repasar', 'drill', 'escucha', 'chat', 'grabar', 'pareja', 'ejercicios'];
+function checkBloques(f, x) {
+  if (!Array.isArray(x.bloques) || !x.bloques.length) { bad(f, 'el plan no tiene bloques (los ratos del día)'); return; }
+  const vistos = new Set();
+  for (const b of x.bloques) {
+    const at = `${f} bloque ${b.id}`;
+    if (!/^[a-z]+$/.test(b.id || '') || vistos.has(b.id)) bad(at, 'id vacío, raro o repetido'); vistos.add(b.id);
+    if (!str(b.titulo) || !str(b.que) || !(b.min > 0) || !(b.listo > 0 && b.listo <= b.min)) bad(at, 'falta titulo, que, min o listo (0 < listo ≤ min)');
+    if (!Array.isArray(b.act) || !b.act.length || b.act.some(a => ACTIVIDADES.indexOf(a) < 0)) bad(at, 'act: actividades de Glossa', JSON.stringify(b.act));
+    if (!Array.isArray(b.tareas) || !b.tareas.length) { bad(at, 'sin tareas'); continue; }
+    for (const t of b.tareas) if (!Array.isArray(t) || t.length !== 4 || (b.act || []).indexOf(t[0]) < 0 || !str(t[1]) || !(t[2] > 0) || VISTAS.indexOf(t[3]) < 0) bad(at, 'tarea mal hecha (actividad del rato, nombre, minutos, vista):', JSON.stringify(t));
+    const suma = b.tareas.reduce((a, t) => a + (Number(t[2]) || 0), 0);
+    if (suma !== b.min) bad(at, `sus tareas suman ${suma} minutos y el rato tiene ${b.min}`);
+  }
+  const todas = [].concat(...x.bloques.map(b => b.act || []));
+  if (new Set(todas).size !== todas.length) bad(f, 'una actividad cuenta en dos ratos', JSON.stringify(todas));
+  const total = x.bloques.reduce((a, b) => a + (Number(b.min) || 0), 0);
+  if (total !== x.minutos) bad(f, `los ratos suman ${total} minutos y el plan dice ${x.minutos}`);
+}
 for (const co of ACTIVE) {
   const f = `courses/${co.id}-express.js`;
   if (!fs.existsSync(path.join(ROOT, f)) || !window.CONTENT[co.id]) continue;
@@ -134,6 +155,7 @@ for (const co of ACTIVE) {
   if (!x) { bad(f, `no define CONTENT.${co.id}.express`); continue; }
   if (!str(x.id) || !str(x.titulo) || !str(x.lema) || !ymd(x.desde) || !ymd(x.hasta) || !(x.dias > 0) || !(x.minutos > 0)) { bad(f, 'cabecera del plan incompleta (id, titulo, lema, desde, hasta, dias, minutos)'); continue; }
   if (C.dayNum(x.hasta) - C.dayNum(x.desde) + 1 !== x.dias) bad(f, `dias (${x.dias}) no cuadra con ${x.desde} … ${x.hasta}`);
+  checkBloques(f, x);
   if (!Array.isArray(x.semanas) || !x.semanas.length) { bad(f, 'plan sin semanas'); continue; }
   const ids = new Set(), vseen = new Map(), dias = new Set(); let nl = 0, nv = 0, ne = 0, prev = 0;
   for (const s of window.CONTENT[co.id].semanas) for (const l of s.lecciones || []) ids.add(l.id);
@@ -143,6 +165,7 @@ for (const co of ACTIVE) {
     if (!Array.isArray(s.dias) || s.dias.length !== 2 || !(s.dias[0] === prev + 1) || !(s.dias[1] >= s.dias[0])) bad(where, 'dias debe ser [primero, último] y seguir a la semana anterior', JSON.stringify(s.dias));
     prev = Array.isArray(s.dias) ? s.dias[1] : prev;
     if (!str(s.titulo) || !str(s.meta)) bad(where, 'falta titulo o meta');
+    if (!/^[a-z]+$/.test(s.escena || '') || !str(s.escucha) || !str(s.hablar)) bad(where, 'falta escena (la de la conversación), escucha o hablar');
     if (!Array.isArray(s.controles) || !s.controles.length || s.controles.some(t => !str(t))) bad(where, 'controles debe ser una lista de frases');
     if (co.id === 'pl') checkPareja(where, s.n, s.pareja);
     if (!Array.isArray(s.lecciones) || !s.lecciones.length) { bad(where, 'sin lecciones'); return; }
@@ -159,7 +182,7 @@ for (const co of ACTIVE) {
   });
   for (let d = 1; d <= x.dias; d++) if (!dias.has(d)) bad(f, 'falta la lección del día', d);
   if (prev !== x.dias) bad(f, `las semanas acaban el día ${prev} y el plan tiene ${x.dias}`);
-  console.log(`${co.id} · plan express ${x.id} · ${x.dias} días · lecciones ${nl} · frases ${nv} · ejercicios ${ne}`);
+  console.log(`${co.id} · plan express ${x.id} · ${x.dias} días · ${(x.bloques || []).map(b => b.id + ' ' + b.min).join(' + ')} = ${x.minutos} min · lecciones ${nl} · frases ${nv} · ejercicios ${ne}`);
 }
 console.log(problems ? problems + ' PROBLEMAS' : 'contenido: todo bien');
 process.exit(problems ? 1 : 0);
