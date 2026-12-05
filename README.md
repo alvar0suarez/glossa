@@ -28,7 +28,7 @@ Todo vive en una sola app con un único estado: lecciones, tarjetas con repetici
 
 **Niveles.** El nivel 1 son las 8 semanas de cada curso. Los niveles 2 y 3 (`niveles[].temario` en `courses/<id>.js`) se abren al completar el 80 % del anterior, o antes con «Abrir ya». Claude prepara cada unidad cuando la necesitas (primero el plan, luego cada lección o lectura al abrirla) con tu clave; todo se valida antes de guardarse.
 
-**Plan express de Nochebuena (polaco).** `courses/pl-express.js` (`CONTENT.pl.express`): 20 lecciones cortas, una por día del 5 al 24 de diciembre (ids `plx-<día>`), con lo que se dice y se oye de verdad en Navidad: saludar, no entender, presentarte, la casa, la mesa, los deseos, el opłatek, la charla y una chuleta final; las frases solo para entender van marcadas `'entender'` y no se piden en «Dilo» ni «Ordena». Va encendido del 5 de diciembre a una semana después de Nochebuena salvo que se apague en Ajustes (`perfil.plan.off`); mientras va, Hoy enseña solo el polaco (día N de 20, retraso o adelanto, unos 35 minutos al día) y Aprender lo pone delante como «nivel 0». Una frase del plan que ya está en el curso es la misma tarjeta (mismo id), así que lo aprendido aquí sigue valiendo después.
+**Plan express de Nochebuena (polaco).** `courses/pl-express.js` (`CONTENT.pl.express`): 20 lecciones cortas, una por día del 5 al 24 de diciembre (ids `plx-<día>`), con lo que se dice y se oye de verdad en Navidad: saludar, no entender, presentarte, la casa, la mesa, los deseos, el opłatek, la charla y, el 24 (día del viaje: llega por la tarde, casi a la hora de cenar), una chuleta en el orden de la noche; las frases solo para entender van marcadas `'entender'` y no se piden en «Dilo» ni «Ordena». Va encendido del 5 de diciembre a una semana después de Nochebuena salvo que se apague en Ajustes (`perfil.plan.off`); mientras va, Hoy enseña solo el polaco (día N de 20, retraso o adelanto, unos 35 minutos al día) y Aprender lo pone delante como «nivel 0». Una frase del plan que ya está en el curso es la misma tarjeta (mismo id), así que lo aprendido aquí sigue valiendo después.
 
 **Cómo suena (polaco).** Debajo de cada frase polaca (lección, vocabulario, tarjetas, correcciones, audio para hablar, sesión con ella) va cómo suena escrita a la española, con la sílaba fuerte en mayúsculas: *Dobry wieczór* → «DO-bri VIE-chur» (`Core.plPron`: ensordecimiento y asimilación, nasales, acento en la penúltima con sus excepciones). Se quita en Ajustes › Voz.
 
@@ -118,8 +118,14 @@ El progreso se guarda en el dispositivo (IndexedDB). Ajustes › *Guardar copia*
 { formato: 'glossa-perfil', version: 1, app: 'Glossa', glossa: versión de la app, exportado: ISO,
   idiomas: { pl: 'Polaco', la: 'Latín', … },
   tramos: [{ idioma: 'pl', actividad: 'lec', inicio: ISO, fin: ISO, segundos: 840 }],   // los últimos 60 días
-  porDia: { pl: { 'AAAA-MM-DD': segundos } } }                                         // ídem
+  porDia: { pl: { 'AAAA-MM-DD': segundos } },                                          // ídem
+  resumen: { version: 1, calculado: ISO, unidad: 'lecciones', hechas, total, repasos, hoy,
+             siguiente: { id: 'plx-3', titulo: 'Día 3 · Presentarte…', donde: 'Polaco · Plan Nochebuena', ruta: '#leccion/plx-3' } },
+  plan: { id, idioma: 'Polaco', titulo, desde, hasta, minutos,                         // solo mientras dura el plan express
+          dias: [{ dia: 1, fecha: 'AAAA-MM-DD', id: 'plx-1', titulo, min: 15, hecha: 'AAAA-MM-DD' | null }] } }
 ```
+
+`resumen` es el «Te toca» de Kairós (su formato, en `docs/kairos2/formato-resumen.md` del repo de Kairós): lo mismo que el primer «Continuar» de Hoy; con el plan express, la lección del plan, y sin él, la siguiente del idioma que tienes delante. `plan` es el plan express con la fecha de cada día: Kairós pone en cada vez de tu rutina de polaco la lección de ese día. Los dos los calcula la app al subir (`resumenKairos`, `planKairos`) y la hora del resumen no cuenta para decidir si hay algo nuevo.
 
 **Para Claude (Ajustes › Tu repo privado).** Con el mismo token, Glossa sube también `perfil/aprendizaje.json`, para que Claude, en una sesión con ese repo, vea cómo vas de verdad y ajuste el plan (`Core.aprendizajePayload`; se apaga con «Subir también cómo voy»). Por idioma: lecciones hechas (con sus aciertos y su día del plan) y a medias, lecturas, cada tarjeta vista con su estado de repaso (vence, intervalo, facilidad, repeticiones, fallos), aciertos de 7 y 30 días por tipo de ejercicio y por día, cómo puntúas las tarjetas, los fallos con lo que contestaste, las correcciones de las conversaciones, los últimos 300 intentos, minutos por día y actividad, sesiones con ella y controles; además, el plan express (día, hechas, retraso) y unos pocos ajustes. Nunca sube claves, tokens ni conversaciones, y tu nombre, el de ella y los de su familia salen tachados (`Core.tacharNombres`: también declinados, *Anię*, *Marka*).
 

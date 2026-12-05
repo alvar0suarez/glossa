@@ -525,6 +525,14 @@ async def main():
                 check(any(l['id'] == 'plx-1' for l in pl.get('lecciones', {}).get('hechas', [])) and len(pl.get('intentos', [])) >= 5, f"aprendizaje.json: lecciones hechas e intentos ({len(pl.get('intentos', []))})")
                 bad = [w for w in ('ghp_prueba', 'sk-ant', 'Álvaro', 'Ania', 'Ewa', 'Marek') if w in raw]
                 check(not bad, 'aprendizaje.json: sin claves, sin token y con los nombres tachados' + (' (se cuela: ' + ', '.join(bad) + ')' if bad else ''))
+            ex = next((x for x in reversed(puts) if x['url'].endswith('expediente.json')), None)
+            if ex:
+                j = ex['json']; r = j.get('resumen') or {}; sg = r.get('siguiente') or {}; pd = (j.get('plan') or {}).get('dias') or []
+                check(r.get('version') == 1 and r.get('unidad') == 'lecciones' and r.get('hechas') == 1 and r.get('total') == 20 and r.get('hoy') == 1
+                      and sg.get('id') == 'plx-2' and sg.get('ruta') == '#leccion/plx-2' and sg.get('titulo', '').startswith('Día 2 · ')
+                      and sg.get('donde') == 'Polaco · Plan Nochebuena', 'expediente.json: el «Te toca» de Kairós (%s)' % json.dumps(sg, ensure_ascii=False))
+                check(len(pd) == 20 and pd[0]['fecha'] == '2026-12-05' and pd[0]['hecha'] == '2026-12-05' and pd[19]['fecha'] == '2026-12-24'
+                      and pd[19]['hecha'] is None and pd[19]['min'] == 10 and pd[17]['min'] == 15, 'expediente.json: el plan día a día, con su fecha y lo hecho')
             st = await xtext('.settings') if await xp.locator('.settings').count() else await xtext()
             check('Kairós: subido' in st and 'Claude: subido' in st, 'Ajustes: estado de los dos ficheros')
             await xp.locator('[data-set="pron"]').uncheck(); await xp.wait_for_timeout(200)

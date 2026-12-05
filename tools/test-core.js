@@ -113,6 +113,13 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
   eq(pay.idiomas.pl, 'Polaco', 'kairós: el nombre de cada idioma');
   eq(pay.formato + ' ' + pay.version, 'glossa-perfil 1', 'kairós: el formato que reconoce Kairós');
   eq(Object.keys(pay).sort().join(','), 'app,exportado,formato,glossa,idiomas,porDia,tramos,version', 'kairós: nada más (ni tarjetas, ni errores, ni conversaciones)');
+  const conPlan = C.kairosPayload({
+    tramos: r, ahoraMs: ahora, dias: 60,
+    resumen: { version: 1, calculado: '2026-12-05T10:00:00.000Z', unidad: 'lecciones', hechas: 2, total: 20, siguiente: { id: 'plx-3', titulo: 'Día 3 · Presentarte', donde: 'Polaco · Plan Nochebuena', ruta: '#leccion/plx-3' } },
+    plan: { id: 'pl-nochebuena', desde: '2026-12-05', hasta: '2026-12-24', dias: [{ dia: 1, fecha: '2026-12-05', id: 'plx-1', titulo: 'Saludar', min: 15, hecha: '2026-12-05' }] }
+  });
+  eq(conPlan.resumen.siguiente.ruta + ' ' + conPlan.plan.dias[0].fecha, '#leccion/plx-3 2026-12-05', 'kairós: el resumen («Te toca») y el plan día a día van tal cual');
+  eq('resumen' in pay || 'plan' in pay, false, 'kairós: sin resumen ni plan no se inventa nada');
   eq(Buffer.from(C.base64Utf8('Dzień dobry · ἀρετή'), 'base64').toString('utf8'), 'Dzień dobry · ἀρετή', 'kairós: base64 en UTF-8');
 }
 // polaco: cómo suena, con letras españolas (sílabas con guiones, la fuerte en mayúsculas)

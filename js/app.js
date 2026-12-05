@@ -400,13 +400,40 @@
   }
 
   // ---------------- Para Kairós ----------------
-  // Lo que se sube (Core.kairosPayload: los ratos y los segundos de cada día, nada más) y su huella: si no ha
-  // cambiado nada desde la última vez, no se sube. `forzar`: el botón «Subir ahora».
+  // Lo que se sube (Core.kairosPayload): los ratos y los segundos de cada día; el resumen que Kairós enseña como
+  // «Te toca» (su formato, en docs/kairos2/formato-resumen.md del repo de Kairós) y, mientras dura, el plan exprés
+  // día a día. Y su huella: si no ha cambiado nada desde la última vez, no se sube. `forzar`: «Subir ahora».
   const KA = window.Kairos;
+  // «Te toca» en Kairós es lo mismo que el primer «Continuar» de Hoy: con el plan exprés, su lección (y nada si ya
+  // las hiciste todas); sin él, la siguiente del idioma que tienes delante.
+  function resumenKairos() {
+    const xp = planOn('pl');
+    const c = xp ? 'pl' : enCurso(ui.course) ? ui.course : (ACTIVE.find(co => enCurso(co.id)) || {}).id;
+    if (!c) return null;
+    const lec = L(c).lec, hoyS = todayStr(), ls = allLessons(c).filter(l => (xp ? l.nv === 0 : l.nv !== 0) && !l.pend);
+    const sig = xp ? ls.find(l => !lec[l.id]) || null : nextLesson(c);
+    const donde = courseOf(c).nombre + (sig && sig.nv === 0 ? ' · ' + XP(c).titulo : '');
+    return {
+      version: 1, calculado: new Date().toISOString(), unidad: 'lecciones',
+      hechas: ls.filter(l => lec[l.id]).length, total: ls.length,
+      siguiente: sig ? { id: sig.id, titulo: sig.nv === 0 ? `Día ${sig.dia} · ${sig.titulo}` : sig.titulo, donde, ruta: '#leccion/' + encodeURIComponent(sig.id) } : null,
+      repasos: cardCounts(c).due, hoy: ls.filter(l => lec[l.id] === hoyS).length
+    };
+  }
+  // El plan exprés con la fecha de cada día: Kairós pone en cada vez de tu rutina de polaco la lección de ese día.
+  function planKairos() {
+    const x = XP('pl');
+    if (!x || !planOn('pl')) return null;
+    const lec = L('pl').lec;
+    return {
+      id: x.id, idioma: courseOf('pl').nombre, titulo: x.titulo, desde: x.desde, hasta: x.hasta, minutos: x.minutos,
+      dias: allLessons('pl').filter(l => l.nv === 0).map(l => ({ dia: l.dia, fecha: K.dayStr(planFecha('pl', l.dia)), id: l.id, titulo: l.titulo, min: l.min, hecha: lec[l.id] || null }))
+    };
+  }
   function payloadKairos() {
     const porCurso = {}, nombres = {};
     for (const co of ACTIVE) { porCurso[co.id] = L(co.id).min; nombres[co.id] = co.nombre; }
-    return K.kairosPayload({ tramos: ST.doc('ratos').t, porCurso, nombres, ahoraMs: Date.now(), dias: 60, version: VERSION });
+    return K.kairosPayload({ tramos: ST.doc('ratos').t, porCurso, nombres, ahoraMs: Date.now(), dias: 60, version: VERSION, resumen: resumenKairos(), plan: planKairos() });
   }
   // Para Claude: cómo vas (perfil/aprendizaje.json, Core.aprendizajePayload). Solo lo que sirve para ver cómo
   // aprendes: ni claves, ni tokens, ni tu nombre o el de ella, ni las conversaciones.
@@ -440,7 +467,8 @@
   function publicarKairos(forzar) {
     if (!KA || !KA.listo()) return Promise.resolve(false);
     const pay = payloadKairos();
-    const huella = K.hash(JSON.stringify([pay.tramos, pay.porDia]));
+    // El resumen lleva la hora a la que se calculó: esa no cuenta para saber si algo cambió.
+    const huella = K.hash(JSON.stringify([pay.tramos, pay.porDia, pay.resumen ? Object.assign({}, pay.resumen, { calculado: '' }) : null, pay.plan || null]));
     const uno = KA.publicar(pay, huella, forzar);
     let dos = Promise.resolve(false);
     if (P().ajustes.compartir !== false) {
@@ -780,7 +808,7 @@
   function hoyExpress(c) {
     const x = XP(c), pe = planEstado(c), dd = K.dayNum(x.hasta) - today(), wk = xWeekOf(c, pe.dia), cc = cardCounts(c), goal = x.minutos, done = minutes(c);
     let h = `<section class="hoy-col xp" data-course="${c}"><div class="hero"><p class="eyebrow">Polaco · ${esc(x.titulo)} · día ${pe.dia} de ${x.dias}</p><h2 class="hero-title">${esc(wk.titulo)}</h2>`;
-    h += `<p class="sub">${dd > 0 ? `Faltan <strong>${dd} ${dd === 1 ? 'día' : 'días'}</strong> para Nochebuena con la familia de ${esc(ella())}.` : dd === 0 ? '<strong>Hoy es Nochebuena.</strong> Wesołych Świąt!' : 'Pasada la Nochebuena: repasa lo que usaste y, cuando quieras, vuelve al curso.'}</p>`;
+    h += `<p class="sub">${dd > 0 ? `Faltan <strong>${dd} ${dd === 1 ? 'día' : 'días'}</strong> para Nochebuena con la familia de ${esc(ella())}.` : dd === 0 ? '<strong>Hoy es Nochebuena.</strong> En el viaje, la chuleta del día 20 y escuchar y repetir; al llegar, a disfrutar. Wesołych Świąt!' : 'Pasada la Nochebuena: repasa lo que usaste y, cuando quieras, vuelve al curso.'}</p>`;
     h += `<div class="meter"><div class="meter-top"><span>Hoy</span><span class="num">${done} / ${goal} min</span></div><div class="bar" role="progressbar" aria-label="Minutos de hoy" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(done, goal)}"><i style="width:${Math.min(100, pct(done, goal))}%"></i></div></div>`;
     h += `<div class="xp-steps" aria-label="Lecciones del plan: ${pe.done} de ${pe.total}">${allLessons(c).filter(l => l.nv === 0).map(l => `<i class="${L(c).lec[l.id] ? 'ok' : l.dia === pe.dia ? 'now' : l.dia < pe.dia ? 'late' : ''}" title="Día ${l.dia}"></i>`).join('')}</div></div>`;
     if (!(P().plan && P().plan.visto)) {

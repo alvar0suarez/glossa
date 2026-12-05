@@ -1,5 +1,6 @@
 // Glossa · polaco · plan express de Nochebuena: 20 días, unos 35 minutos al día, solo lo que vas a usar.
-// Del 5 al 24 de diciembre. Cada día, una lección de 15 minutos con 5-10 frases; debajo de cada frase, cómo
+// Del 5 al 24 de diciembre (llega el 24 por la tarde, justo para la cena: el día 20 es la chuleta del viaje). Cada
+// día, una lección de 15 minutos con 5-10 frases; debajo de cada frase, cómo
 // suena con letras españolas (Core.plPron). Casi todas las frases son las mismas del curso de 8 semanas, con su
 // misma tarjeta: lo que aprendes aquí sigue valiendo después. Vocabulario: [polaco, español] o
 // [polaco, español, 'entender'] para lo que basta con entender (lo que te dirán): esas no salen en «Dilo» ni en «Ordena».
@@ -642,8 +643,8 @@ window.CONTENT.pl.express = {
           ]
         },
         {
-          id: 'plx-18', dia: 18, titulo: 'En casa: ayudar, el baño y a dormir', min: 10,
-          intro: 'Ya estás allí (o casi). Lección corta: ofrecerte a ayudar (queda muy bien), preguntar por el baño, decir que tienes frío y retirarte a dormir.',
+          id: 'plx-18', dia: 18, titulo: 'En casa: ayudar, el baño y a dormir', min: 15,
+          intro: 'Para los días en su casa, del 24 al 27: ofrecerte a ayudar (queda muy bien), preguntar por el baño, decir que tienes frío y retirarte a dormir. Son frases cortas: dilas en voz alta hasta que te salgan sin pensar.',
           bloques: [
             { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
               ['Czy mogę pomóc?', '¿Puedo ayudar?'],
@@ -677,8 +678,8 @@ window.CONTENT.pl.express = {
           ]
         },
         {
-          id: 'plx-19', dia: 19, titulo: 'Los regalos', min: 10,
-          intro: 'En Polonia los regalos se abren en Nochebuena, después de cenar, debajo del árbol. Para dar, para recibir y para agradecer.',
+          id: 'plx-19', dia: 19, titulo: 'Los regalos', min: 15,
+          intro: 'En Polonia los regalos se abren en Nochebuena, después de cenar, debajo del árbol: la misma noche que llegas. Para dar, para recibir y para agradecer. Es tu último día en casa: deja los regalos preparados y, si podéis, haced una sesión con ella.',
           bloques: [
             { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
               ['To dla ciebie.', 'Esto es para ti.'],
@@ -713,8 +714,8 @@ window.CONTENT.pl.express = {
           ]
         },
         {
-          id: 'plx-20', dia: 20, titulo: 'Nochebuena: tu chuleta de la noche', min: 10,
-          intro: 'Hoy es el día. Cinco frases nuevas para dar las gracias de corazón y, abajo, tu chuleta con lo esencial de la noche: repásala en voz alta una vez antes de cenar. Wesołych Świąt!',
+          id: 'plx-20', dia: 20, titulo: 'Nochebuena: tu chuleta para el viaje', min: 10,
+          intro: 'Hoy viajas y llegas por la tarde, casi a la hora de cenar: la noche empieza nada más entrar. Para el camino, cinco frases para dar las gracias de corazón y, abajo, tu chuleta en el orden en que va a pasar. Repásala una vez en el viaje y otra justo antes de llegar, aunque sea en voz baja. Wesołych Świąt!',
           bloques: [
             { t: 'tabla', cab: ['Polaco', 'Español'], audio: [0], filas: [
               ['Bardzo się cieszę, że tu jestem.', 'Me alegro mucho de estar aquí.'],
@@ -722,10 +723,12 @@ window.CONTENT.pl.express = {
               ['Dziękuję za gościnę, było wspaniale.', 'Gracias por la hospitalidad, ha sido estupendo.'],
               ['Do zobaczenia!', '¡Nos vemos!'],
               ['Zapraszam do Madrytu!', '¡Os invito a Madrid!']] },
-            { t: 'p', x: '**La chuleta de la noche**, en orden:' },
+            { t: 'p', x: '**La chuleta de la noche**, en el orden en que va a pasar: llegar, el opłatek, la cena, los regalos.' },
             { t: 'ej', items: [
               ['Dzień dobry. Dziękuję za zaproszenie.', 'Al llegar (si ya es muy tarde, Dobry wieczór).'],
               ['Wesołych Świąt!', 'A cada uno, al saludar.'],
+              ['Proszę, to dla Pani.', 'Con el regalo o las flores, a la madre (al padre, dla Pana).'],
+              ['Dobrze, dziękuję. Jestem trochę zmęczony.', 'Cuando te pregunten por el viaje (Jak minęła podróż?).'],
               ['Życzę Pani zdrowia i szczęścia.', 'Con el opłatek, a la madre o la abuela.'],
               ['Życzę Panu zdrowia i szczęścia.', 'Con el opłatek, al padre o el abuelo.'],
               ['Życzę ci wszystkiego najlepszego.', 'Con el opłatek, a sus hermanos (y a ella).'],
@@ -737,6 +740,8 @@ window.CONTENT.pl.express = {
               ['Zdrowie gospodarzy!', 'Al brindar, si se brinda (en Wigilia muchos no beben).'],
               ['Przepraszam, wolniej, proszę.', 'Cuando te pierdes.'],
               ['Czy mogę pomóc?', 'Al recoger.'],
+              ['To tylko drobiazg.', 'Al dar tus regalos, debajo del árbol.'],
+              ['Dziękuję za prezent! Bardzo mi się podoba!', 'Al abrir el tuyo, delante de todos.'],
               ['Dziękuję za wszystko.', 'Al final de la noche.']] }
           ],
           vocab: [

@@ -431,7 +431,7 @@
       }
     }
     // `formato` y `exportado`, como los perfiles de las demás apps que lee Kairós (`hechoEstudio.ts` en Kairós).
-    return {
+    const out = {
       formato: 'glossa-perfil', version: 1, app: 'Glossa', glossa: o.version || '', exportado: new Date(ahoraMs).toISOString(),
       idiomas: Object.assign({}, o.nombres || {}),
       tramos: (o.tramos || []).filter(t => t.f >= corte).map(t => ({
@@ -439,6 +439,11 @@
       })),
       porDia
     };
+    // El «Te toca» de Kairós (su `formato-resumen.md`, versión 1) y el plan exprés con la fecha de cada día: los
+    // calcula la app y aquí solo se pegan. Sin ellos, el perfil vale igual.
+    if (o.resumen) out.resumen = o.resumen;
+    if (o.plan) out.plan = o.plan;
+    return out;
   }
   // Base64 de un texto en UTF-8 (la API de GitHub lo pide así): btoa a pelo revienta con «ł» o «ἀ».
   function base64Utf8(texto) {
