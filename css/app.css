@@ -568,5 +568,10 @@ html.zoomed body { overflow-x: clip; }
 .xp-steps i.ok { background: var(--accent); }
 .xp-steps i.now { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
 .xp-steps i.late { background: color-mix(in srgb, var(--mid) 55%, var(--line)); }
+.xp-bh { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 22px 0 8px; }
+.xp-bh .num { display: inline-flex; align-items: center; gap: 4px; text-transform: none; letter-spacing: 0; font-size: .85rem; }
+.xp-bh.done .num { color: var(--good); }
+.xp-bh svg { width: 16px; height: 16px; }
+.xp-bh + .tasks + .hint { margin-top: 8px; }
 .xp-intro { border-left: 4px solid var(--accent); }
 .xp-intro p { margin: 0 0 8px; }

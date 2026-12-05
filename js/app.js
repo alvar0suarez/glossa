@@ -176,7 +176,8 @@
     const x = XP('pl');
     if (!x) return null;
     const pe = planEstado('pl');
-    return { id: x.id, activo: planOn('pl'), apagado: !!(P().plan && P().plan.off), desde: x.desde, hasta: x.hasta, dia: pe.dia, de: x.dias, minutos: x.minutos, hechas: pe.done, total: pe.total, atraso: pe.atraso, adelanto: pe.adelanto, siguiente: pe.sig ? { id: pe.sig.id, dia: pe.sig.dia, titulo: pe.sig.titulo } : null };
+    return { id: x.id, activo: planOn('pl'), apagado: !!(P().plan && P().plan.off), desde: x.desde, hasta: x.hasta, dia: pe.dia, de: x.dias, minutos: x.minutos, hechas: pe.done, total: pe.total, atraso: pe.atraso, adelanto: pe.adelanto, siguiente: pe.sig ? { id: pe.sig.id, dia: pe.sig.dia, titulo: pe.sig.titulo } : null,
+      bloques: (x.bloques || []).map(b => ({ id: b.id, min: b.min, hoy: minutes('pl', b.act) })) };
   }
   // Una frase del plan que ya está en el curso es la MISMA tarjeta (mismo id): no se repasa dos veces.
   const CANON = {};
@@ -420,14 +421,32 @@
       repasos: cardCounts(c).due, hoy: ls.filter(l => lec[l.id] === hoyS).length
     };
   }
-  // El plan exprés con la fecha de cada día: Kairós pone en cada vez de tu rutina de polaco la lección de ese día.
+  // El plan exprés con la fecha de cada día: Kairós pone en cada vez de tu rutina de polaco la lección de ese día y,
+  // con `bloques`, cada rato (mañana, durante el día, noche) en la suya, con lo que toca, los minutos que llevas
+  // (`hecho`, de las actividades del rato) y `listo` cuando llegas a los suyos. El día 20, por la noche, la cena.
+  function queBloque(c, b, l, ultimo, ia) {
+    if (b.id === 'manana') return `Día ${l.dia}: ${l.titulo} (lección de ${l.min} min) y tarjetas`;
+    if (b.id === 'dia') return ultimo ? 'En el viaje: escuchar y repetir la chuleta' : 'Escuchar y repetir 10 min y escucha nativa 10 min';
+    const wk = xWeekOf(c, l.dia);
+    return ia ? `${escenaDe(c, wk.escena)}: conversación 20 min y repite y grábate 10 min` : 'Repite y grábate: las frases de estos días y el reto de la semana';
+  }
   function planKairos() {
     const x = XP('pl');
     if (!x || !planOn('pl')) return null;
-    const lec = L('pl').lec;
+    const lec = L('pl').lec, hoy = today(), ia = aiReady();
     return {
       id: x.id, idioma: courseOf('pl').nombre, titulo: x.titulo, desde: x.desde, hasta: x.hasta, minutos: x.minutos,
-      dias: allLessons('pl').filter(l => l.nv === 0).map(l => ({ dia: l.dia, fecha: K.dayStr(planFecha('pl', l.dia)), id: l.id, titulo: l.titulo, min: l.min, hecha: lec[l.id] || null }))
+      bloques: (x.bloques || []).map(b => ({ id: b.id, titulo: b.titulo, que: b.que, min: b.min, listo: b.listo })),
+      dias: allLessons('pl').filter(l => l.nv === 0).map(l => {
+        const f = planFecha('pl', l.dia), fecha = K.dayStr(f), ultimo = l.dia >= x.dias;
+        return {
+          dia: l.dia, fecha, id: l.id, titulo: l.titulo, min: l.min, hecha: lec[l.id] || null,
+          bloques: (x.bloques || []).filter(b => !(ultimo && b.id === 'noche')).map(b => {
+            const hecho = f <= hoy ? minutes('pl', b.act, fecha) : 0;
+            return { id: b.id, que: queBloque('pl', b, l, ultimo, ia), min: b.min, hecho, listo: hecho >= b.listo };
+          })
+        };
+      })
     };
   }
   function payloadKairos() {
@@ -629,6 +648,7 @@
     ui.param = r.param; ui.word = null; ui.sheet = null;
     if ((ui.view === 'leccion' || ui.view === 'lectura') && ui.param) { const c = courseOfItem(splitParam(ui.param)[0]); if (c) setCourse(c); }
     if (ui.view === 'pareja' && ui.course !== 'pl') setCourse('pl');
+    if (ui.view === 'chat' && ui.param) { const st = chatState(ui.course); if (!st.turns.length && !st.busy && (ESCENAS[ui.course] || []).some(e => e[0] === ui.param)) { st.esc = ui.param; st.review = null; st.err = ''; } }
     const a = ACT_OF[ui.view];
     if (a) setAct(a); else { commitAct(); ACT.kind = null; }
     const y = pop === true ? navState().y : 0;
@@ -803,8 +823,11 @@
     const last = K.dayNum(p.ultima);
     return { due: td - last >= 2, hoy: last === td, next: last + 2 };
   }
-  // Hoy con el plan express: el día N de 20, la lección del día y 35 minutos en total.
-  const XTAREAS = [['lec', 'Lección del día', 15, 'leccion'], ['rep', 'Tarjetas', 10, 'repasar'], ['aud', 'Escuchar y repetir', 10, 'drill']];
+  // Hoy con el plan express: el día N de 20 y sus tres ratos (por la mañana, durante el día y por la noche), cada
+  // uno con sus tareas y sus minutos (`bloques` en courses/pl-express.js). Por la noche, sin clave de Claude, los
+  // 30 minutos son de «Repite y grábate»; la sesión con ella, cuando podáis, cuenta como hablar.
+  const xTareas = b => (b.id === 'noche' && !aiReady() ? [['hab', 'Repite y grábate', b.min, 'grabar']] : b.tareas);
+  const escenaDe = (c, id) => ((ESCENAS[c] || []).find(e => e[0] === id) || [id, ''])[1];
   function hoyExpress(c) {
     const x = XP(c), pe = planEstado(c), dd = K.dayNum(x.hasta) - today(), wk = xWeekOf(c, pe.dia), cc = cardCounts(c), goal = x.minutos, done = minutes(c);
     let h = `<section class="hoy-col xp" data-course="${c}"><div class="hero"><p class="eyebrow">Polaco · ${esc(x.titulo)} · día ${pe.dia} de ${x.dias}</p><h2 class="hero-title">${esc(wk.titulo)}</h2>`;
@@ -812,28 +835,35 @@
     h += `<div class="meter"><div class="meter-top"><span>Hoy</span><span class="num">${done} / ${goal} min</span></div><div class="bar" role="progressbar" aria-label="Minutos de hoy" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(done, goal)}"><i style="width:${Math.min(100, pct(done, goal))}%"></i></div></div>`;
     h += `<div class="xp-steps" aria-label="Lecciones del plan: ${pe.done} de ${pe.total}">${allLessons(c).filter(l => l.nv === 0).map(l => `<i class="${L(c).lec[l.id] ? 'ok' : l.dia === pe.dia ? 'now' : l.dia < pe.dia ? 'late' : ''}" title="Día ${l.dia}"></i>`).join('')}</div></div>`;
     if (!(P().plan && P().plan.visto)) {
-      h += `<div class="card xp-intro"><p><strong>Tu plan hasta Nochebuena.</strong> 20 días, unos 35 minutos al día, solo polaco: cada día una lección de 15 minutos con 5 a 10 frases que vas a decir u oír de verdad, con cómo suenan escritas a la española (la sílaba en MAYÚSCULAS es la fuerte). Después, 10 minutos de tarjetas y 10 de escuchar y repetir.</p><p class="muted small">Mientras dure, Hoy solo te pone polaco; latín, griego e italiano siguen donde los dejaste. Se apaga en Ajustes.</p><div class="row-btns"><button class="btn primary" data-act="plan-ok"${pe.sig ? ` data-id="${esc(pe.sig.id)}"` : ''}>Empezar el día ${pe.sig ? pe.sig.dia : pe.dia}${I.next}</button><button class="btn ghost" data-act="plan-ok" data-quedar="1">Entendido</button></div></div>`;
+      h += `<div class="card xp-intro"><p><strong>Tu plan hasta Nochebuena.</strong> 20 días, una hora y cuarto al día en tres ratos, solo polaco. Por la mañana, una lección de 15 minutos con 5 a 10 frases que vas a decir u oír de verdad, con cómo suenan escritas a la española (la sílaba en MAYÚSCULAS es la fuerte), y 10 de tarjetas. Durante el día, 20 minutos de escuchar. Por la noche, 30 de hablar.</p><p class="muted small">Mientras dure, Hoy solo te pone polaco; latín, griego e italiano siguen donde los dejaste. Se apaga en Ajustes.</p><div class="row-btns"><button class="btn primary" data-act="plan-ok"${pe.sig ? ` data-id="${esc(pe.sig.id)}"` : ''}>Empezar el día ${pe.sig ? pe.sig.dia : pe.dia}${I.next}</button><button class="btn ghost" data-act="plan-ok" data-quedar="1">Entendido</button></div></div>`;
     }
     if (pe.done >= pe.total) h += `<p class="banner">¡Plan terminado! Sigue con las tarjetas y el audio para que no se te olvide, y repasa la chuleta del día 20 antes de la cena.</p>`;
     else if (pe.atraso >= 2) h += `<p class="banner">Vas ${pe.atraso} lecciones por detrás. Haz dos al día (son de 15 minutos) hasta ponerte al día; si vas justo, las de repaso (días 7 y 14) se pueden saltar.</p>`;
     else if (pe.atraso === 1) h += `<p class="hint">Te quedó una lección pendiente: hoy haz dos si puedes.</p>`;
     else if (pe.adelanto > 0) h += `<p class="hint">Vas ${pe.adelanto} ${pe.adelanto === 1 ? 'lección' : 'lecciones'} por delante: usa el tiempo de más en tarjetas y en hablar.</p>`;
-    const sig = pe.sig, lecHoy = pe.hoyHechas > 0;
+    const sig = pe.sig, lecHoy = pe.hoyHechas > 0, ia = aiReady();
     const sub = {
       lec: !sig ? 'Plan terminado: repasa la chuleta del día 20' : lecHoy && !pe.atraso ? `Hecha. Si te sobra tiempo, adelanta el día ${sig.dia}: ${sig.titulo}` : `Día ${sig.dia}: ${sig.titulo} · ${sig.vocab.length ? sig.vocab.length + ' frases' : 'repaso'}`,
       rep: cc.due + cc.fresh ? `${cc.due + cc.fresh} para hoy` : (cc.total ? 'Al día. Si te sobra tiempo, ejercicios variados' : 'Las frases de cada lección pasan aquí'),
-      aud: silent() ? 'Necesita sonido: déjalo para cuando puedas' : 'Las frases del plan: las oyes, las dices; sin mirar la pantalla'
+      aud: silent() ? 'Necesita sonido: déjalo para cuando puedas' : 'Las frases del plan: las oyes y las dices, sin mirar. Vale andando o en el coche',
+      esc: 'Vídeos o pódcast de nativos; al volver, apunta el tiempo',
+      con: `${escenaDe(c, wk.escena)}, con Claude y por voz; al final te corrige`,
+      hab: ia ? 'Las frases de estos días y el reto de la semana: dilas, grábate y compara' : 'Las frases de estos días y el reto de la semana. Con tu clave de Claude (Ajustes), 20 de estos minutos serán una conversación'
     };
-    h += '<ol class="tasks">';
-    for (const [k, name, m, view] of XTAREAS) {
-      const got = minutes(c, k), p = k === 'lec' && lecHoy && !pe.atraso ? 100 : Math.min(100, pct(got, m));
-      const goView = view === 'leccion' && !sig ? 'aprender' : view;
-      h += `<li class="task${p >= 100 ? ' done' : ''}"><button class="task-go" data-go="${goView}" data-param="${esc(goView === 'leccion' && sig ? sig.id : '')}" data-course-go="${c}"${k === 'lec' ? ' id="main-act"' : ''}><span class="task-main"><strong>${esc(name)}</strong><span class="muted">${esc(sub[k])}</span></span><span class="task-min num">${p >= 100 ? I.check : ''}${got}/${m} min</span></button><div class="bar thin"><i style="width:${p}%"></i></div></li>`;
-    }
     const par = parEstado(), gotP = minutes('pl', 'par');
-    if (par.hoy || par.due) h += `<li class="task par${par.hoy ? ' done' : ''}"><button class="task-go" data-go="pareja" data-course-go="pl"><span class="task-main"><strong>Con ${esc(ella())}</strong><span class="muted">${par.hoy ? 'Hecha hoy' : 'Toca hoy, si podéis: 15 minutos, aparte de los 35'}</span></span><span class="task-min num">${par.hoy ? I.check : ''}${gotP}/15 min</span></button></li>`;
-    h += '</ol>';
-    if (!par.hoy && !par.due) h += `<p class="hint">Próxima sesión con ${esc(ella())}: ${esc(K.dayLabel(par.next, today()))}.</p>`;
+    for (const b of x.bloques) {
+      if (dd === 0 && b.id === 'noche') { h += `<h3 class="xp-bh">${esc(b.titulo)}</h3><p class="hint">Esta noche, la cena de verdad: lo que has practicado, en la mesa.</p>`; continue; }
+      const gotB = minutes(c, b.act), okB = gotB >= b.listo;
+      h += `<h3 class="xp-bh${okB ? ' done' : ''}"><span>${esc(b.titulo)} · ${esc(b.que)}</span><span class="num">${okB ? I.check : ''}${gotB}/${b.min} min</span></h3><ol class="tasks">`;
+      for (const [k, name, m, view] of xTareas(b)) {
+        const got = minutes(c, k), p = k === 'lec' && lecHoy && !pe.atraso ? 100 : Math.min(100, pct(got, m));
+        const goView = view === 'leccion' && !sig ? 'aprender' : view, param = goView === 'leccion' && sig ? sig.id : goView === 'chat' ? wk.escena : '';
+        h += `<li class="task${p >= 100 ? ' done' : ''}"><button class="task-go" data-go="${goView}" data-param="${esc(param || '')}" data-course-go="${c}"${k === 'lec' ? ' id="main-act"' : ''}><span class="task-main"><strong>${esc(name)}</strong><span class="muted">${esc(sub[k])}</span></span><span class="task-min num">${p >= 100 ? I.check : ''}${got}/${m} min</span></button><div class="bar thin"><i style="width:${p}%"></i></div></li>`;
+      }
+      if (b.id === 'noche' && (par.hoy || par.due)) h += `<li class="task par${par.hoy ? ' done' : ''}"><button class="task-go" data-go="pareja" data-course-go="pl"><span class="task-main"><strong>Con ${esc(ella())}</strong><span class="muted">${par.hoy ? 'Hecha hoy' : 'Si podéis: 15 minutos con ella cuentan como hablar'}</span></span><span class="task-min num">${par.hoy ? I.check : ''}${gotP}/15 min</span></button></li>`;
+      h += '</ol>';
+      if (b.id === 'noche' && ia && wk.hablar) h += `<p class="hint">${esc(wk.hablar)}</p>`;
+    }
     h += `<p class="hint">Esta semana: ${esc(wk.meta)}</p>`;
     return h + '</section>';
   }
@@ -1742,7 +1772,7 @@
     let h = `<h1 class="page">Hablar ${esc(lower(c))}</h1><div class="menu">`;
     h += `<button class="card menu-item" data-go="drill"><strong>Audio para hablar</strong><span class="muted">${courseOf(c).oido ? `Oyes la frase en español, la dices en ${esc(lower(c))}${hear ? ', la app te escucha' : ''} y oyes cómo se dice. Sin mirar la pantalla.` : 'Oyes la frase, piensas qué significa y oyes la traducción.'}</span></button>`;
     h += `<button class="card menu-item" data-go="grabar"><strong>Repite y grábate</strong><span class="muted">Escucha el modelo, grábate${hear ? ' y comprueba tu pronunciación' : ' y compárate'}.</span></button>`;
-    h += `<button class="card menu-item" data-go="chat"><strong>Conversación con Claude</strong><span class="muted">${c === 'pl' ? 'Charla, conoce a sus padres o ensaya la cena de Nochebuena.' : c === 'la' ? 'Una clase de lógica en latín o un comentario de tu lectura.' : c === 'it' ? 'Una reunión, una llamada o la pausa del café.' : 'Una charla sencilla sobre filosofía.'}${hear ? ' También manos libres.' : ''} Corrección al final.</span></button>`;
+    h += `<button class="card menu-item" data-go="chat"><strong>Conversación con Claude</strong><span class="muted">${c === 'pl' ? 'Charla, conoce a sus padres, ensaya la cena de Nochebuena o el opłatek.' : c === 'la' ? 'Una clase de lógica en latín o un comentario de tu lectura.' : c === 'it' ? 'Una reunión, una llamada o la pausa del café.' : 'Una charla sencilla sobre filosofía.'}${hear ? ' También manos libres.' : ''} Corrección al final.</span></button>`;
     if (c === 'pl') h += `<button class="card menu-item" data-go="pareja"><strong>${I.heart} Sesión con ${esc(ella())}</strong><span class="muted">15 minutos cada 2 o 3 días. La app te prepara qué practicar con ella.</span></button>`;
     if ((courseOf(c).escucha || []).length) h += `<button class="card menu-item" data-go="escucha"><strong>Escucha nativa</strong><span class="muted">Vídeos y pódcast de nativos. Apunta aquí el tiempo.</span></button>`;
     return h + '</div>';
@@ -1824,6 +1854,17 @@
   // Repite y grábate
   function grabarItems(c) {
     const out = [];
+    if (planOn(c)) {
+      // Con el plan exprés: el reto de la semana y las frases que tienes que decir (no las de solo entender) de las
+      // lecciones hechas, de la última a la primera; si aún hay pocas, las de la lección siguiente.
+      const seen = new Set(), push = (t, es) => { const k = K.normSentence(t); if (t && !seen.has(k)) { seen.add(k); out.push({ t, es }); } };
+      const pj = xWeekOf(c, planDia(c)).pareja || {}, lec = L(c).lec;
+      if (pj.reto) push(pj.reto[0], pj.reto[1]);
+      const ls = allLessons(c).filter(l => l.nv === 0 && lec[l.id]).sort((a, b) => (lec[a.id] < lec[b.id] ? 1 : lec[a.id] > lec[b.id] ? -1 : b.dia - a.dia));
+      ls.forEach(l => l.vocab.forEach(v => { if (v[2] !== 'entender') push(v[0], v[1]); }));
+      if (out.length < 8) { const nx = planEstado(c).sig; if (nx) nx.vocab.forEach(v => { if (v[2] !== 'entender') push(v[0], v[1]); }); }
+      if (out.length) return out;
+    }
     for (const l of allLessons(c)) for (const b of l.bloques || []) if (b.t === 'ej') b.items.forEach(it => out.push({ t: it[0], es: it[1] }));
     return out.length ? out : [{ t: '', es: '' }];
   }
@@ -1849,10 +1890,11 @@
   }
   // Escucha nativa
   function vEscucha() {
-    const c = ui.course, links = courseOf(c).escucha || [];
+    const c = ui.course, links = courseOf(c).escucha || [], wk = planOn(c) ? xWeekOf(c, planDia(c)) : null;
     return `${backBtn('hablar', 'Hablar')}<h1 class="page">Escucha nativa</h1><p>Lo único que la app no puede darte: gente de verdad hablando. Escucha, y al volver apunta el tiempo.</p>
+      ${wk && wk.escucha ? `<aside class="note"><strong>Esta semana:</strong> ${esc(wk.escucha)}</aside>` : ''}
       ${links.length ? `<ul class="links">${links.map(l => `<li><a href="${esc(l[0])}" target="_blank" rel="noopener">${esc(l[1])}</a><span class="muted">${esc(l[2])}</span></li>`).join('')}</ul>` : '<p class="muted">Para este idioma aún no hay enlaces guardados.</p>'}
-      <div class="card"><p>Hoy llevas <strong class="num">${minutes(c, 'esc')} min</strong> de escucha nativa.</p><div class="row-btns"><button class="btn" data-act="log-esc" data-m="15">+15 min</button><button class="btn" data-act="log-esc" data-m="30">+30 min</button><button class="btn ghost" data-act="log-esc" data-m="-15">−15 min</button></div></div>`;
+      <div class="card"><p>Hoy llevas <strong class="num">${minutes(c, 'esc')} min</strong> de escucha nativa.</p><div class="row-btns"><button class="btn" data-act="log-esc" data-m="10">+10 min</button><button class="btn" data-act="log-esc" data-m="20">+20 min</button><button class="btn ghost" data-act="log-esc" data-m="-10">−10 min</button></div></div>`;
   }
   // Sesión con ella
   function vPareja() {
@@ -1879,13 +1921,15 @@
 
   // ---------------- Conversación con Claude ----------------
   const ESCENAS = {
-    pl: [['libre', 'Charla libre'], ['padres', 'Conocer a sus padres'], ['mesa', 'Cena de Nochebuena']],
+    pl: [['libre', 'Charla libre'], ['padres', 'Conocer a sus padres'], ['mesa', 'Cena de Nochebuena'], ['fiestas', 'El opłatek y la charla']],
     la: [['logica', 'Clase de lógica'], ['texto', 'Comenta tu lectura'], ['libre', 'Charla libre']],
     it: [['libre', 'Charla libre'], ['reunion', 'Una reunión'], ['cafe', 'Pausa del café']],
     grc: [['filosofia', 'Charla filosófica'], ['texto', 'Comenta tu lectura']]
   };
   const CH = {};
-  function chatState(c) { if (!CH[c]) CH[c] = { esc: (ESCENAS[c] || [['libre', 'Charla libre']])[0][0], turns: [], busy: false, ctl: null, review: null, err: '', listening: false }; return CH[c]; }
+  // Con el plan exprés, la escena de su semana (`escena` en courses/pl-express.js)
+  const escenaPlan = c => { const sc = planOn(c) && xWeekOf(c, planDia(c)).escena; return sc && (ESCENAS[c] || []).some(e => e[0] === sc) ? sc : null; };
+  function chatState(c) { if (!CH[c]) CH[c] = { esc: escenaPlan(c) || (ESCENAS[c] || [['libre', 'Charla libre']])[0][0], turns: [], busy: false, ctl: null, review: null, err: '', listening: false }; return CH[c]; }
   function chatRules(c, sc) {
     const w = curWeek(c), words = knownWords(c, 150).join(', '), prog = (C(c).programa || [])[w - 1] || '';
     const yo = P().nombre ? ` El alumno se llama ${P().nombre}.` : '';
@@ -1895,6 +1939,7 @@
       const novia = P().pareja.nombre ? ` Su novia se llama ${P().pareja.nombre}.` : '';
       const escena = sc === 'padres' ? 'Interpretas a la madre de su novia, que le conoce hoy en su casa. Le tratas de usted (Pan) al principio. Eres amable y curiosa: pregúntale por él, su trabajo, España y su familia.'
         : sc === 'mesa' ? 'Es la cena de Nochebuena (Wigilia) con la familia de su novia. Interpretas al padre, sentado a su lado: le ofreces platos (barszcz, pierogi, karp), le preguntas si le gustan y le das conversación sencilla.'
+          : sc === 'fiestas' ? 'Es Nochebuena en casa de la familia de su novia. Interpretas a la tía: primero compartes el opłatek con él y le deseas algo sencillo (salud, felicidad, que aprenda polaco) para que él te desee algo a ti; después le haces, de una en una, las preguntas típicas: cómo se conocieron, cuánto tiempo llevan juntos, si le gusta Polonia, qué tal la Navidad en España.'
           : 'Charla amistosa y sencilla sobre los temas de esta semana: ' + C(c).temasChat.join(', ') + '.';
       const nivel = planOn(c) ? `Está en el día ${planDia(c)} de un plan exprés de 20 días para la Nochebuena: aprende frases hechas (saludar, presentarse, la mesa, brindar, felicitar), casi sin gramática; es principiante absoluto (A0-A1). Usa las frases del plan tal cual y no le pidas formas que no conoce.` : `Va por la semana ${w} de 8 de un curso intensivo (nivel A1-A2). Gramática de esta semana: ${prog}`;
       return `Eres un compañero de conversación para un hispanohablante que aprende polaco para pasar la Navidad con la familia de su novia. ${nivel}${yo}${novia}${famTxt}\nEscena: ${escena}\nReglas:\n- Escribe SOLO en polaco, con frases muy cortas (máximo 12 palabras) y vocabulario básico.\n- Usa sobre todo palabras que ya conoce: ${words}.\n- Haz una sola pregunta sencilla en cada turno para que siga hablando.\n- Si escribe en español o se atasca, dale en una línea la frase polaca que necesita, entre comillas, y sigue.\n- No corrijas sus errores durante la charla: continúa con naturalidad.\n- Nada de traducciones ni explicaciones: solo tu turno en polaco.`;
@@ -2387,7 +2432,7 @@
       <p class="hint">Se usa en tus conversaciones con Claude para practicar con los nombres reales.</p></section>`;
     if (XP('pl')) {
       const x = XP('pl'), pe = planEstado('pl'), on = planOn('pl');
-      h += `<section class="card form"><h2>${esc(x.titulo)}</h2><p class="muted small">Del ${esc(K.dayLabel(K.dayNum(x.desde), -99999))} al ${esc(K.dayLabel(K.dayNum(x.hasta), -99999))}: una lección de 15 minutos al día y unos ${x.minutos} minutos en total, solo polaco. ${on ? `Vas por el día ${pe.dia}: ${pe.done} de ${pe.total} lecciones hechas.` : 'Ahora está apagado.'}</p>
+      h += `<section class="card form"><h2>${esc(x.titulo)}</h2><p class="muted small">Del ${esc(K.dayLabel(K.dayNum(x.desde), -99999))} al ${esc(K.dayLabel(K.dayNum(x.hasta), -99999))}: una hora y cuarto al día (${x.minutos} minutos) en tres ratos: por la mañana, la lección y las tarjetas; durante el día, escuchar; por la noche, hablar. Solo polaco. ${on ? `Vas por el día ${pe.dia}: ${pe.done} de ${pe.total} lecciones hechas.` : 'Ahora está apagado.'}</p>
         <label class="check"><input type="checkbox" data-set="plan.on" ${P().plan && P().plan.off ? '' : 'checked'}> Plan express encendido: Hoy solo enseña polaco, con la lección del día (se apaga solo una semana después de Nochebuena)</label></section>`;
     }
     h += `<section class="card form"><h2>Idiomas y plan</h2><p class="muted small">Los idiomas en pausa no salen en Hoy. «Minutos al día» reparte el plan diario en esa proporción.</p>${ACTIVE.map(co => planRow(co.id)).join('')}</section>`;
