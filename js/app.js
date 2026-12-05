@@ -176,7 +176,7 @@
     const x = XP('pl');
     if (!x) return null;
     const pe = planEstado('pl');
-    return { id: x.id, activo: planOn('pl'), apagado: !!(P().plan && P().plan.off), desde: x.desde, hasta: x.hasta, dia: pe.dia, de: x.dias, hechas: pe.done, total: pe.total, atraso: pe.atraso, adelanto: pe.adelanto, siguiente: pe.sig ? { id: pe.sig.id, dia: pe.sig.dia, titulo: pe.sig.titulo } : null };
+    return { id: x.id, activo: planOn('pl'), apagado: !!(P().plan && P().plan.off), desde: x.desde, hasta: x.hasta, dia: pe.dia, de: x.dias, minutos: x.minutos, hechas: pe.done, total: pe.total, atraso: pe.atraso, adelanto: pe.adelanto, siguiente: pe.sig ? { id: pe.sig.id, dia: pe.sig.dia, titulo: pe.sig.titulo } : null };
   }
   // Una frase del plan que ya está en el curso es la MISMA tarjeta (mismo id): no se repasa dos veces.
   const CANON = {};
