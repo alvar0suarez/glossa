@@ -1359,10 +1359,11 @@
     const voz = e.it.t === 'decir' && !st.wrote && st.heard != null && st.score != null, p = voz ? Math.round(clamp(st.score, 0, 1) * 100) : null;
     logEx(e.c, ok, tipo);
     noteFallo(e.c, e.it, ok, donde, first, given);
-    // El tiempo, solo en las sesiones de uno en uno (en una lección abierta, el ejercicio está ahí desde que la abres).
-    logHist(e.c, Object.assign({ k: e.it.k || '', ty: tipo, ok: ok ? 1 : 0, s: donde }, e.it.t === 'decir' ? { m: st.wrote ? 'escrito' : 'voz' } : {},
+    // La pregunta siempre (para saber qué te cuesta aunque lo aciertes, p. ej. lo que más tardas); el tiempo, solo en las
+    // sesiones de uno en uno (en una lección abierta, el ejercicio está ahí desde que la abres).
+    logHist(e.c, Object.assign({ k: e.it.k || '', ty: tipo, ok: ok ? 1 : 0, s: donde, q: clip(questionText(e.it), 80) }, e.it.t === 'decir' ? { m: st.wrote ? 'escrito' : 'voz' } : {},
       e.mode === 'P' ? tardaste(st.t0) : {}, voz ? { p } : {},
-      ok ? (voz && p < 85 ? { x: clip(given, 80), a: clip(answerOf(e.it), 80) } : {}) : { x: clip(given, 80), q: clip(questionText(e.it), 80), a: clip(answerOf(e.it), 80) }));
+      ok ? (voz && p < 85 ? { x: clip(given, 80), a: clip(answerOf(e.it), 80) } : {}) : { x: clip(given, 80), a: clip(answerOf(e.it), 80) }));
     if (voz) logPron(e.c, e.it.x, st.score, st.heard);
     render();
     const au = audioOf(e.it);

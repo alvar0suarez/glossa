@@ -552,7 +552,8 @@ async def main():
                 its, prs = pl.get('intentos', []), pl.get('pronunciacion', [])
                 check(any(i.get('segundos') for i in its if i.get('donde') == 'leccion') and any(i.get('segundos') for i in its if i.get('tipo') == 'tarjeta')
                       and any(isinstance(i.get('parecido'), int) for i in its if i.get('tipo') == 'dilo' and i.get('como') == 'voz')
-                      and {'dilo de oído', 'pronuncia'} <= {i.get('tipo') for i in its}, 'aprendizaje.json: intentos con lo que tardaste y lo que oyó el micro')
+                      and {'dilo de oído', 'pronuncia'} <= {i.get('tipo') for i in its} and all(i.get('pregunta') for i in its if i.get('donde') == 'leccion'),
+                      'aprendizaje.json: intentos con su pregunta, lo que tardaste y lo que oyó el micro')
                 check(len(prs) >= 3 and all(isinstance(x.get('media'), int) and x.get('frase') for x in prs) and prs == sorted(prs, key=lambda x: x['media']),
                       'aprendizaje.json: la pronunciación de cada frase, de la peor a la mejor (%s)' % ' · '.join(f"{x['frase'][:24]} {x['media']}" for x in prs[:4]))
                 bad = [w for w in ('ghp_prueba', 'sk-ant', 'Álvaro', 'Ania', 'Ewa', 'Marek') if w in raw]
