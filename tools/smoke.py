@@ -1,6 +1,6 @@
 # Prueba de humo en navegador: python3 tools/smoke.py  (sirve la app en localhost:8765)
 # Simula voz, micrófono y la API de Claude; guarda capturas en .shots/ (móvil 412×915, Fold abierta 884×1104, claro y oscuro).
-import asyncio, base64, datetime, json, subprocess, sys, time, os
+import asyncio, base64, datetime, json, re, subprocess, sys, time, os
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = os.environ.get('GLOSSA_SHOTS', os.path.join(ROOT, '.shots'))
@@ -485,13 +485,54 @@ async def main():
             nv, nvp = await xp.locator('.vcard').count(), await xp.locator('.vcard .vp').count()
             vp0 = (await xp.locator('.vcard .vp').first.inner_text()).strip() if nvp else ''
             check(nv > 0 and nv == nvp and any(ch.isupper() for ch in vp0), f'plan: cada tarjeta con su pronunciación ({nvp}/{nv}, p. ej. «{vp0}»)')
+            vg = await xp.evaluate("() => [...document.querySelectorAll('.vcard')].map(v => [v.querySelector('.vt').textContent.trim().split(/\\s+/).length, v.querySelector('.glosas') ? v.querySelector('.glosas').innerText.replace(/\\n/g, ' ') : ''])")
+            vm = [g for n, g in vg if n > 1]
+            check(vm and all(vm) and not any(g for n, g in vg if n == 1) and any('gracias' in g and 'mucho' in g for g in vm),
+                  'plan: palabra a palabra debajo de cada frase de la tarjeta (%d de %d; p. ej. «%s»)' % (sum(1 for g in vm if g), len(vm), next((g for g in vm if 'gracias' in g), '')))
             await xp.screenshot(path=f'{SHOTS}/62_plan_vocab_movil.png')
             await xclick('#main-act', 300)
-            # play_all y answer contestan en `pg`: el tiempo de esta lección, en la página del plan
+            # play_all y answer contestan en `pg`: el tiempo de esta lección, en la página del plan. El primero, mal; en el
+            # primer «Dilo», «No lo sé»: enseña cómo se dice y lo vuelve a poner al final. Lo que sale bien enseña la frase.
             pg_main, pg = pg, xp
-            n2 = await play_all({}, wrong_first=True)
+            mem, seen, n2, ns, oks, okf, okg = {}, [], 0, None, 0, 0, 0
+            while n2 < 80 and await xp.locator('.player .item').count():
+                key = await xp.evaluate(KEY_JS); seen.append(key)
+                if ns is None and await xp.locator('.player .item .big-es').count() and await xp.locator('[data-act="ex-skip"]').count():
+                    await xclick('[data-act="ex-skip"]', 250)
+                    ns = {'key': key, 'fb': await xtext('.actbar .fb'), 'gl': await xp.locator('.actbar .fb .glosas .gl').count(), 'skip': await xp.locator('.actbar.skip').count()}
+                    mem[key] = (await xp.locator('.actbar .fb-ans .t').first.inner_text()).strip()
+                    await xp.screenshot(path=f'{SHOTS}/61b_plan_nolose_movil.png')
+                else:
+                    await answer(mem, n2 == 0)
+                    if await xp.locator('.actbar.ok').count():
+                        oks += 1; okf += await xp.locator('.actbar .fb .fb-ans').count() > 0
+                        if await xp.locator('.actbar .fb .glosas').count():
+                            okg += 1
+                            if okg == 1: await xp.screenshot(path=f'{SHOTS}/61c_plan_bien_movil.png')
+                n2 += 1
+                if await xp.locator('#main-act[data-act="ex-next"]').count(): await click('#main-act', 120)
             pg = pg_main
+            check(ns and ns['skip'] and 'Así se dice' in ns['fb'] and 'Te lo vuelvo a poner al final' in ns['fb'] and ns['gl'] >= 2 and seen.count(ns['key']) == 2,
+                  'plan: «No lo sé» enseña cómo se dice, palabra a palabra, y lo vuelve a poner al final (%s)' % (ns or {}).get('fb', '')[:110])
+            check(oks >= 4 and okf == oks and okg >= 2, f'plan: lo que sale bien enseña la frase en polaco ({okf} de {oks}) y palabra a palabra ({okg})')
             check(await xp.locator('.resumen').count() == 1 and 'plx-1' in (await xdoc('pl'))['lec'], f'plan: la lección del día 1 se termina y queda hecha ({n2} ejercicios)')
+            nmal, rs = await xp.locator('.resumen .costo li').count(), await xtext('.resumen')
+            check('Lo que te ha costado' in rs and nmal >= 1 and 'Dobry wieczór' in await xtext('.resumen .costo') and await xp.locator('.resumen .costo .glosas').count() >= 1,
+                  f'plan: el resumen enseña lo que te ha costado, con la frase, cómo suena y palabra a palabra ({nmal})')
+            ma = (await xp.locator('#main-act').inner_text()).strip()
+            check(await xp.locator('#main-act[data-act="lesson-rep"]').count() == 1 and ma.startswith('Repasar') and await xp.locator('.actbar [data-go="leccion"][data-param="plx-2"]').count() == 1,
+                  f'plan: después de la lección, lo primero es repasar lo que costó; la siguiente, al lado («{ma}»)')
+            await xp.screenshot(path=f'{SHOTS}/61d_plan_resumen_movil.png', full_page=True)
+            await xclick('#main-act', 400)
+            check(xp.url.endswith('#leccion/plx-1/repaso') and await xp.locator('.player .item').count() == 1 and await xp.locator('.stepper').count() == 1,
+                  'plan: «Repasar» vuelve a poner lo que costó (' + xp.url.split('#')[1] + ')')
+            pg_main, pg = pg, xp
+            nr = await play_all(mem)
+            pg = pg_main
+            rs = await xtext('.resumen') if await xp.locator('.resumen').count() else ''
+            check(xp.url.endswith('#leccion/plx-1/resumen') and 'Ya lo has repasado' in rs and nr >= nmal and await xp.locator('#main-act[data-param="plx-2"]').count() == 1
+                  and await xp.locator('.resumen [data-act="lesson-rep"]').count() == 1,
+                  f'plan: después del repaso, el resumen dice cómo fue y lo primero es la siguiente lección ({nr} ejercicios; {rs[rs.find("Ya lo"):][:60]})')
             await xp.goto(URL + '?prueba#hoy'); await xp.wait_for_timeout(500)
             check(await xp.locator('.xp-steps i.ok').count() == 1 and await xp.locator('.tasks .task.done').count() >= 1, 'plan: en Hoy, el día 1 hecho')
             bh = [(await x.inner_text()).replace('\n', ' ') for x in await xp.locator('.xp-bh').all()]
@@ -549,7 +590,7 @@ async def main():
                 pl = j['idiomas'].get('pl', {})
                 check(j.get('formato') == 'glossa-aprendizaje' and (j.get('plan') or {}).get('dia') == 1 and (j.get('plan') or {}).get('hechas') == 1
                       and (j.get('plan') or {}).get('idioma') == 'pl' and (j.get('plan') or {}).get('titulo') == 'Plan Nochebuena', 'aprendizaje.json: formato y plan (día 1, 1 hecha, de qué idioma)')
-                check(any(l['id'] == 'plx-1' for l in pl.get('lecciones', {}).get('hechas', [])) and len(pl.get('intentos', [])) >= 5, f"aprendizaje.json: lecciones hechas e intentos ({len(pl.get('intentos', []))})")
+                check(any(l['id'] == 'plx-1' and re.fullmatch(r'\d+/\d+', l.get('repaso') or '') for l in pl.get('lecciones', {}).get('hechas', [])) and len(pl.get('intentos', [])) >= 5, f"aprendizaje.json: lecciones hechas e intentos ({len(pl.get('intentos', []))})")
                 its, prs = pl.get('intentos', []), pl.get('pronunciacion', [])
                 check(any(i.get('segundos') for i in its if i.get('donde') == 'leccion') and any(i.get('segundos') for i in its if i.get('tipo') == 'tarjeta')
                       and any(isinstance(i.get('parecido'), int) for i in its if i.get('tipo') == 'dilo' and i.get('como') == 'voz')
@@ -557,6 +598,8 @@ async def main():
                       'aprendizaje.json: intentos con su pregunta, lo que tardaste y lo que oyó el micro')
                 check(len(prs) >= 3 and all(isinstance(x.get('media'), int) and x.get('frase') for x in prs) and prs == sorted(prs, key=lambda x: x['media']),
                       'aprendizaje.json: la pronunciación de cada frase, de la peor a la mejor (%s)' % ' · '.join(f"{x['frase'][:24]} {x['media']}" for x in prs[:4]))
+                check(any(i.get('noLoSe') is True and i.get('ok') is False and not i.get('dijiste') for i in its) and (j.get('ajustes') or {}).get('palabraAPalabra') is True,
+                      'aprendizaje.json: «No lo sé» queda en los intentos, y dice si va el palabra a palabra')
                 bad = [w for w in ('ghp_prueba', 'sk-ant', 'Álvaro', 'Ania', 'Ewa', 'Marek') if w in raw]
                 check(not bad, 'aprendizaje.json: sin claves, sin token y con los nombres tachados' + (' (se cuela: ' + ', '.join(bad) + ')' if bad else ''))
             ex = next((x for x in reversed(puts) if x['url'].endswith('expediente.json')), None)
@@ -592,10 +635,13 @@ async def main():
             check('chat/padres' in xp.url and await xp.locator('.chip.on[data-s="padres"]').count() == 1, 'plan: con clave, «Conversación» abre la escena de la semana (Conocer a sus padres)')
             await xp.goto(URL + '?prueba#ajustes'); await xp.wait_for_timeout(300)
             await xp.locator('[data-set="pron"]').uncheck(); await xp.wait_for_timeout(200)
+            await xp.locator('[data-set="palabras"]').uncheck(); await xp.wait_for_timeout(200)
             await xp.goto(URL + '?prueba#leccion/plx-2/vocab'); await xp.wait_for_timeout(400)
             check(await xp.locator('.vcard').count() > 0 and await xp.locator('.vcard .vp').count() == 0, 'plan: la pronunciación se puede quitar')
+            check(await xp.locator('.vcard').count() > 0 and await xp.locator('.glosas').count() == 0 and (await xdoc('perfil'))['ajustes'].get('palabras') is False, 'plan: el palabra a palabra se puede quitar')
             await xp.goto(URL + '?prueba#ajustes'); await xp.wait_for_timeout(300)
             await xp.locator('[data-set="pron"]').check(); await xp.wait_for_timeout(150)
+            await xp.locator('[data-set="palabras"]').check(); await xp.wait_for_timeout(150)
             # cuatro días después, con solo el día 1 hecho: va retrasado
             await xc.clock.set_system_time(datetime.datetime(2026, 12, 8, 10, 0, 0))
             await xp.goto(URL + '?prueba#hoy'); await xp.wait_for_timeout(300); await xp.reload(); await xp.wait_for_timeout(800)

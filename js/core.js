@@ -582,6 +582,60 @@
     return out.join(' ');
   }
 
+  // ---------- Palabra a palabra: qué significa cada palabra de una frase ----------
+  // dic (CONTENT.<curso>.palabras): palabra en minúsculas → lo que significa; o varias palabras juntas → lo que significa
+  // cada una en esa frase ([…], una por palabra) o el grupo entero (texto). Devuelve [[palabra, significado], …], o null
+  // si falta alguna palabra (a medias confunde más que ayuda) o si sale una sola (eso ya lo dice la traducción). Sin
+  // las notas entre paréntesis («(m.)»); los grupos no pasan de una coma o un punto a la palabra siguiente.
+  const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  function glosas(dic, t) {
+    if (!dic || typeof dic !== 'object' || !t) return null;
+    const toks = [];
+    for (const raw of String(t).replace(/\s*\([^)]*\)/g, '').split(/\s+/)) {
+      const m = /[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*/u.exec(raw);
+      if (!m) { if (toks.length) toks[toks.length - 1].corte = true; continue; }
+      if (m.index > 0 && toks.length) toks[toks.length - 1].corte = true;
+      toks.push({ w: m[0], k: m[0].toLowerCase(), corte: m.index + m[0].length < raw.length });
+    }
+    const out = [];
+    for (let i = 0; i < toks.length;) {
+      let n = Math.min(4, toks.length - i);
+      for (; n >= 2; n--) {
+        const grupo = toks.slice(i, i + n);
+        if (grupo.slice(0, -1).some(x => x.corte)) continue;
+        const k = grupo.map(x => x.k).join(' '), v = hasOwn(dic, k) ? dic[k] : null;
+        if (Array.isArray(v) && v.length === n && v.every(x => typeof x === 'string' && x)) { grupo.forEach((x, j) => out.push([x.w, v[j]])); break; }
+        if (typeof v === 'string' && v) { out.push([grupo.map(x => x.w).join(' '), v]); break; }
+      }
+      if (n < 2) {
+        const v = hasOwn(dic, toks[i].k) ? dic[toks[i].k] : null;
+        if (typeof v !== 'string' || !v) return null;
+        out.push([toks[i].w, v]); n = 1;
+      }
+      i += n;
+    }
+    return out.length >= 2 ? out : null;
+  }
+  // Todas las frases de un plan exprés (CONTENT.<curso>.express): tarjetas, ejemplos, lo que suena en las tablas, los
+  // ejercicios con sus opciones y la sesión con ella. Son las que salen palabra a palabra, donde salgan: el plan es lo
+  // que se ha revisado frase a frase (con otras frases, una palabra suelta puede querer decir otra cosa).
+  function frasesDelPlan(x) {
+    const out = [], add = t => { if (typeof t === 'string' && t.trim()) out.push(t); };
+    for (const w of (x && x.semanas) || []) {
+      const p = w.pareja;
+      if (p) { (p.preguntas || []).forEach(q => add(q && q[0])); (p.frases || []).forEach(add); if (p.reto) add(p.reto[0]); }
+      for (const l of w.lecciones || []) {
+        (l.vocab || []).forEach(v => add(v && v[0]));
+        (l.bloques || []).forEach(b => {
+          if (b.t === 'ej') (b.items || []).forEach(it => add(it && it[0]));
+          if (b.t === 'tabla') (b.filas || []).forEach(f => (b.audio || []).forEach(j => add(f[j])));
+        });
+        (l.ejercicios || []).forEach(e => { add(e.x); if (e.t === 'oir' || e.t === 'mc') (e.ops || []).forEach(add); });
+      }
+    }
+    return out;
+  }
+
   // ---------- Tu progreso, para que Claude sepa cómo vas (perfil/aprendizaje.json) ----------
   // Todo lo que hace falta para diagnosticar: lecciones, tarjetas (con su estado de repaso), aciertos por día y por
   // tipo de ejercicio, lo que fallas (y qué contestaste), repasos por día y minutos. Ni claves, ni nombres, ni chats.
@@ -653,7 +707,7 @@
       const rev = {}, G = ['otraVez', 'dificil', 'bien', 'facil'];
       for (const d of Object.keys(x.rev || {}).sort()) { const r = x.rev[d] || []; rev[d] = { n: r[0] || 0 }; G.forEach((g, i) => { rev[d][g] = r[i + 1] || 0; }); }
       const f = x.fallos || {};
-      const fallos = Object.keys(f).map(k => ({ tipo: TIPOS_EJ[tipoDeClave(k, f[k].t)] || tipoDeClave(k, f[k].t), pregunta: f[k].q, respuesta: f[k].a, dijiste: f[k].x || undefined, veces: f[k].n || 1, ultima: f[k].d, clave: k }))
+      const fallos = Object.keys(f).map(k => ({ tipo: TIPOS_EJ[tipoDeClave(k, f[k].t)] || tipoDeClave(k, f[k].t), pregunta: f[k].q, respuesta: f[k].a, dijiste: f[k].x || undefined, noLoSe: f[k].ns ? true : undefined, veces: f[k].n || 1, ultima: f[k].d, clave: k }))
         .sort((a, b) => (b.veces - a.veces) || (a.ultima < b.ultima ? 1 : -1));
       const min = x.min || {}, minDia = {};
       let m7 = 0, m14 = 0, mTot = 0;
@@ -675,7 +729,7 @@
           minutos7: Math.round(m7 / 60), diasConEstudio14: dias14, fallosAbiertos: Object.keys(f).length
         },
         lecciones: {
-          hechas: hechas.map(l => Object.assign({ id: l.id, titulo: l.titulo, fecha: l.hecha }, l.dia ? { dia: l.dia } : {}, l.res ? { aciertos: l.res.ok + '/' + l.res.n } : {})),
+          hechas: hechas.map(l => Object.assign({ id: l.id, titulo: l.titulo, fecha: l.hecha }, l.dia ? { dia: l.dia } : {}, l.res ? { aciertos: l.res.ok + '/' + l.res.n } : {}, l.res && l.res.rep ? { repaso: l.res.rep.ok + '/' + l.res.rep.n } : {})),
           aMedias: lec.filter(l => !l.hecha && l.paso && l.paso !== 'aprende').map(l => ({ id: l.id, titulo: l.titulo, paso: l.paso, ejercicio: l.ejercicio || undefined })),
           siguiente: x.siguiente || null, total: lec.length
         },
@@ -690,11 +744,12 @@
         ejercicios: { aciertos7: { n: n7, ok: ok7, pct: pctOf(n7, ok7) }, aciertos30: { n: n30, ok: ok30, pct: pctOf(n30, ok30) }, porTipo30: sumTipo, porDia },
         fallos,
         correcciones: (x.err || []).map(e => ({ dijiste: e.dijiste || undefined, mejor: e.mejor, explicacion: e.exp || undefined, origen: e.src || undefined, fecha: e.d || undefined, superado: e.dom ? true : undefined })),
-        // lo último que has hecho, en orden: cada ejercicio (y cada tarjeta) con lo que contestaste si fallaste, lo que
-        // tardaste (segundos: en las tarjetas, hasta darle la vuelta) y, si lo dijiste en voz alta, cuánto se parecía (0-100)
+        // lo último que has hecho, en orden: cada ejercicio (y cada tarjeta) con lo que contestaste si fallaste (o
+        // noLoSe, si le diste a «No lo sé»), lo que tardaste (segundos: en las tarjetas, hasta darle la vuelta) y, si lo
+        // dijiste en voz alta, cuánto se parecía (0-100)
         intentos: (x.hist || []).filter(h => h && h.t).slice(-500).map(h => Object.assign({ cuando: new Date(h.t).toISOString(), tipo: TIPOS_EJ[h.ty] || h.ty || '', ok: !!h.ok, clave: h.k || '' },
           h.x ? { dijiste: h.x } : {}, h.q ? { pregunta: h.q } : {}, h.a ? { respuesta: h.a } : {}, h.m ? { como: h.m } : {}, h.s ? { donde: h.s } : {},
-          h.ms > 0 ? { segundos: Math.round(h.ms / 100) / 10 } : {}, typeof h.p === 'number' ? { parecido: h.p } : {})),
+          h.ns ? { noLoSe: true } : {}, h.ms > 0 ? { segundos: Math.round(h.ms / 100) / 10 } : {}, typeof h.p === 'number' ? { parecido: h.p } : {})),
         // cómo te entiende el micro cada frase, de la peor a la mejor: veces, cuántas bien (≥ 60), la nota media y la
         // última (0-100), el último día y lo último que oyó cuando no fue perfecto
         pronunciacion: Object.values(x.pron || {}).filter(p => p && p.t && p.n > 0)
@@ -716,6 +771,6 @@
   const api = { DAY_MS, localDateStr, dayNum, dayStr, todayNum, weekOf, weekRange, dayLabel, schedule, intervalLabel,
     tokenizeLatin, latinWordToSpanish, latinToSpanish, greekToSpanish, modernizeLatin, stripMacrons, normKey, foldKey, words, normSentence,
     shuffle, hash, wordCount, lev, similarity, ordenVale, bestMatch, typedMatch, dictForm, spokenText, soundKey, sameSound, senses, shareSense, extractJSON,
-    addTramo, kairosPayload, base64Utf8, plPron, aprendizajePayload, tacharNombres };
+    addTramo, kairosPayload, base64Utf8, plPron, glosas, frasesDelPlan, aprendizajePayload, tacharNombres };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);

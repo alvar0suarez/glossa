@@ -215,5 +215,52 @@ for (const co of ACTIVE) {
   if (prev !== x.dias) bad(f, `las semanas acaban el día ${prev} y el plan tiene ${x.dias}`);
   console.log(`${co.id} · plan express ${x.id} · ${x.dias} días · ${(x.bloques || []).map(b => b.id + ' ' + b.min).join(' + ')} = ${x.minutos} min · lecciones ${nl} · frases ${nv} · ejercicios ${ne}`);
 }
+// Palabra a palabra (courses/<curso>-palabras.js → CONTENT.<curso>.palabras): index.html lo carga después del curso; cada
+// clave, una palabra o varias en minúsculas; cada valor, lo que significa (en las de varias, uno por palabra o uno para
+// todas). Toda frase del plan en el idioma (de dos palabras o más) sale entera palabra a palabra: tarjetas, ejemplos, lo
+// que suena en las tablas, ejercicios, las opciones de un «mc» si la respuesta está en el idioma, y la sesión con ella.
+for (const co of ACTIVE) {
+  const f = `courses/${co.id}-palabras.js`;
+  if (!fs.existsSync(path.join(ROOT, f)) || !window.CONTENT[co.id]) continue;
+  try { load(f); } catch (e) { bad(f, 'no se puede cargar:', e.message); continue; }
+  const d = window.CONTENT[co.id].palabras;
+  if (!d || typeof d !== 'object') { bad(f, `no define CONTENT.${co.id}.palabras`); continue; }
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), iCurso = html.indexOf(`src="courses/${co.id}.js"`), iPal = html.indexOf(`src="${f}"`);
+  if (iPal < 0 || iPal < iCurso) bad(f, `index.html tiene que cargarlo (<script src="${f}">) después de courses/${co.id}.js`);
+  for (const k of Object.keys(d)) {
+    const v = d[k], n = k.split(' ').length;
+    if (k !== k.toLowerCase() || !/^[\p{L}\p{M}'’-]+( [\p{L}\p{M}'’-]+)*$/u.test(k)) bad(f, 'clave rara (en minúsculas, palabras separadas por un espacio, sin puntos ni comas):', JSON.stringify(k));
+    if (Array.isArray(v) ? (n < 2 || v.length !== n || v.some(x => !str(x))) : !str(v)) bad(f, `«${k}»: lo que significa (${n > 1 ? 'una frase, o una lista con una por palabra' : 'una frase'})`, JSON.stringify(v));
+  }
+  const x = window.CONTENT[co.id].express;
+  if (!x) continue;
+  const formas = new Set(), deben = [];
+  for (const s of (window.CONTENT[co.id].semanas || []).concat(x.semanas || [])) for (const l of s.lecciones || []) {
+    (l.vocab || []).forEach(v => formas.add(C.normSentence(v[0])));
+    (l.bloques || []).forEach(b => { if (b.t === 'ej') b.items.forEach(it => formas.add(C.normSentence(it[0]))); if (b.t === 'tabla') b.filas.forEach(fl => (b.audio || []).forEach(j => formas.add(C.normSentence(fl[j] || '')))); });
+  }
+  for (const s of x.semanas || []) {
+    const pj = s.pareja;
+    if (pj) { (pj.preguntas || []).forEach(q => deben.push([q[0], `semana ${s.n} (sesión con ella)`])); (pj.frases || []).forEach(t => deben.push([t, `semana ${s.n} (sesión con ella)`])); if (pj.reto) deben.push([pj.reto[0], `semana ${s.n} (reto)`]); }
+    for (const l of s.lecciones || []) {
+      (l.vocab || []).forEach(v => deben.push([v[0], l.id]));
+      (l.bloques || []).forEach(b => { if (b.t === 'ej') b.items.forEach(it => deben.push([it[0], l.id])); if (b.t === 'tabla') b.filas.forEach(fl => (b.audio || []).forEach(j => deben.push([fl[j], l.id]))); });
+      for (const e of l.ejercicios || []) {
+        if (e.x) deben.push([e.x, l.id]);
+        if (e.t === 'oir' || (e.t === 'mc' && e.ops && formas.has(C.normSentence(e.ops[e.ok])))) (e.ops || []).forEach(o => deben.push([o, l.id + ' (opción)']));
+      }
+    }
+  }
+  let nf = 0;
+  const faltan = new Map();
+  for (const [t, at] of deben) {
+    // dos palabras o más, y enteras («Gdzie… miesz… kasz?», con la palabra cortada, no)
+    if (!str(t) || C.words(String(t).replace(/\s*\([^)]*\)/g, '')).length < 2 || /\p{L}…\s*\p{Ll}/u.test(t)) continue;
+    nf++;
+    if (!C.glosas(d, t)) faltan.set(t, at);
+  }
+  for (const [t, at] of faltan) bad(f, `${at}: «${t}» no sale palabra a palabra; faltan:`, C.words(String(t).replace(/\s*\([^)]*\)/g, '')).filter(w => !Object.prototype.hasOwnProperty.call(d, w.toLowerCase())).join(', ') || '(lo que significa cada una ahí, en las juntas)');
+  console.log(`${co.id} · palabra a palabra · ${Object.keys(d).length} entradas · ${nf} frases del plan, ${nf - faltan.size} enteras`);
+}
 console.log(problems ? problems + ' PROBLEMAS' : 'contenido: todo bien');
 process.exit(problems ? 1 : 0);

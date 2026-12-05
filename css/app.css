@@ -258,7 +258,7 @@ tr.cur td { background: var(--accent-soft); font-weight: 600; }
 .cellsay .say::after { content: ""; position: absolute; inset: -4px; }
 .cellsay .say svg { width: 17px; height: 17px; }
 .vgrid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
-.vcard { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t i" "p i" "e i"; gap: 2px 12px; align-items: center; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; min-height: 66px; color: var(--ink); }
+.vcard { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t i" "p i" "e i" "g i"; gap: 2px 12px; align-items: center; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; min-height: 66px; color: var(--ink); }
 .vcard .vt { grid-area: t; font-size: 1.15rem; }
 .vcard .ve { grid-area: e; color: var(--muted); font-size: .92rem; }
 .vcard .vp { grid-area: p; }
@@ -560,6 +560,19 @@ html.zoomed body { overflow-x: clip; }
 .flash .flash-pron { font-size: 1rem; margin-top: -6px; }
 .fb .fb-pron, .exres .fb-pron { margin: -2px 0 6px; font-size: .9rem; }
 .drillcard .pron { font-size: 1rem; margin: 2px 0 6px; }
+/* Palabra a palabra: cada palabra con lo que significa debajo (Core.glosas) */
+.glosas { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 2px 0 6px; line-height: 1.2; text-align: left; }
+.glosas .gl { display: inline-flex; flex-direction: column; min-width: 0; }
+.glosas .gl .t { font-size: .92rem; font-weight: 600; color: var(--ink); flex: none; }
+.glosas .gl .ge { font-family: var(--font-ui); font-size: .76rem; color: var(--muted); }
+.vcard .glosas { grid-area: g; margin: 6px 0 0; }
+.backside .glosas, .drillcard .glosas { justify-content: center; }
+.drillcard .dgl:empty { display: none; }
+.fb-es { margin: -2px 0 6px; color: var(--muted); font-size: .95rem; }
+.costo .costo-t { display: flex; align-items: center; gap: 8px; }
+.costo .glosas { margin: 4px 0 0; }
+/* lo que sale al contestar puede ser largo (la frase, cómo suena, qué significa, palabra a palabra): que no tape todo */
+.actbar .fb { max-height: 48vh; overflow-y: auto; }
 .tag-rec { display: inline-block; font-family: var(--font-ui); font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 0 6px; margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
 
 /* Plan express: una rayita por día */

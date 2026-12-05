@@ -148,7 +148,7 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
     idiomas: [{
       id: 'pl', nombre: 'Polaco', estado: 'curso', inicio: '2026-11-02',
       lecciones: [
-        { id: 'plx-1', titulo: 'Saludar', hecha: '2026-12-06', dia: 1, res: { n: 8, ok: 6 } },
+        { id: 'plx-1', titulo: 'Saludar', hecha: '2026-12-06', dia: 1, res: { n: 8, ok: 6, mal: [2, 5], rep: { n: 2, ok: 1 } } },
         { id: 'plx-2', titulo: 'No entiendo', hecha: '2026-12-05' },
         { id: 'plx-3', titulo: 'Presentarte', hecha: '', paso: 'practica' },
         { id: 'plx-4', titulo: 'La familia', hecha: '', paso: 'aprende' }
@@ -176,6 +176,7 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
   eq(Object.keys(pay).sort().join(','), 'ajustes,app,exportado,formato,glossa,hoy,idiomas,plan,racha,version,zona', 'aprendizaje: solo esto arriba');
   eq(pl.lecciones.hechas.map(l => l.id).join(','), 'plx-2,plx-1', 'aprendizaje: lecciones hechas, por fecha');
   eq(pl.lecciones.hechas[1].aciertos + ' ' + pl.lecciones.hechas[1].dia, '6/8 1', 'aprendizaje: con sus aciertos y su día del plan');
+  eq(pl.lecciones.hechas[1].repaso + ' ' + pl.lecciones.hechas[0].repaso + ' ' + ('mal' in pl.lecciones.hechas[1]), '1/2 undefined false', 'aprendizaje: y cómo fue el repaso de lo que costó, si lo hizo');
   eq(pl.lecciones.aMedias.map(l => l.id + ':' + l.paso).join(','), 'plx-3:practica', 'aprendizaje: a medias (sin las no empezadas)');
   eq(pl.tarjetas.vistas + ' ' + pl.tarjetas.sinEstrenar + ' ' + pl.tarjetas.pendientesHoy + ' ' + pl.tarjetas.conFallos, '2 1 1 1', 'aprendizaje: tarjetas');
   eq(pl.tarjetas.lista[0].t + ' ' + pl.tarjetas.lista[0].fallos + ' ' + pl.tarjetas.lista[0].vence, 'Przepraszam. 2 2026-12-15', 'aprendizaje: primero las que más fallas');
@@ -214,6 +215,40 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
       pron: { 'kocham cię anię': { t: 'Kocham cię, Anię', n: 1, ok: 0, s: 30, u: 30, d: '2026-12-10', x: 'Kocham Ani' } } }] });
   eq(pay2.idiomas.pl.intentos[0].dijiste + ' | ' + pay2.idiomas.pl.correcciones[0].mejor, 'Kocham [ella] | [ella] jest ładna', 'aprendizaje: con los nombres tachados');
   eq(pay2.idiomas.pl.pronunciacion[0].frase + ' | ' + pay2.idiomas.pl.pronunciacion[0].dijiste, 'Kocham cię, [ella] | Kocham [ella]', 'aprendizaje: también en la pronunciación');
+  // «No lo sé»: en los intentos y en los fallos, sin «dijiste»
+  const pay3 = C.aprendizajePayload({ hoy: '2026-12-10', ahoraMs: Date.parse('2026-12-10T18:00:00Z'),
+    idiomas: [{ id: 'pl', nombre: 'Polaco', hist: [{ t: Date.parse('2026-12-10T17:00:00Z'), k: 'ex:plx-2#5', ty: 'decir', ok: 0, s: 'leccion', q: 'No sé cómo decirlo.', a: 'Nie wiem, jak to powiedzieć.', ns: 1 }],
+      fallos: { 'ex:plx-2#5': { n: 1, d: '2026-12-10', q: 'No sé cómo decirlo.', a: 'Nie wiem, jak to powiedzieć.', t: 'decir', ns: 1 } } }] });
+  const i3 = pay3.idiomas.pl.intentos[0], f3 = pay3.idiomas.pl.fallos[0];
+  eq([i3.noLoSe, i3.dijiste, i3.respuesta, f3.noLoSe, f3.dijiste].join(' | '), 'true |  | Nie wiem, jak to powiedzieć. | true | ', 'aprendizaje: «No lo sé» se apunta como tal');
+}
+// Palabra a palabra (Core.glosas): sueltas, juntas, notas, cortes y lo que no sale
+{
+  const D = { 'nie': 'no', 'wiem': 'sé', 'jak': 'cómo', 'to': 'esto', 'powiedzieć': 'decir', 'się': 'se', 'masz': 'tienes', 'ma': 'tiene',
+    'problemu': 'problema', 'śledź': 'arenque', 'śledzie': 'arenques', 'do': 'a', 'widzenia': 'la vista', 'smacznego': 'que aproveche',
+    'jak to powiedzieć': ['cómo', 'lo', 'decir'], 'się masz': ['te', 'tienes'], 'nie ma': ['no', 'hay'], 'do widzenia': 'adiós', 'to się': ['x', 'y'] };
+  const G = t => { const g = C.glosas(D, t); return g ? g.map(x => x[0] + '=' + x[1]).join(' · ') : null; };
+  eq(G('Nie wiem, jak to powiedzieć.'), 'Nie=no · wiem=sé · jak=cómo · to=lo · powiedzieć=decir', 'glosas: juntas, lo que significa cada una ahí');
+  eq(G('Jak się masz?'), 'Jak=cómo · się=te · masz=tienes', 'glosas: «się» según la frase');
+  eq(G('Nie ma problemu.'), 'Nie=no · ma=hay · problemu=problema', 'glosas: «nie ma» es «no hay»');
+  eq(G('Nie ma.'), 'Nie=no · ma=hay', 'glosas: juntas al final de la frase');
+  eq(G('Nie wiem. Jak to powiedzieć?'), 'Nie=no · wiem=sé · Jak=cómo · to=lo · powiedzieć=decir', 'glosas: varias frases');
+  eq(G('Jak to, się masz?'), 'Jak=cómo · to=esto · się=te · masz=tienes', 'glosas: lo junto no pasa de una coma');
+  eq(G('śledź (m.), śledzie'), 'śledź=arenque · śledzie=arenques', 'glosas: sin las notas entre paréntesis');
+  eq(G('Do widzenia! Smacznego!'), 'Do widzenia=adiós · Smacznego=que aproveche', 'glosas: un grupo entero, con lo que significa');
+  eq(G('Do widzenia!'), null, 'glosas: si sale una sola, nada (ya lo dice la traducción)');
+  eq(G('Smacznego!'), null, 'glosas: una palabra sola, nada');
+  eq(G('Nie wiem, jak to zrobić.'), null, 'glosas: si falta una palabra, nada');
+  eq(G('Gdzie… miesz… kasz?'), null, 'glosas: palabras cortadas, nada');
+  eq(G(''), null, 'glosas: vacío');
+  eq(C.glosas(null, 'Nie wiem.'), null, 'glosas: sin diccionario');
+  eq(G('Nie constructor'), null, 'glosas: solo las palabras del diccionario');
+  // las frases del plan: tarjetas, ejemplos, lo que suena en las tablas, ejercicios con sus opciones y la sesión con ella
+  const X = { semanas: [{ pareja: { preguntas: [['Jak masz na imię?', '¿Cómo te llamas?']], frases: ['Smacznego!'], reto: ['Dobry wieczór!', '¡Buenas noches!'] },
+    lecciones: [{ vocab: [['Nie wiem.', 'No sé.']], bloques: [{ t: 'ej', items: [['Nie ma.', 'No hay.']] }, { t: 'tabla', cab: ['a', 'b'], audio: [1], filas: [['x', 'Dzień dobry.']] }, { t: 'p', x: 'texto' }],
+      ejercicios: [{ t: 'oir', x: 'Tak.', ops: ['Tak.', 'Nie.'], ok: 0 }, { t: 'mc', q: '¿?', ops: ['Proszę.', 'sí'], ok: 0 }, { t: 'decir', es: 'Hola', x: 'Cześć!' }] }] }] };
+  eq(C.frasesDelPlan(X).join(' | '), 'Jak masz na imię? | Smacznego! | Dobry wieczór! | Nie wiem. | Nie ma. | Dzień dobry. | Tak. | Tak. | Nie. | Proszę. | sí | Cześć!', 'frasesDelPlan: todas las del plan');
+  eq(C.frasesDelPlan(null).length, 0, 'frasesDelPlan: sin plan');
 }
 console.log(fails ? fails + ' FALLOS' : 'ratos: todo bien');
 process.exit(fails ? 1 : 0);
