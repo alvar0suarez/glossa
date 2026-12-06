@@ -663,12 +663,16 @@
   const pronOn = c => c === 'pl' && P().ajustes.pron !== false;
   const pronHtml = (c, t, cls) => (pronOn(c) && t ? `<span class="pron${cls ? ' ' + cls : ''}" aria-hidden="true">${esc(K.plPron(String(t).replace(/\s*\([^)]*\)/g, '')))}</span>` : '');
   // Palabra a palabra (CONTENT.<c>.palabras, Core.glosas): debajo de cada frase del plan, qué significa cada palabra
-  // («Nie wiem, jak to powiedzieć» → no · sé · cómo · lo · decir). Solo en las frases del plan, revisadas una a una
-  // (Core.frasesDelPlan), estén donde estén. Se quita en Ajustes.
+  // («Nie wiem, jak to powiedzieć» → no · sé · cómo · lo · decir). Solo en las frases del plan y de las semanas del
+  // curso de CONTENT.<c>.palabrasSemanas, revisadas una a una (Core.frasesDelPlan), estén donde estén. Se quita en Ajustes.
   const palabrasOn = c => !!(CONTENT[c] && CONTENT[c].palabras) && P().ajustes.palabras !== false;
   const GLOS = {};
   function frasesGlosadas(c) {
-    if (!GLOS[c]) GLOS[c] = new Set(K.frasesDelPlan(CONTENT[c] && CONTENT[c].express).map(K.normSentence));
+    if (!GLOS[c]) {
+      const co = CONTENT[c] || {}, rev = co.palabrasSemanas || [];
+      const semanas = (co.semanas || []).filter(s => rev.indexOf(s.n) >= 0);
+      GLOS[c] = new Set(K.frasesDelPlan(co.express).concat(K.frasesDelPlan({ semanas })).map(K.normSentence));
+    }
     return GLOS[c];
   }
   function glosasDe(c, t) {
@@ -1435,6 +1439,12 @@
     const fill = st.res ? `<span class="blank ${st.res === 'ok' ? 'ok' : 'bad'}">${esc(it.ops[st.pick])}</span>${st.res === 'bad' ? ` <span class="blank ok">${esc(it.ops[it.ok])}</span>` : ''}` : '<span class="blank" aria-label="hueco">&nbsp;</span>';
     return esc(m[1]) + fill + esc(m[3]);
   }
+  // El texto de la lectura de una pregunta de comprensión, cuando la pregunta sale fuera de ella (Ejercicios variados,
+  // Tus errores): sin él no se puede contestar. Abierto; la traducción, plegada.
+  function lectCtx(c, r) {
+    const br = x => esc(x).replace(/\n/g, '<br>');
+    return `<details class="lect-ctx" open><summary>Del texto «${esc(r.titulo)}»</summary><div class="reading t" lang="${c}">${br(r.texto)}</div>${r.traduccion ? `<details class="lect-tr"><summary>Ver la traducción</summary><p>${br(r.traduccion)}</p></details>` : ''}</details>`;
+  }
   function itemHtml(c, it, st, k, salt) {
     const lg = `lang="${c}"`, ans = !!st.res, ke = esc(k), seed = (it.seed || 7) + (salt || 0) * 31;
     const opts = (ops, target) => {
@@ -1450,7 +1460,9 @@
       }).join('')}</div>`;
     };
     if (it.t === 'mc') {
-      let h = `<p class="itype">${it.tipo === 'sig' ? 'Significado' : it.tipo === 'inv' ? 'Al revés' : it.tipo === 'corr' ? 'Corrige' : 'Elige'}</p>`;
+      const lect = it.lect ? readingById(c, it.lect) : null;
+      let h = `<p class="itype">${lect ? 'Lectura' : it.tipo === 'sig' ? 'Significado' : it.tipo === 'inv' ? 'Al revés' : it.tipo === 'corr' ? 'Corrige' : 'Elige'}</p>`;
+      if (lect) h += lectCtx(c, lect);
       if (it.show != null) h += `<div class="show">${it.showEs ? `<span class="show-es">«${esc(it.show)}»</span>` : `<span class="show-t t" ${lg}>${esc(it.show)}</span>${it.say ? sayBtn(c, it.say, 'Escuchar') : ''}`}</div>`;
       return h + `<p class="q">${fmt(it.q)}</p>` + opts(it.ops, !!it.opsT);
     }
@@ -1700,7 +1712,8 @@
   function rebuildItem(c, k, bank, R) {
     let m;
     if ((m = /^ex:(.+)#(\d+)$/.exec(k))) { const l = lessonById(c, m[1]), e = l && (l.ejercicios || [])[+m[2]]; if (!e) return false; const it = lessonItem(l, e, +m[2], c); it.seed += Math.floor(R() * 50); return it; }
-    if ((m = /^rq:(.+)#(\d+)$/.exec(k))) { const r = readingById(c, m[1]), q = r && (r.preguntas || [])[+m[2]]; return q ? { t: 'mc', k, q: q.q, ops: q.ops, ok: q.ok, seed: Math.floor(R() * 9000) + 1 } : false; }
+    // una pregunta de comprensión fuera de su lectura lleva la lectura (lect), para enseñar el texto con ella
+    if ((m = /^rq:(.+)#(\d+)$/.exec(k))) { const r = readingById(c, m[1]), q = r && (r.preguntas || [])[+m[2]]; return q ? { t: 'mc', k, q: q.q, ops: q.ops, ok: q.ok, lect: r.id, seed: Math.floor(R() * 9000) + 1 } : false; }
     if ((m = /^card:(.+):(\w+)$/.exec(k))) {
       const d = bank.cards.find(x => x.id === m[1]); if (!d) return false;
       // Si ya no se puede construir (p. ej. era un ejercicio mal hecho que se ha retirado), se olvida; si solo falta la voz, espera.
