@@ -633,14 +633,17 @@
         (l.ejercicios || []).forEach(e => { add(e.x); if (e.t === 'oir' || e.t === 'mc') (e.ops || []).forEach(add); });
       }
     }
+    // Responder a la familia: lo que te dicen y lo que puedes contestar
+    for (const p of (x && x.responder && x.responder.preguntas) || []) { add(p.q && p.q[0]); (p.r || []).forEach(r => add(r && r[0])); }
     return out;
   }
 
   // ---------- Tu progreso, para que Claude sepa cómo vas (perfil/aprendizaje.json) ----------
   // Todo lo que hace falta para diagnosticar: lecciones, tarjetas (con su estado de repaso), aciertos por día y por
   // tipo de ejercicio, lo que fallas (y qué contestaste), repasos por día y minutos. Ni claves, ni nombres, ni chats.
-  // drill: Audio para hablar (oyes el español y lo dices); pron: Repite y grábate › Comprobar pronunciación.
-  const TIPOS_EJ = { sig: 'significado', inv: 'al revés', oir: 'escucha', hueco: 'completa', orden: 'ordena', decir: 'dilo', corr: 'corrige', mc: 'elige', tarjeta: 'tarjeta', drill: 'dilo de oído', pron: 'pronuncia' };
+  // drill: Audio para hablar (oyes el español y lo dices); pron: repetir una frase y comprobar la pronunciación (Repite y
+  // grábate, Hablar a tu ritmo, Responder a la familia); resp: lo que contestaste en Responder a la familia.
+  const TIPOS_EJ = { sig: 'significado', inv: 'al revés', oir: 'escucha', hueco: 'completa', orden: 'ordena', decir: 'dilo', corr: 'corrige', mc: 'elige', tarjeta: 'tarjeta', drill: 'dilo de oído', pron: 'pronuncia', resp: 'responde' };
   function tipoDeClave(k, t) {
     if (t) return t;
     let m;
@@ -745,11 +748,11 @@
         fallos,
         correcciones: (x.err || []).map(e => ({ dijiste: e.dijiste || undefined, mejor: e.mejor, explicacion: e.exp || undefined, origen: e.src || undefined, fecha: e.d || undefined, superado: e.dom ? true : undefined })),
         // lo último que has hecho, en orden: cada ejercicio (y cada tarjeta) con lo que contestaste si fallaste (o
-        // noLoSe, si le diste a «No lo sé»), lo que tardaste (segundos: en las tarjetas, hasta darle la vuelta) y, si lo
-        // dijiste en voz alta, cuánto se parecía (0-100)
+        // noLoSe, si le diste a «No lo sé»; pista, si en «Dilo» pediste las primeras letras), lo que tardaste (segundos:
+        // en las tarjetas, hasta darle la vuelta) y, si lo dijiste en voz alta, cuánto se parecía (0-100)
         intentos: (x.hist || []).filter(h => h && h.t).slice(-500).map(h => Object.assign({ cuando: new Date(h.t).toISOString(), tipo: TIPOS_EJ[h.ty] || h.ty || '', ok: !!h.ok, clave: h.k || '' },
           h.x ? { dijiste: h.x } : {}, h.q ? { pregunta: h.q } : {}, h.a ? { respuesta: h.a } : {}, h.m ? { como: h.m } : {}, h.s ? { donde: h.s } : {},
-          h.ns ? { noLoSe: true } : {}, h.ms > 0 ? { segundos: Math.round(h.ms / 100) / 10 } : {}, typeof h.p === 'number' ? { parecido: h.p } : {})),
+          h.ns ? { noLoSe: true } : {}, h.pi ? { pista: true } : {}, h.ms > 0 ? { segundos: Math.round(h.ms / 100) / 10 } : {}, typeof h.p === 'number' ? { parecido: h.p } : {})),
         // cómo te entiende el micro cada frase, de la peor a la mejor: veces, cuántas bien (≥ 60), la nota media y la
         // última (0-100), el último día y lo último que oyó cuando no fue perfecto
         pronunciacion: Object.values(x.pron || {}).filter(p => p && p.t && p.n > 0)

@@ -130,8 +130,8 @@ for (const co of ACTIVE) {
 // rato. Lo que es solo de ese plan (`textos`, `ultimo`, `nivelIA`, y en cada rato `rutina`, `hora` y `detalle`) es
 // opcional, y si está, bien hecho.
 const ymd = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
-const ACTIVIDADES = ['lec', 'rep', 'aud', 'esc', 'con', 'par', 'hab', 'lee'];
-const VISTAS = ['leccion', 'repasar', 'drill', 'escucha', 'chat', 'grabar', 'pareja', 'ejercicios'];
+const ACTIVIDADES = ['lec', 'rep', 'aud', 'esc', 'con', 'par', 'hab', 'lee', 'rit', 'res'];
+const VISTAS = ['leccion', 'repasar', 'drill', 'escucha', 'chat', 'grabar', 'pareja', 'ejercicios', 'ritmo', 'responder'];
 function checkBloques(f, x) {
   if (!Array.isArray(x.bloques) || !x.bloques.length) { bad(f, 'el plan no tiene bloques (los ratos del día)'); return; }
   const vistos = new Set();
@@ -147,6 +147,13 @@ function checkBloques(f, x) {
     if (b.rutina !== undefined && !str(b.rutina)) bad(at, 'rutina: el nombre de su rutina en Kairós');
     if (b.hora !== undefined && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(b.hora)) bad(at, 'hora: «9:45», «21:30»…', JSON.stringify(b.hora));
     if (b.detalle !== undefined && !str(b.detalle)) bad(at, 'detalle: lo que se hace en el rato, en una frase');
+    // sin clave de Claude, lo que se hace en los minutos de la conversación (tareasDe en js/app.js)
+    if (b.sinClave !== undefined) {
+      const sc = b.sinClave;
+      if (!b.tareas.some(t => t[0] === 'con')) bad(at, 'sinClave sin conversación (con) en sus tareas');
+      if (!Array.isArray(sc) || sc.length !== 3 || (b.act || []).indexOf(sc[0]) < 0 || sc[0] === 'con' || !str(sc[1]) || VISTAS.indexOf(sc[2]) < 0) bad(at, 'sinClave: [actividad del rato, nombre, vista]', JSON.stringify(sc));
+      if (sc && sc[2] === 'responder' && !x.responder) bad(at, 'sinClave lleva a Responder y el plan no tiene responder');
+    }
   }
   const todas = [].concat(...x.bloques.map(b => b.act || []));
   if (new Set(todas).size !== todas.length) bad(f, 'una actividad cuenta en dos ratos', JSON.stringify(todas));
@@ -171,6 +178,25 @@ function checkPropio(f, x) {
     for (const k of ['que', 'nota']) if (u[k] !== undefined && (!u[k] || typeof u[k] !== 'object' || Object.keys(u[k]).some(id => ids.indexOf(id) < 0 || !str(u[k][id])))) bad(f, `ultimo.${k}: una frase por rato`, JSON.stringify(u[k]));
   }
   if (x.nivelIA !== undefined && (!str(x.nivelIA) || x.nivelIA.indexOf('{dia}') < 0)) bad(f, 'nivelIA: lo que se le dice a Claude, con {dia}');
+  if (x.responder !== undefined) checkResponder(f, x);
+}
+// Responder a la familia (vResponder en js/app.js): lo que te dicen, quién y desde qué día del plan, y respuestas que
+// valen, [en el idioma, en español]; sin repetir lo que te dicen.
+function checkResponder(f, x) {
+  const rp = x.responder, at = `${f} responder`;
+  if (!rp || !str(rp.titulo) || !Array.isArray(rp.preguntas) || !rp.preguntas.length) { bad(at, 'falta titulo o preguntas'); return; }
+  if (rp.intro !== undefined && !str(rp.intro)) bad(at, 'intro: una frase');
+  const vistas = new Set();
+  rp.preguntas.forEach((p, i) => {
+    const w = `${at} #${i + 1}`;
+    if (!p || !Array.isArray(p.q) || !str(p.q[0]) || !str(p.q[1])) { bad(w, 'q: [lo que te dicen, en español]'); return; }
+    if (!(Number.isInteger(p.dia) && p.dia >= 1 && p.dia <= x.dias)) bad(w, `dia: el día del plan desde el que sale (1-${x.dias})`, JSON.stringify(p.dia));
+    if (p.de !== undefined && !str(p.de)) bad(w, 'de: quién te lo dice');
+    if (!Array.isArray(p.r) || !p.r.length || p.r.some(r => !Array.isArray(r) || r.length !== 2 || !str(r[0]) || !str(r[1]))) bad(w, 'r: [[respuesta, en español], …]');
+    if (p.nota !== undefined && !str(p.nota)) bad(w, 'nota: una frase');
+    const k = C.normSentence(p.q[0]);
+    if (vistas.has(k)) bad(w, 'repetida:', p.q[0]); vistas.add(k);
+  });
 }
 for (const co of ACTIVE) {
   const f = `courses/${co.id}-express.js`;
@@ -254,6 +280,8 @@ for (const co of ACTIVE) {
       }
     }
   }
+  // Responder a la familia: lo que te dicen y las respuestas
+  for (const p of (x && x.responder && x.responder.preguntas) || []) { deben.push([p.q[0], 'responder']); (p.r || []).forEach(r => deben.push([r[0], 'responder (respuesta)'])); }
   let nf = 0;
   const faltan = new Map();
   for (const [t, at] of deben) {
