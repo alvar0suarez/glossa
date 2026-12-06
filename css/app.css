@@ -599,3 +599,23 @@ html.zoomed body { overflow-x: clip; }
 .xp-bh + .tasks + .hint { margin-top: 8px; }
 .xp-intro { border-left: 4px solid var(--accent); }
 .xp-intro p { margin: 0 0 8px; }
+
+/* «Dilo»: la pista (las primeras letras) y repetirla después */
+.pista { font-size: 1.3rem; letter-spacing: .08em; word-spacing: .2em; color: var(--accent); margin: 2px 0 10px; overflow-wrap: anywhere; }
+.pista-btn { margin: 0 0 10px; }
+.pista-btn svg { width: 16px; height: 16px; margin-right: 4px; }
+.heard.rp { margin-top: 6px; }
+
+/* Responder a la familia */
+.resp-q .t.big { font-size: 1.75rem; line-height: 1.25; margin: 0 0 6px; }
+.resp-q .listen { margin: 4px 0 10px; }
+.resp-es { margin: 0 0 12px; }
+.resp-es .muted { margin: 2px 0 4px; }
+.resp .write { margin: 4px 0 8px; }
+.resp-r { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; gap: 10px; }
+.resp-r li { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; }
+.resp-r li.best { border-color: var(--good); background: color-mix(in srgb, var(--good) 8%, var(--surface)); }
+.resp-r .rr-t { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; }
+.resp-r .rr-rep { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; }
+.resp-r .rr-rep .heard { margin: 0; }
+.resp-r .glosas { margin: 4px 0 0; }

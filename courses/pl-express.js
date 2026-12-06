@@ -36,10 +36,12 @@ window.CONTENT.pl.express = {
   nivelIA: 'Está en el día {dia} de un plan exprés de 20 días para la Nochebuena: aprende frases hechas (saludar, presentarse, la mesa, brindar, felicitar), casi sin gramática; es principiante absoluto (A0-A1). Usa las frases del plan tal cual y no le pidas formas que no conoce.',
   // Los tres ratos de cada día. `tareas`: [actividad, nombre, minutos, vista]; la actividad es la clave con la que
   // Glossa cuenta el tiempo (lec lección, rep tarjetas y ejercicios, aud escuchar y repetir, esc escucha nativa, hab
-  // grabarte, con conversación con Claude). `act`: todo lo que cuenta en ese rato (por la noche, también la sesión
-  // con ella, par). Kairós pone cada rato en tu agenda con lo que toca ese día y lo da por hecho cuando llevas
-  // `listo` minutos (planKairos, en js/app.js). Para «Tu plan de estudio» de Kairós, cómo se llama la rutina de
-  // cada rato (`rutina`), a qué hora va (`hora`, si tiene) y lo que se hace en él (`detalle`).
+  // grabarte, con conversación con Claude, rit hablar a tu ritmo, res responder a la familia). `act`: todo lo que
+  // cuenta en ese rato (por la noche, también la sesión con ella, par, y grabarte). `sinClave`: [actividad, nombre,
+  // vista], lo que se hace en los minutos de la conversación si no tienes clave de Claude. Kairós pone cada rato en tu
+  // agenda con lo que toca ese día y lo da por hecho cuando llevas `listo` minutos (planKairos, en js/app.js). Para
+  // «Tu plan de estudio» de Kairós, cómo se llama la rutina de cada rato (`rutina`), a qué hora va (`hora`, si tiene)
+  // y lo que se hace en él (`detalle`).
   bloques: [
     { id: 'manana', titulo: 'Por la mañana', que: 'Lección y tarjetas', min: 25, listo: 20, act: ['lec', 'rep'],
       rutina: 'Lección y tarjetas de polaco', hora: '9:45', detalle: 'la lección del día y las tarjetas',
@@ -47,10 +49,57 @@ window.CONTENT.pl.express = {
     { id: 'dia', titulo: 'Durante el día', que: 'Escuchar', min: 20, listo: 15, act: ['aud', 'esc'],
       rutina: 'Escuchar polaco', detalle: 'escuchar y repetir (vale andando) y escucha nativa',
       tareas: [['aud', 'Escuchar y repetir', 10, 'drill'], ['esc', 'Escucha nativa', 10, 'escucha']] },
-    { id: 'noche', titulo: 'Por la noche', que: 'Hablar', min: 30, listo: 25, act: ['con', 'hab', 'par'],
-      rutina: 'Hablar polaco', hora: '21:30', detalle: 'conversación con Claude y grabarte; con ella, cuando podáis',
-      tareas: [['con', 'Conversación', 20, 'chat'], ['hab', 'Repite y grábate', 10, 'grabar']] }
+    { id: 'noche', titulo: 'Por la noche', que: 'Hablar', min: 30, listo: 25, act: ['con', 'res', 'rit', 'hab', 'par'],
+      rutina: 'Hablar polaco', hora: '21:30', detalle: 'responder a la familia (o conversación con Claude) y hablar a tu ritmo; con ella, cuando podáis',
+      tareas: [['con', 'Conversación', 15, 'chat'], ['rit', 'Hablar a tu ritmo', 15, 'ritmo']],
+      sinClave: ['res', 'Responder a la familia', 'responder'] }
   ],
+  // Responder a la familia (Hablar › Responder a la familia; sin clave de Claude, es la conversación de la noche): lo que
+  // te van a decir o a preguntar en casa y en la cena, y cómo puedes contestar con las frases del plan. Sale desde que
+  // haces la lección del día `dia` (la de la frase más tardía). `de`: quién te lo dice; `r`: respuestas que valen,
+  // [polaco, español], la primera la más completa; «…» es tu nombre (el de Ajustes; sin él, se queda «…»). `nota`: lo
+  // que conviene saber. Todas salen palabra a palabra (courses/pl-palabras.js).
+  responder: {
+    titulo: 'Responder a la familia',
+    intro: 'Te dicen o te preguntan lo de verdad: en la puerta, en la mesa y con el opłatek. Escúchalo, contesta en voz alta como te salga y luego mira y oye una respuesta que vale. Repítela.',
+    preguntas: [
+      { dia: 3, de: 'su madre', q: ['Jak się masz?', '¿Qué tal estás?'], r: [['Dobrze, dziękuję. A Pani?', 'Bien, gracias. ¿Y usted?']],
+        nota: 'A sus padres, de usted: «A Pani?» a ella y «A Pan?» a él. A tu chica o a alguien joven, «A ty?».' },
+      { dia: 6, de: 'su madre', q: ['Jak masz na imię?', '¿Cómo te llamas?'], r: [['Mam na imię… Miło mi Panią poznać.', 'Me llamo… Encantado de conocerla.'], ['Mam na imię…', 'Me llamo…']] },
+      { dia: 6, de: 'su padre', q: ['Skąd jesteś?', '¿De dónde eres?'], r: [['Jestem z Hiszpanii. Mieszkam w Madrycie.', 'Soy de España. Vivo en Madrid.'], ['Jestem z Hiszpanii.', 'Soy de España.']] },
+      { dia: 6, de: 'su padre', q: ['Czym się zajmujesz?', '¿A qué te dedicas?'], r: [['Pracuję w firmie w Madrycie.', 'Trabajo en una empresa en Madrid.']] },
+      { dia: 6, de: 'su madre', q: ['Gdzie mieszkasz?', '¿Dónde vives?'], r: [['Mieszkam w Madrycie.', 'Vivo en Madrid.']] },
+      { dia: 7, de: 'su tía', q: ['A u was w Hiszpanii też jecie karpia na Wigilię?', '¿Y en España también coméis carpa en Nochebuena?'], r: [['Przepraszam, nie rozumiem. Wolniej, proszę.', 'Perdón, no entiendo. Más despacio, por favor.'], ['Może Pani powtórzyć?', '¿Puede repetirlo? (a ella)']],
+        nota: 'Si no lo entiendes, dilo: es lo más útil que vas a decir. Con «Más despacio» lo oyes como te lo repetirían.' },
+      { dia: 8, de: 'su madre', q: ['Dobry wieczór! Wejdź, proszę.', '¡Buenas noches! Pasa, por favor.'], r: [['Dobry wieczór! Dziękuję za zaproszenie.', '¡Buenas noches! Gracias por la invitación.'], ['Dobry wieczór! Proszę, to dla Pani.', '¡Buenas noches! Tome, es para usted.']] },
+      { dia: 8, de: 'su madre', q: ['Jak minęła podróż?', '¿Qué tal el viaje?'], r: [['Dobrze, dziękuję. Jestem trochę zmęczony.', 'Bien, gracias. Estoy un poco cansado.'], ['Dobrze, dziękuję.', 'Bien, gracias.']] },
+      { dia: 8, de: 'su padre', q: ['Rozbierz się!', '¡Quítate el abrigo!'], r: [['Dziękuję. Czy mam zdjąć buty?', 'Gracias. ¿Me quito los zapatos?']],
+        nota: 'En las casas polacas se suelen quitar los zapatos: pregúntalo.' },
+      { dia: 9, de: 'su abuela', q: ['Częstuj się!', '¡Sírvete!'], r: [['Dziękuję, wszystko jest pyszne.', 'Gracias, todo está buenísimo.'], ['Dziękuję!', '¡Gracias!']] },
+      { dia: 9, de: 'su madre', q: ['Smakuje ci?', '¿Te gusta? (la comida)'], r: [['Bardzo mi smakuje.', 'Me gusta mucho.'], ['Wszystko jest pyszne.', 'Todo está buenísimo.'], ['Przepyszne!', '¡Riquísimo!']] },
+      { dia: 10, de: 'su madre', q: ['Nałożyć ci jeszcze?', '¿Te sirvo más?'], r: [['Tak, poproszę. Tylko troszeczkę.', 'Sí, por favor. Solo un poquito.'], ['Dziękuję, już nie mogę.', 'Gracias, ya no puedo más.'], ['Może później.', 'Quizá luego.']] },
+      { dia: 10, de: 'su abuela', q: ['Weź jeszcze kawałek!', '¡Coge otro trozo!'], r: [['Dziękuję, już się najadłem.', 'Gracias, ya he comido bastante.'], ['Tylko troszeczkę.', 'Solo un poquito.']],
+        nota: 'Las abuelas insisten: dilo con una sonrisa. Y si quieres, «Może później», quizá luego.' },
+      { dia: 11, de: 'su padre', q: ['Czego się napijesz?', '¿Qué vas a tomar?'], r: [['Poproszę szklankę wody.', 'Un vaso de agua, por favor.']] },
+      { dia: 11, de: 'su madre', q: ['Napijesz się herbaty?', '¿Te tomas un té?'], r: [['Tak, poproszę.', 'Sí, por favor.'], ['Nie, dziękuję.', 'No, gracias.']] },
+      { dia: 12, de: 'su padre', q: ['Spróbuj pierogów!', '¡Prueba los pierogi!'], r: [['Dziękuję! Z czym są te pierogi?', '¡Gracias! ¿De qué son estos pierogi?'], ['Pierwszy raz jem pierogi.', 'Es la primera vez que como pierogi.']] },
+      { dia: 12, de: 'su abuela', q: ['Uważaj na ości!', '¡Cuidado con las espinas!'], r: [['Dziękuję!', '¡Gracias!'], ['Przepraszam, co to znaczy?', 'Perdón, ¿qué significa?']],
+        nota: 'Si una palabra no te suena, pregunta por ella. «Ości» son las espinas: la carpa tiene muchas.' },
+      { dia: 13, de: 'su padre', q: ['Na zdrowie!', '¡Salud!'], r: [['Na zdrowie! Zdrowie gospodarzy!', '¡Salud! ¡Por los anfitriones!'], ['Za rodzinę!', '¡Por la familia!']] },
+      { dia: 15, de: 'su madre', q: ['Smacznego!', '¡Que aproveche!'], r: [['Dziękuję, wzajemnie!', '¡Gracias, igualmente!']] },
+      { dia: 15, de: 'su tía', q: ['Wesołych Świąt!', '¡Feliz Navidad!'], r: [['Wzajemnie! Wszystkiego najlepszego!', '¡Igualmente! ¡Todo lo mejor!'], ['Wesołych Świąt!', '¡Feliz Navidad!']] },
+      { dia: 16, de: 'su madre', q: ['Podzielmy się opłatkiem!', '¡Compartamos el opłatek!'], r: [['Wesołych Świąt! Życzę Pani zdrowia i szczęścia.', '¡Feliz Navidad! Le deseo salud y felicidad.']],
+        nota: 'Con el opłatek, cada uno parte un trocito de la oblea del otro y le desea algo.' },
+      { dia: 16, de: 'su madre', q: ['Zdrowia, szczęścia, pomyślności!', '¡Salud, felicidad y prosperidad!'], r: [['Dziękuję, wzajemnie!', '¡Gracias, igualmente!'], ['Dziękuję! Żebyśmy za rok znowu byli razem!', '¡Gracias! ¡Que el año que viene volvamos a estar juntos!']] },
+      { dia: 16, de: 'su abuela', q: ['Żebyś szybko nauczył się polskiego!', '¡Que aprendas polaco pronto!'], r: [['Dziękuję, bardzo się staram.', 'Gracias, me esfuerzo mucho.']] },
+      { dia: 17, de: 'su tía', q: ['Jak się poznaliście?', '¿Cómo os conocisteis?'], r: [['Poznaliśmy się w Madrycie dwa lata temu.', 'Nos conocimos en Madrid hace dos años.']] },
+      { dia: 17, de: 'su tía', q: ['Jak długo jesteście razem?', '¿Cuánto tiempo lleváis juntos?'], r: [['Dwa lata.', 'Dos años.']] },
+      { dia: 17, de: 'su tía', q: ['Kiedy ślub?', '¿Para cuándo la boda?'], r: [['Zobaczymy!', '¡Ya veremos!']], nota: 'La pregunta de todas las Navidades: con una sonrisa.' },
+      { dia: 17, de: 'su padre', q: ['Podoba ci się w Polsce?', '¿Te gusta Polonia?'], r: [['Bardzo mi się tu podoba. Pierwszy raz spędzam święta w Polsce.', 'Me gusta mucho estar aquí. Es la primera vez que paso la Navidad en Polonia.'], ['Bardzo mi się tu podoba.', 'Me gusta mucho estar aquí.']] },
+      { dia: 19, de: 'su madre', q: ['To dla ciebie.', 'Esto es para ti.'], r: [['Dziękuję za prezent! Czy mogę otworzyć?', '¡Gracias por el regalo! ¿Puedo abrirlo?'], ['Bardzo mi się podoba!', '¡Me gusta mucho!']] },
+      { dia: 20, de: 'su padre', q: ['Do widzenia!', '¡Adiós!'], r: [['Dziękuję za gościnę, było wspaniale. Do zobaczenia!', 'Gracias por la hospitalidad, ha sido estupendo. ¡Nos vemos!'], ['Dziękuję za wszystko. Zapraszam do Madrytu!', 'Gracias por todo. ¡Os invito a Madrid!']] }
+    ]
+  },
   semanas: [
     {
       n: 1, titulo: 'Lo básico: saludar, entender y presentarte', dias: [1, 7],

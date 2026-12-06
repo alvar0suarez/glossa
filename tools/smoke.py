@@ -555,8 +555,10 @@ async def main():
             check(await xp.locator('.xp-steps i.ok').count() == 1 and await xp.locator('.tasks .task.done').count() >= 1, 'plan: en Hoy, el día 1 hecho')
             bh = [(await x.inner_text()).replace('\n', ' ') for x in await xp.locator('.xp-bh').all()]
             noche = await xp.locator('.xp-bh').nth(2).evaluate("h => h.nextElementSibling.innerText")
-            check(len(bh) == 3 and bh[0].lower().startswith('por la mañana') and bh[2].endswith('/30 min') and 'Repite y grábate' in noche and '/30 min' in noche and 'Conversación' not in noche,
-                  'plan: Hoy en tres ratos; sin clave de Claude, la noche es «Repite y grábate» (%s)' % ' | '.join(bh))
+            check(len(bh) == 3 and bh[0].lower().startswith('por la mañana') and bh[2].endswith('/30 min') and 'Responder a la familia' in noche and 'Hablar a tu ritmo' in noche
+                  and await xp.locator('.task-go[data-go="responder"] .task-min').inner_text() == '0/15 min' and await xp.locator('.task-go[data-go="ritmo"] .task-min').inner_text() == '0/15 min'
+                  and 'Conversación' not in noche,
+                  'plan: Hoy en tres ratos; sin clave de Claude, la noche es «Responder a la familia» y «Hablar a tu ritmo» (%s)' % ' | '.join(bh))
             await xp.screenshot(path=f'{SHOTS}/60b_plan_ratos_movil.png', full_page=True)
             await xp.goto(URL + '?prueba#grabar'); await xp.wait_for_timeout(400)
             check('Mam na imię' in await xtext(), 'plan: «Repite y grábate» empieza por el reto de la semana')
@@ -605,6 +607,65 @@ async def main():
                   'plan: Audio para hablar apunta lo que te oyó, frase a frase (%s)' % json.dumps(hd[:1], ensure_ascii=False)[:200])
             prn = (await xdoc('pl')).get('pron') or {}
             check(len(prn) >= 3 and all(v.get('n', 0) >= 1 and v.get('d') == '2026-12-05' for v in prn.values()), 'plan: la nota de cada frase se guarda (%d frases)' % len(prn))
+            # ---------- Hablar a tu ritmo y Responder a la familia, con las lecciones de los días 2 a 9 hechas (un rato) ----------
+            await xp.evaluate("async () => { const l = Store.doc('pl').lec; for (let d = 2; d <= 9; d++) l['plx-' + d] = '2026-12-05'; Store.mark('pl'); await Store.flush(); }")
+            await xp.goto(URL + '?prueba#hablar'); await xp.wait_for_timeout(300)
+            hub = await xtext()
+            check(0 <= hub.find('Hablar a tu ritmo') < hub.find('Responder a la familia') < hub.find('Audio para hablar'), 'plan: Hablar empieza por lo que va a tu ritmo (Hablar a tu ritmo, Responder a la familia)')
+            await xclick('[data-go="ritmo"]', 400)
+            pal, rp_ok = [], False
+            for n in range(3):
+                await xclick('[data-act="ex-pista"]', 150)
+                pista = (await xtext('.pista')) if await xp.locator('.pista').count() else ''
+                pal.append(len(pista.split()))
+                if n == 1:
+                    await xclick('[data-act="ex-skip"]', 250)
+                else:
+                    await xp.evaluate("window.__stt = 'zzz'"); await xclick('#main-act', 420)
+                ans = (await xtext('.fb-ans .t')).strip() if await xp.locator('.fb-ans .t').count() else ''
+                check(pista and '_' in pista and ans and pista[0] == ans[0] and len(pista.split()) == len(ans.split()), f'Hablar a tu ritmo: la pista son las primeras letras ({pista} → {ans})')
+                if n == 0:
+                    await xp.evaluate(f'window.__stt = {json.dumps(ans)}'); await xclick('[data-act="ex-rep"]', 420)
+                    rp_ok = '¡Bien dicho!' in (await xtext('.heard.rp') if await xp.locator('.heard.rp').count() else '')
+                    await xp.screenshot(path=f'{SHOTS}/63e_plan_hablar_ritmo_movil.png')
+                await xclick('#main-act[data-act="ex-next"]', 200)
+            check(pal == sorted(pal), f'Hablar a tu ritmo: de lo corto a lo largo ({pal} palabras)')
+            hh = (await xdoc('pl')).get('hist', [])
+            hr = [h for h in hh if h.get('s') == 'hablar']
+            check(rp_ok and any(h.get('ty') == 'pron' for h in hr) and sum(1 for h in hr if h.get('ty') == 'decir' and h.get('pi') == 1) == 3 and any(h.get('ns') for h in hr),
+                  'Hablar a tu ritmo: «Repetirla» y la pista se apuntan (%d intentos)' % len(hr))
+            await xp.goto(URL + '?prueba#responder'); await xp.wait_for_timeout(500)
+            q0 = await xtext('.resp-q .t')
+            check(await xp.locator('.item .hint').count() == 1 and re.search(r'te (pregunta|dice)$', (await xtext('.item .itype')).strip().lower()) and q0 and await xp.locator('.resp-es').count() == 0,
+                  'Responder a la familia: quién te lo dice y qué, sin la traducción (%s)' % q0)
+            await xclick('[data-act="resp-es"]', 150)
+            check(await xp.locator('.resp-es .glosas .gl').count() >= 2 and '«' in await xtext('.resp-es'), 'Responder a la familia: «¿Qué significa?» enseña la traducción y palabra a palabra')
+            await xp.evaluate("window.__stt = 'Dziękuję bardzo'"); await xclick('#main-act', 450)
+            r0 = await xp.locator('.resp-r li .t').first.inner_text() if await xp.locator('.resp-r li').count() else ''
+            check('Te he oído: «Dziękuję bardzo»' in await xtext('.item') and r0, 'Responder a la familia: lo que te oyó y respuestas que valen (%s)' % r0)
+            await xp.evaluate(f'window.__stt = {json.dumps(r0)}'); await xclick('[data-act="resp-rep"][data-j="0"]', 450)
+            check('¡Bien dicho!' in await xtext('.resp-r li'), 'Responder a la familia: «Repetirla» dice cómo te ha salido')
+            await xp.screenshot(path=f'{SHOTS}/63f_plan_responder_movil.png', full_page=True)
+            await xclick('#main-act[data-act="resp-next"]', 300)
+            await xclick('[data-act="resp-nolose"]', 250)
+            check(await xp.locator('.resp-r li').count() >= 1 and await xp.locator('.heard').count() == 0, 'Responder a la familia: «No lo sé» enseña cómo contestar')
+            await xclick('#main-act[data-act="resp-next"]', 300)
+            await xclick('[data-act="ex-mode"]', 200)
+            await xp.fill('input[data-rtyped]', 'Dziękuję'); await xclick('#main-act[data-act="resp-write"]', 300)
+            check('Has escrito: «Dziękuję»' in await xtext('.item'), 'Responder a la familia: también por escrito')
+            await xclick('#main-act[data-act="resp-next"]', 300); await xclick('[data-act="ex-mode"]', 200)
+            for _ in range(10):
+                if await xp.locator('.resumen').count(): break
+                if await xp.locator('[data-act="resp-nolose"]').count(): await xclick('[data-act="resp-nolose"]', 150)
+                await xclick('#main-act[data-act="resp-next"]', 250)
+            check(await xp.locator('.resumen').count() == 1 and await xp.locator('.resumen .costo li').count() == 8 and '2 de 8' in await xtext('.resumen .score'),
+                  'Responder a la familia: al acabar, tu chuleta (%s)' % (await xtext('.resumen .done-card') if await xp.locator('.resumen').count() else ''))
+            await xp.screenshot(path=f'{SHOTS}/63g_plan_responder_chuleta_movil.png', full_page=True)
+            hf = [h for h in (await xdoc('pl')).get('hist', []) if h.get('s') == 'familia']
+            check(sum(1 for h in hf if h.get('ty') == 'resp') >= 8 and any(h.get('ty') == 'resp' and h.get('m') == 'escrito' and 'p' not in h for h in hf) and any(h.get('ty') == 'resp' and h.get('m') == 'voz' and isinstance(h.get('p'), int) for h in hf) and any(h.get('ty') == 'pron' for h in hf)
+                  and any(h.get('ty') == 'resp' and h.get('x') == 'Dziękuję bardzo' and isinstance(h.get('p'), int) for h in hf) and (await xdoc('perfil'))['ajustes'].get('escribir') is False,
+                  'Responder a la familia: lo que contestas y lo que repites se apuntan (%d)' % len(hf))
+            await xp.evaluate("async () => { const l = Store.doc('pl').lec; for (let d = 2; d <= 9; d++) delete l['plx-' + d]; Store.mark('pl'); await Store.flush(); }")
             await xp.goto(URL + '?prueba#progreso'); await xp.wait_for_timeout(400)
             check('Control de la semana 1 del plan' in await xtext(), 'plan: Progreso enseña el control de la semana del plan')
             await xp.locator('[data-act="ctrl"][data-w="x1"]').first.check(); await xp.wait_for_timeout(200)
@@ -633,7 +694,8 @@ async def main():
                 its, prs = pl.get('intentos', []), pl.get('pronunciacion', [])
                 check(any(i.get('segundos') for i in its if i.get('donde') == 'leccion') and any(i.get('segundos') for i in its if i.get('tipo') == 'tarjeta')
                       and any(isinstance(i.get('parecido'), int) for i in its if i.get('tipo') == 'dilo' and i.get('como') == 'voz')
-                      and {'dilo de oído', 'pronuncia'} <= {i.get('tipo') for i in its} and all(i.get('pregunta') for i in its if i.get('donde') == 'leccion'),
+                      and {'dilo de oído', 'pronuncia', 'responde'} <= {i.get('tipo') for i in its} and all(i.get('pregunta') for i in its if i.get('donde') == 'leccion')
+                      and any(i.get('pista') is True and i.get('donde') == 'hablar' for i in its) and any(i.get('tipo') == 'responde' and i.get('donde') == 'familia' for i in its),
                       'aprendizaje.json: intentos con su pregunta, lo que tardaste y lo que oyó el micro')
                 check(len(prs) >= 3 and all(isinstance(x.get('media'), int) and x.get('frase') for x in prs) and prs == sorted(prs, key=lambda x: x['media']),
                       'aprendizaje.json: la pronunciación de cada frase, de la peor a la mejor (%s)' % ' · '.join(f"{x['frase'][:24]} {x['media']}" for x in prs[:4]))
@@ -656,12 +718,12 @@ async def main():
                       and d2[0].get('hecho') == 0 and d2[0].get('listo') is False,
                       'expediente.json: los tres ratos de cada día, con lo que toca y lo hecho (%s)' % json.dumps(d1, ensure_ascii=False)[:160])
                 check(len(pb) == 3 and (j.get('plan') or {}).get('idioma') == 'Polaco' and pb[0].get('rutina') == 'Lección y tarjetas de polaco' and pb[0].get('hora') == '9:45'
-                      and pb[1].get('rutina') == 'Escuchar polaco' and 'hora' not in pb[1] and pb[2].get('hora') == '21:30' and pb[2].get('detalle', '').startswith('conversación con Claude'),
+                      and pb[1].get('rutina') == 'Escuchar polaco' and 'hora' not in pb[1] and pb[2].get('hora') == '21:30' and pb[2].get('detalle', '').startswith('responder a la familia'),
                       'expediente.json: cada rato dice cómo se llama su rutina y a qué hora va, para «Tu plan de estudio» de Kairós')
             if ap:
                 pbl = (ap['json'].get('plan') or {}).get('bloques') or []
                 check([x.get('id') for x in pbl] == ['manana', 'dia', 'noche'] and all(isinstance(x.get('hoy'), int) for x in pbl)
-                      and [x.get('act') for x in pbl] == [['lec', 'rep'], ['aud', 'esc'], ['con', 'hab', 'par']] and [x.get('listo') for x in pbl] == [20, 15, 25]
+                      and [x.get('act') for x in pbl] == [['lec', 'rep'], ['aud', 'esc'], ['con', 'res', 'rit', 'hab', 'par']] and [x.get('listo') for x in pbl] == [20, 15, 25]
                       and pbl[1].get('que') == 'Escuchar' and pbl[2].get('titulo') == 'Por la noche',
                       'aprendizaje.json: cada rato, con lo que cuenta en él, cuándo está hecho y los minutos de hoy')
                 check((ap['json'].get('ajustes') or {}).get('conClaveDeClaude') is True, 'aprendizaje.json: dice que la clave de Claude está puesta, sin la clave')

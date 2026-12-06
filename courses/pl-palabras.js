@@ -64,6 +64,8 @@ window.CONTENT.pl.palabras = {
   'poznaliście': 'conocisteis', 'poznaliśmy': 'conocimos', 'dwa': 'dos', 'lata': 'años', 'temu': 'hace',
   'długo': 'tiempo', 'kiedy': 'cuándo', 'ślub': 'boda', 'zobaczymy': 'veremos', 'podoba': 'gusta', 'spędzam': 'paso',
   'u': 'en casa de', 'nas': 'nosotros', 'przynoszą': 'traen', 'trzej': 'tres', 'królowie': 'reyes',
+  // Responder a la familia («A u was w Hiszpanii też jecie karpia na Wigilię?»)
+  'was': 'vosotros', 'też': 'también', 'jecie': 'coméis', 'na wigilię': ['para', 'Nochebuena'],
   'pomogę': 'ayudaré', 'łazienka': 'baño', 'zaraz': 'enseguida', 'wracam': 'vuelvo', 'zimno': 'frío', 'czuję': 'siento',
   'domu': 'casa', 'idę': 'voy', 'spać': 'a dormir', 'wszystkim': 'a todos', 'zima': 'invierno', 'drobiazg': 'detalle',
   'trzeba': 'hace falta', 'otworzyć': 'abrir', 'właśnie': 'justo', 'tego': 'esto', 'potrzebowałem': 'necesitaba',

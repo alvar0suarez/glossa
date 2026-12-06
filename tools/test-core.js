@@ -221,6 +221,15 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
       fallos: { 'ex:plx-2#5': { n: 1, d: '2026-12-10', q: 'No sé cómo decirlo.', a: 'Nie wiem, jak to powiedzieć.', t: 'decir', ns: 1 } } }] });
   const i3 = pay3.idiomas.pl.intentos[0], f3 = pay3.idiomas.pl.fallos[0];
   eq([i3.noLoSe, i3.dijiste, i3.respuesta, f3.noLoSe, f3.dijiste].join(' | '), 'true |  | Nie wiem, jak to powiedzieć. | true | ', 'aprendizaje: «No lo sé» se apunta como tal');
+  // la pista en «Dilo» y lo que contestas en Responder a la familia
+  const pay4 = C.aprendizajePayload({ hoy: '2026-12-10', ahoraMs: Date.parse('2026-12-10T18:00:00Z'),
+    idiomas: [{ id: 'pl', nombre: 'Polaco', hist: [
+      { t: Date.parse('2026-12-10T17:00:00Z'), k: 'card:pl1-1:0:decir', ty: 'decir', ok: 1, s: 'hablar', q: 'Gracias.', m: 'voz', pi: 1, p: 92 },
+      { t: Date.parse('2026-12-10T17:01:00Z'), k: 'resp:smakuje ci', ty: 'resp', ok: 1, s: 'familia', m: 'voz', q: 'Smakuje ci?', x: 'bardzo mi smakuje', a: 'Bardzo mi smakuje.', p: 88 },
+      { t: Date.parse('2026-12-10T17:02:00Z'), k: 'card:pl1-1:0:decir', ty: 'decir', ok: 1, s: 'hablar', q: 'Gracias.', m: 'voz', p: 100 }] }] });
+  const [i4, r4, j4] = pay4.idiomas.pl.intentos;
+  eq([i4.pista, i4.donde, r4.tipo, r4.donde, r4.dijiste, r4.respuesta, r4.parecido, j4.pista].join(' | '), 'true | hablar | responde | familia | bardzo mi smakuje | Bardzo mi smakuje. | 88 | ', 'aprendizaje: la pista y lo que contestas a la familia');
+  eq(pay4.idiomas.pl.ejercicios.aciertos7.n, 0, 'aprendizaje: responder no cuenta como ejercicio');
 }
 // Palabra a palabra (Core.glosas): sueltas, juntas, notas, cortes y lo que no sale
 {
@@ -249,6 +258,8 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
       ejercicios: [{ t: 'oir', x: 'Tak.', ops: ['Tak.', 'Nie.'], ok: 0 }, { t: 'mc', q: '¿?', ops: ['Proszę.', 'sí'], ok: 0 }, { t: 'decir', es: 'Hola', x: 'Cześć!' }] }] }] };
   eq(C.frasesDelPlan(X).join(' | '), 'Jak masz na imię? | Smacznego! | Dobry wieczór! | Nie wiem. | Nie ma. | Dzień dobry. | Tak. | Tak. | Nie. | Proszę. | sí | Cześć!', 'frasesDelPlan: todas las del plan');
   eq(C.frasesDelPlan(null).length, 0, 'frasesDelPlan: sin plan');
+  const XR = { semanas: [], responder: { preguntas: [{ dia: 1, de: 'su madre', q: ['Smakuje ci?', '¿Te gusta?'], r: [['Bardzo mi smakuje.', 'Me gusta mucho.'], ['Przepyszne!', '¡Riquísimo!']] }] } };
+  eq(C.frasesDelPlan(XR).join(' | '), 'Smakuje ci? | Bardzo mi smakuje. | Przepyszne!', 'frasesDelPlan: también lo de Responder a la familia');
 }
 console.log(fails ? fails + ' FALLOS' : 'ratos: todo bien');
 process.exit(fails ? 1 : 0);
