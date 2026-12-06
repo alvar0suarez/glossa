@@ -665,6 +665,33 @@ async def main():
             check(sum(1 for h in hf if h.get('ty') == 'resp') >= 8 and any(h.get('ty') == 'resp' and h.get('m') == 'escrito' and 'p' not in h for h in hf) and any(h.get('ty') == 'resp' and h.get('m') == 'voz' and isinstance(h.get('p'), int) for h in hf) and any(h.get('ty') == 'pron' for h in hf)
                   and any(h.get('ty') == 'resp' and h.get('x') == 'Dziękuję bardzo' and isinstance(h.get('p'), int) for h in hf) and (await xdoc('perfil'))['ajustes'].get('escribir') is False,
                   'Responder a la familia: lo que contestas y lo que repites se apuntan (%d)' % len(hf))
+            # ---------- Leer: las lecturas del plan, desde Practicar y desde Hoy (con los días 1 a 9 hechos: 8 por delante) ----------
+            await xp.goto(URL + '?prueba#practicar'); await xp.wait_for_timeout(300)
+            leer = await xtext('.leer-card') if await xp.locator('.leer-card').count() else ''
+            check('Wiadomość' in leer and 'del día 3 del plan' in leer, 'Practicar: «Leer» propone la lectura del plan que toca (%s)' % leer[:140])
+            await xclick('.leer-card [data-go="lectura"]', 400)
+            check('lectura/plx-r1' in xp.url and 'lectura del plan · día 3' in (await xtext()).lower() and await xp.locator('.reading .w').count() >= 25,
+                  'Leer: abre la lectura del plan, con cada palabra para tocar (%s)' % xp.url.split('#')[-1])
+            await xclick('.reading .w >> nth=1', 250)
+            ws = await xtext('.word-sheet') if await xp.locator('.word-sheet').count() else ''
+            check('cariño' in ws, 'Leer: tocar una palabra dice qué significa (kochanie → %s)' % ws[:60])
+            await xclick('h1.page', 200)
+            check(await xp.locator('.ex .opt').count() >= 9, 'Leer: con sus tres preguntas de comprensión')
+            await xp.screenshot(path=f'{SHOTS}/63h_plan_lectura_movil.png', full_page=True)
+            await xclick('[data-act="reading-done"]', 300)
+            fin = re.sub(r'\s*\|\s*', ' ', await xtext('.endbar')) if await xp.locator('.endbar').count() else ''   # el botón es flex: sus partes salen en líneas
+            check(((await xdoc('pl')).get('lee') or {}).get('plx-r1') and 'Siguiente: Pierwsza rozmowa' in fin, 'Leer: al terminarla, la siguiente del plan (%s)' % fin[:100])
+            await xp.goto(URL + '?prueba#hoy'); await xp.wait_for_timeout(300)
+            mas = re.sub(r'\s*\|\s*', ' ', await xtext('.xp-mas')) if await xp.locator('.xp-mas').count() else ''
+            check('8 lecciones por delante' in mas and 'Hablar a tu ritmo' in mas and 'Leer: Pierwsza rozmowa' in mas and 'mejor repasar, hablar y leer que adelantar' in await xtext(),
+                  'Hoy: si vas por delante, hablar y leer en vez de adelantar (%s)' % mas[:160])
+            await xp.screenshot(path=f'{SHOTS}/63i_plan_hoy_por_delante_movil.png', full_page=True)
+            await xp.goto(URL + '?prueba#aprender'); await xp.wait_for_timeout(300)
+            if not await xp.locator('.unit[data-u="n0u1"] .unit-body').count(): await xclick('.unit-head[data-u="n0u1"]', 250)
+            apr = await xtext('.unit[data-u="n0u1"]') if await xp.locator('.unit[data-u="n0u1"]').count() else ''
+            check(0 <= apr.find('Presentarte en 30 segundos') < apr.find('Wiadomość') < apr.find('Reaccionar') and '2 lecturas' in apr,
+                  'Aprender: cada lectura del plan va detrás de la lección de su día (%s)' % apr[:160])
+            await xp.evaluate("async () => { delete Store.doc('pl').lee['plx-r1']; Store.mark('pl'); await Store.flush(); }")
             await xp.evaluate("async () => { const l = Store.doc('pl').lec; for (let d = 2; d <= 9; d++) delete l['plx-' + d]; Store.mark('pl'); await Store.flush(); }")
             await xp.goto(URL + '?prueba#progreso'); await xp.wait_for_timeout(400)
             check('Control de la semana 1 del plan' in await xtext(), 'plan: Progreso enseña el control de la semana del plan')

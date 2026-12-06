@@ -267,7 +267,9 @@
     return out;
   }
   function allReadings(c) {
-    const out = [];
+    const out = [], x = XP(c);
+    // las del plan express, con su semana y el día de la lección desde la que salen
+    if (x) for (const s of x.semanas) (s.lecturas || []).forEach(r => out.push(Object.assign({ semana: s.n, nv: 0, un: s.n, uk: ukey(0, s.n), express: true }, r)));
     for (const s of C(c).semanas || []) (s.lecturas || []).forEach(r => out.push(Object.assign({ semana: s.n, nv: 1, un: s.n, uk: ukey(1, s.n) }, r)));
     for (const lv of niveles(c)) {
       if (!Array.isArray(lv.temario)) continue;
@@ -287,7 +289,19 @@
     if (planOn(c)) { const x = ls.find(l => l.nv === 0 && !lec[l.id]); if (x) return x; }
     return ls.find(l => l.nv !== 0 && !lec[l.id]) || null;
   }
-  const nextReading = c => allReadings(c).find(r => !L(c).lee[r.id] && !r.antiguo) || allReadings(c).find(r => !L(c).lee[r.id]) || null;
+  // Hasta qué día del plan llevas lecciones hechas: lo de «Responder a la familia» y las lecturas del plan salen hasta ahí.
+  function planHasta(c) {
+    const dias = allLessons(c).filter(l => l.nv === 0 && L(c).lec[l.id]).map(l => l.dia || 0);
+    return dias.length ? Math.max.apply(null, dias) : 0;
+  }
+  // La lectura que toca: con el plan en marcha, la primera del plan sin leer de lo que ya has visto; si no, la siguiente
+  // del curso (las del plan, solo mientras va).
+  function nextReading(c) {
+    const lee = L(c).lee, rs = allReadings(c);
+    if (planOn(c)) { const hasta = planHasta(c), x = rs.find(r => r.express && !lee[r.id] && (r.dia || 0) <= hasta); if (x) return x; }
+    const resto = rs.filter(r => !r.express);
+    return resto.find(r => !lee[r.id] && !r.antiguo) || resto.find(r => !lee[r.id]) || null;
+  }
   function courseOfItem(id) {
     const m = GEN_RE.exec(id || '');
     if (m && CONTENT[m[1]]) return m[1];
@@ -346,7 +360,8 @@
     if (lv.express) return XP(c).semanas.map(s => {
       const k = ukey(0, s.n);
       return { key: k, nv: 0, un: s.n, express: true, dias: s.dias, titulo: s.titulo, resumen: s.meta || '', ready: true, gen: false,
-        lecciones: s.lecciones.map((l, i) => Object.assign({ semana: s.n, num: i + 1, nv: 0, un: s.n, uk: k, express: true }, l)), lecturas: [] };
+        lecciones: s.lecciones.map((l, i) => Object.assign({ semana: s.n, num: i + 1, nv: 0, un: s.n, uk: k, express: true }, l)),
+        lecturas: (s.lecturas || []).map(r => Object.assign({ semana: s.n, nv: 0, un: s.n, uk: k, express: true }, r)) };
     });
     if (!Array.isArray(lv.temario)) return (lv.semanas || []).map(w => {
       const wd = weekData(c, w), k = ukey(n, w);
@@ -371,6 +386,7 @@
   }
   function unitOrder(u) {
     const ls = u.lecciones.map(x => Object.assign({ r: false }, x)), rs = u.lecturas.map(x => Object.assign({ r: true }, x));
+    if (u.express) return ls.concat(rs).sort((a, b) => (a.dia || 0) - (b.dia || 0) || (a.r ? 1 : 0) - (b.r ? 1 : 0));
     if (!u.gen) return ls.concat(rs);
     const out = [];
     ls.forEach((l, i) => { out.push(l); if (i === 2 && rs.length) out.push(rs.shift()); });
@@ -982,12 +998,16 @@
     if (pe.done >= pe.total) h += `<p class="banner">${esc(planTexto(c, 'terminado'))}</p>`;
     else if (pe.atraso >= 2) h += `<p class="banner">Vas ${pe.atraso} lecciones por detrás. ${esc(planTexto(c, 'atraso'))}</p>`;
     else if (pe.atraso === 1) h += `<p class="hint">Te quedó una lección pendiente: hoy haz dos si puedes.</p>`;
-    else if (pe.adelanto > 0) h += `<p class="hint">Vas ${pe.adelanto} ${pe.adelanto === 1 ? 'lección' : 'lecciones'} por delante: usa el tiempo de más en tarjetas y en hablar.</p>`;
+    else if (pe.adelanto > 0) {
+      // el tiempo de más, a usar lo que ya has visto: hablar a tu ritmo y la lectura que toca
+      const nr = nextReading(c);
+      h += `<div class="xp-mas"><p class="hint">Vas ${pe.adelanto} ${pe.adelanto === 1 ? 'lección' : 'lecciones'} por delante: el tiempo de más, mejor en tarjetas, en hablar y en leer que en adelantar.</p><div class="row-btns">${canWrite(c) ? `<button class="btn small" data-go="ritmo" data-course-go="${c}">${I.mic}Hablar a tu ritmo</button>` : ''}${nr ? `<button class="btn small" data-go="lectura" data-param="${esc(nr.id)}" data-course-go="${c}">${I.book}Leer: <span class="t" lang="${c}">${esc(clip(nr.titulo.replace(/\s*\(.*\)$/, ''), 28))}</span></button>` : ''}</div></div>`;
+    }
     const sig = pe.sig, lecHoy = pe.hoyHechas > 0, ia = aiReady();
     // el reto de la semana es de la sesión con ella (el polaco); la conversación, de los minutos de su tarea
     const reto = wk.pareja && wk.pareja.reto ? ' y el reto de la semana' : '', conT = x.bloques.map(b => b.tareas.find(t => t[0] === 'con')).find(Boolean);
     const sub = {
-      lec: !sig ? planTexto(c, 'lecFin') : lecHoy && !pe.atraso ? `Hecha. Si te sobra tiempo, adelanta el día ${sig.dia}: ${sig.titulo}` : `Día ${sig.dia}: ${sig.titulo} · ${sig.vocab.length ? sig.vocab.length + (sig.vocab.length === 1 ? ' frase' : ' frases') : 'repaso'}`,
+      lec: !sig ? planTexto(c, 'lecFin') : lecHoy && !pe.atraso ? (pe.adelanto >= 2 ? `Hecha. Vas ${pe.adelanto} por delante: mejor repasar, hablar y leer que adelantar` : `Hecha. Si te sobra tiempo, adelanta el día ${sig.dia}: ${sig.titulo}`) : `Día ${sig.dia}: ${sig.titulo} · ${sig.vocab.length ? sig.vocab.length + (sig.vocab.length === 1 ? ' frase' : ' frases') : 'repaso'}`,
       rep: cc.due + cc.fresh ? `${cc.due + cc.fresh} para hoy` : (cc.total ? 'Al día. Si te sobra tiempo, ejercicios variados' : 'Las frases de cada lección pasan aquí'),
       aud: silent() ? 'Necesita sonido: déjalo para cuando puedas' : 'Las frases del plan: las oyes y las dices, sin mirar. Vale andando o en el coche',
       esc: 'Vídeos o pódcast de nativos; al volver, apunta el tiempo',
@@ -1093,7 +1113,7 @@
   }
   function readingRow(c, r) {
     const done = L(c).lee[r.id];
-    const sub = r.pend ? (GEN.busy === r.id ? 'Preparando…' : 'Lectura por preparar') : `${r.nivel || 'Hecha para ti'}${done ? ' · leída' : ''}`;
+    const sub = r.pend ? (GEN.busy === r.id ? 'Preparando…' : 'Lectura por preparar') : `${r.express ? `Lectura · día ${r.dia} · ` : ''}${r.nivel || 'Hecha para ti'}${done ? ' · leída' : ''}`;
     return `<li><button class="row${done ? ' done' : ''}${r.pend ? ' pend' : ''}" data-go="lectura" data-param="${esc(r.id)}"><span class="n num">${done ? I.check : r.pend ? I.spark : (r.gen ? (r.origen === 'propio' ? 'TÚ' : 'IA') : 'L')}</span><span class="row-main"><strong class="t">${esc(r.titulo)}</strong><span class="muted">${esc(sub)}</span></span></button></li>`;
   }
   function vAprender() {
@@ -1877,6 +1897,9 @@
       ${cc.total ? `<button class="btn ${pend ? 'primary' : ''} wide" data-go="repasar">${pend ? 'Repasar tarjetas' : 'Abrir tarjetas'}</button>` : `<button class="btn wide" data-go="leccion">Ir a la lección</button>`}</section>`;
     h += `<section class="card hub-card"><div class="hub-top"><span class="hub-ico">${I.spark}</span><div><h2>Ejercicios variados</h2><p class="muted">Unos 15 con lo que ya has aprendido: significado, al revés, escucha, ordenar, huecos${hear ? ' y decir' : ''}. Insisten en lo que te cuesta.</p></div></div>
       ${!has ? '<p class="hint">Termina tu primera lección para tener con qué practicar.</p>' : ms && !ms.done ? `<div class="row-btns"><button class="btn primary" data-go="ejercicios">Seguir (${Object.keys(ms.fin).length}/${ms.items.length})</button><button class="btn" data-act="ses-new" data-kind="mezcla">Empezar otra</button></div>` : `<button class="btn primary wide" data-act="ses-new" data-kind="mezcla">Empezar</button>`}</section>`;
+    const nr = nextReading(c), rds = allReadings(c).filter(r => !r.pend), leidas = rds.filter(r => L(c).lee[r.id]).length;
+    h += `<section class="card hub-card leer-card"><div class="hub-top"><span class="hub-ico">${I.book}</span><div><h2>Leer</h2><p class="muted">${nr ? `Textos cortos con lo que ya sabes: lo escuchas, tocas una palabra para ver qué es y contestas. Ahora: <strong class="t" lang="${c}">${esc(nr.titulo)}</strong>${nr.express ? `, del día ${nr.dia} del plan` : ''}.${leidas ? ` Llevas ${leidas} de ${rds.length}.` : ''}` : rds.length ? `Has leído las ${rds.length} lecturas que tienes.` : 'Aún no hay lecturas.'}</p></div></div>
+      ${nr ? `<button class="btn wide" data-go="lectura" data-param="${esc(nr.id)}">Leer</button>` : `<button class="btn wide" data-go="aprender">Ver en Aprender</button>`}</section>`;
     h += `<section class="card hub-card"><div class="hub-top"><span class="hub-ico err-ico">${I.cross}</span><div><h2>Tus errores${nerr ? ` <span class="pill num">${nerr}</span>` : ''}</h2><p class="muted">Lo que has fallado en los ejercicios y lo que te han corregido. Cada acierto lo quita de la lista.</p></div></div>
       ${nerr ? `<button class="btn wide" data-act="ses-new" data-kind="errores">Practicar mis errores</button>` : '<p class="hint">Nada pendiente. ¡Bien!</p>'}</section></div>`;
     h += `<p class="hint center">${acc.n ? `Últimos 7 días: <strong>${pct(acc.ok, acc.n)} %</strong> de aciertos en ${acc.n} ejercicios.` : 'Tus aciertos de la semana aparecerán aquí y en Progreso.'}</p>`;
@@ -2008,8 +2031,8 @@
       ${showTr ? `<div class="card tr"><p class="eyebrow">Traducción</p><p>${esc(r.traduccion).replace(/\n/g, '<br>')}</p></div>` : ''}
       ${r.notas ? `<aside class="note">${fmt(r.notas)}</aside>` : ''}`;
     const side = `<div class="gloss-panel card">${wordPanel()}</div>${qs}
-      <div class="endbar">${done ? `<p class="hint">Leída el ${esc(done.d)}.</p>` : `<button class="btn primary wide" data-act="reading-done" data-id="${esc(r.id)}">Marcar como leída</button>`}${r.gen ? `<button class="btn ghost small" data-act="gen-delete" data-id="${esc(r.id)}">Borrar esta lectura</button>` : ''}</div>`;
-    const eyebrow = r.gen ? esc(r.nivel || 'Hecha para ti') : r.nv > 1 ? `Lectura · nivel ${r.nv} · unidad ${r.un}` : 'Lectura · semana ' + r.semana + ' · ' + esc(r.nivel || '');
+      <div class="endbar">${done ? `<p class="hint">Leída el ${esc(done.d)}.</p>${(nx => nx && nx.id !== r.id ? `<button class="btn wide" data-go="lectura" data-param="${esc(nx.id)}">${I.book}Siguiente: <span class="t" lang="${c}">${esc(clip(nx.titulo, 40))}</span></button>` : '')(nextReading(c))}` : `<button class="btn primary wide" data-act="reading-done" data-id="${esc(r.id)}">Marcar como leída</button>`}${r.gen ? `<button class="btn ghost small" data-act="gen-delete" data-id="${esc(r.id)}">Borrar esta lectura</button>` : ''}</div>`;
+    const eyebrow = r.gen ? esc(r.nivel || 'Hecha para ti') : r.express ? `Lectura del plan · día ${r.dia} · ${esc(r.nivel || '')}` : r.nv > 1 ? `Lectura · nivel ${r.nv} · unidad ${r.un}` : 'Lectura · semana ' + r.semana + ' · ' + esc(r.nivel || '');
     return `${backBtn('aprender', 'Aprender')}<p class="eyebrow">${eyebrow}</p><h1 class="page t">${esc(r.titulo)}</h1><div class="two reading-two"><div class="col-main">${main}</div><div class="col-side">${side}</div></div>`;
   }
 
@@ -2238,7 +2261,7 @@
   function respDisponibles(c) {
     const rp = (XP(c) || {}).responder;
     if (!rp) return [];
-    const dias = allLessons(c).filter(l => l.nv === 0 && L(c).lec[l.id]).map(l => l.dia || 0), hasta = dias.length ? Math.max.apply(null, dias) : 0;
+    const hasta = planHasta(c);
     return (rp.preguntas || []).filter(p => (p.dia || 1) <= hasta);
   }
   function respNueva(c) {
