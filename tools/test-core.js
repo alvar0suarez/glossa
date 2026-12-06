@@ -230,6 +230,9 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
   const [i4, r4, j4] = pay4.idiomas.pl.intentos;
   eq([i4.pista, i4.donde, r4.tipo, r4.donde, r4.dijiste, r4.respuesta, r4.parecido, j4.pista].join(' | '), 'true | hablar | responde | familia | bardzo mi smakuje | Bardzo mi smakuje. | 88 | ', 'aprendizaje: la pista y lo que contestas a la familia');
   eq(pay4.idiomas.pl.ejercicios.aciertos7.n, 0, 'aprendizaje: responder no cuenta como ejercicio');
+  const pay5 = C.aprendizajePayload({ hoy: '2026-12-10', ahoraMs: Date.parse('2026-12-10T18:00:00Z'),
+    idiomas: [{ id: 'pl', nombre: 'Polaco', lecturas: [{ id: 'plx-r1', titulo: 'Wiadomość (un mensaje)', hecha: { d: '2026-12-06' } }, { id: 'pl1-r1', titulo: 'Moja rodzina', hecha: '2026-11-01' }, { id: 'pl1-r2', titulo: 'Pierwsza kolacja' }] }] });
+  eq(pay5.idiomas.pl.lecturas.hechas.map(r => r.id + ' ' + r.fecha).join(' | '), 'plx-r1 2026-12-06 | pl1-r1 2026-11-01', 'aprendizaje: las lecturas leídas, con su fecha (también la del plan)');
 }
 // Palabra a palabra (Core.glosas): sueltas, juntas, notas, cortes y lo que no sale
 {

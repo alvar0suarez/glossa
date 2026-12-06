@@ -104,24 +104,29 @@ for (const co of ACTIVE) {
       const at = `${where} ${r.id}`;
       if (ids.has(r.id)) bad('id repetido', r.id); ids.add(r.id);
       if (!new RegExp(`^${co.id}${s.n}-r\\d+$`).test(r.id)) bad(at, `id de lectura debe ser ${co.id}${s.n}-r<número>`);
-      if (!str(r.titulo) || !str(r.texto) || !str(r.nivel)) { bad(at, 'falta titulo, texto o nivel'); continue; }
-      if (!str(r.traduccion)) bad(at, 'lectura sin traducción');
-      const glosa = r.glosa || {}, keys = Object.keys(glosa);
-      for (const k of keys) if (!str(glosa[k])) bad(at, 'glosa vacía para', k);
-      const missing = new Set();
-      for (const w of C.words(r.texto)) {
-        const low = w.toLowerCase();
-        if (!(low in glosa) && !keys.some(k => C.normKey(k) === C.normKey(w)) && !keys.some(k => C.foldKey(k) === C.foldKey(w))) missing.add(w);
-      }
-      if (missing.size) bad(at, 'palabras sin glosa:', Array.from(missing).join(', '));
-      if (!Array.isArray(r.preguntas) || !r.preguntas.length) bad(at, 'sin preguntas');
-      else for (const q of r.preguntas) if (!str(q.q) || !Array.isArray(q.ops) || !(q.ok >= 0 && q.ok < q.ops.length)) bad(at, 'pregunta mal', JSON.stringify(q).slice(0, 80));
+      checkLectura(at, r);
     }
     if (co.id === 'pl') checkPareja(where, s.n, s.pareja);
   }
   console.log(`${co.id} · semanas ${data.semanas.map(s => s.n).join(',')} · lecciones ${nl} · tarjetas ${nv} · lecturas ${nr}`);
 }
 
+// Una lectura (del curso o del plan express): título, texto y nivel, traducción, cada palabra del texto con su glosa
+// y preguntas de comprensión.
+function checkLectura(at, r) {
+  if (!str(r.titulo) || !str(r.texto) || !str(r.nivel)) { bad(at, 'falta titulo, texto o nivel'); return; }
+  if (!str(r.traduccion)) bad(at, 'lectura sin traducción');
+  const glosa = r.glosa || {}, keys = Object.keys(glosa);
+  for (const k of keys) if (!str(glosa[k])) bad(at, 'glosa vacía para', k);
+  const missing = new Set();
+  for (const w of C.words(r.texto)) {
+    const low = w.toLowerCase();
+    if (!(low in glosa) && !keys.some(k => C.normKey(k) === C.normKey(w)) && !keys.some(k => C.foldKey(k) === C.foldKey(w))) missing.add(w);
+  }
+  if (missing.size) bad(at, 'palabras sin glosa:', Array.from(missing).join(', '));
+  if (!Array.isArray(r.preguntas) || !r.preguntas.length) bad(at, 'sin preguntas');
+  else for (const q of r.preguntas) if (!str(q.q) || !Array.isArray(q.ops) || !(q.ok >= 0 && q.ok < q.ops.length)) bad(at, 'pregunta mal', JSON.stringify(q).slice(0, 80));
+}
 // Plan express (courses/<curso>-express.js → CONTENT.<curso>.express, de cualquier idioma): una lección por día, ids
 // <curso>x-<día>, días seguidos del 1 al último sin huecos, semanas con meta y controles (con escena y hablar si un rato
 // tiene conversación, con escucha si tiene escucha nativa, y en el polaco, con la sesión con ella); frases sin repetir
@@ -213,7 +218,7 @@ for (const co of ACTIVE) {
   if (iPlan < 0 || iPlan < iCurso) bad(f, `index.html tiene que cargarlo (<script src="${f}">) después de courses/${co.id}.js`);
   if (!Array.isArray(x.semanas) || !x.semanas.length) { bad(f, 'plan sin semanas'); continue; }
   const tareas = [].concat(...(x.bloques || []).map(b => b.tareas || [])), hay = a => tareas.some(t => t[0] === a);
-  const ids = new Set(), vseen = new Map(), dias = new Set(); let nl = 0, nv = 0, ne = 0, prev = 0;
+  const ids = new Set(), vseen = new Map(), dias = new Set(); let nl = 0, nv = 0, ne = 0, nr = 0, prev = 0;
   for (const s of window.CONTENT[co.id].semanas) for (const l of s.lecciones || []) ids.add(l.id);
   x.semanas.forEach((s, i) => {
     const where = `${f} semana ${s.n}`;
@@ -236,10 +241,19 @@ for (const co of ACTIVE) {
       nv += checkLesson(co, l, at, vseen, true);
       ne += (l.ejercicios || []).length;
     }
+    // sus lecturas: ids <curso>x-r<n>, cada una con el día de la lección desde la que sale
+    for (const r of s.lecturas || []) {
+      nr++;
+      const at = `${f} ${r.id}`;
+      if (ids.has(r.id)) bad('id repetido', r.id); ids.add(r.id);
+      if (!new RegExp(`^${co.id}x-r\\d+$`).test(r.id)) bad(at, `el id de una lectura del plan es ${co.id}x-r<número>`);
+      if (!(r.dia >= s.dias[0] && r.dia <= s.dias[1])) bad(at, 'el día', r.dia, 'no cae en su semana', JSON.stringify(s.dias));
+      checkLectura(at, r);
+    }
   });
   for (let d = 1; d <= x.dias; d++) if (!dias.has(d)) bad(f, 'falta la lección del día', d);
   if (prev !== x.dias) bad(f, `las semanas acaban el día ${prev} y el plan tiene ${x.dias}`);
-  console.log(`${co.id} · plan express ${x.id} · ${x.dias} días · ${(x.bloques || []).map(b => b.id + ' ' + b.min).join(' + ')} = ${x.minutos} min · lecciones ${nl} · frases ${nv} · ejercicios ${ne}`);
+  console.log(`${co.id} · plan express ${x.id} · ${x.dias} días · ${(x.bloques || []).map(b => b.id + ' ' + b.min).join(' + ')} = ${x.minutos} min · lecciones ${nl} · frases ${nv} · ejercicios ${ne} · lecturas ${nr}`);
 }
 // Palabra a palabra (courses/<curso>-palabras.js → CONTENT.<curso>.palabras): index.html lo carga después del curso; cada
 // clave, una palabra o varias en minúsculas; cada valor, lo que significa (en las de varias, uno por palabra o uno para

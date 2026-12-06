@@ -352,6 +352,51 @@ window.CONTENT.pl.express = {
             { t: 'decir', es: '¡Ah, ya lo entiendo!', x: 'Aha, już rozumiem!' }
           ]
         }
+      ],
+      // Lecturas de la semana: textos cortos con lo de sus lecciones, para leer, escuchar y entender. Cada una sale
+      // propuesta (Practicar › Leer, y en Hoy si vas por delante) desde la lección de su día; en Aprender, detrás de ella.
+      lecturas: [
+        {
+          id: 'plx-r1', dia: 3, titulo: 'Wiadomość (un mensaje)', nivel: 'A1',
+          texto: 'Cześć, kochanie!\nMoi rodzice już na ciebie czekają.\nMama pyta: „Skąd jest twój chłopak?”\nMówię: „Z Hiszpanii. Mieszka w Madrycie.”\nTata pyta: „Mówi po polsku?”\nMówię: „Trochę. Uczy się polskiego.”\nDo zobaczenia!',
+          traduccion: '¡Hola, cariño!\nMis padres ya te están esperando.\nMamá pregunta: «¿De dónde es tu novio?».\nLe digo: «De España. Vive en Madrid».\nPapá pregunta: «¿Habla polaco?».\nLe digo: «Un poco. Está aprendiendo polaco».\n¡Hasta pronto!',
+          glosa: {
+            'cześć': '¡hola! (informal)', 'kochanie': 'cariño', 'moi': 'mis (de hombres, o de hombres y mujeres)', 'rodzice': 'padres', 'już': 'ya',
+            'na': '«czekać na» = esperar a', 'ciebie': 'ti, a ti', 'czekają': 'esperan, están esperando (czekać)', 'mama': 'mamá', 'pyta': 'pregunta (pytać)',
+            'skąd': 'de dónde', 'jest': 'es (być)', 'twój': 'tu (masc.)', 'chłopak': 'novio; chico', 'mówię': 'digo (mówić)', 'z': 'de, desde',
+            'hiszpanii': 'España (genitivo de Hiszpania: «z Hiszpanii» = de España)', 'mieszka': 'vive (mieszkać)', 'w': 'en',
+            'madrycie': 'Madrid (locativo de Madryt)', 'tata': 'papá', 'mówi': 'habla (mówić)', 'po': '«po polsku» = en polaco', 'polsku': '«po polsku» = en polaco',
+            'trochę': 'un poco', 'uczy': '«uczy się» = aprende, está aprendiendo (uczyć się)', 'się': 'se («uczy się» = aprende)',
+            'polskiego': 'polaco (genitivo, tras «uczyć się»)', 'do': '«do zobaczenia» = hasta pronto', 'zobaczenia': '«do zobaczenia» = hasta pronto, nos vemos'
+          },
+          preguntas: [
+            { q: '¿Qué pregunta la madre?', ops: ['De dónde es él', 'Cuántos años tiene', 'A qué se dedica'], ok: 0 },
+            { q: '¿Qué pregunta el padre?', ops: ['Si habla polaco', 'Dónde vive', 'Si tiene hambre'], ok: 0 },
+            { q: '¿Qué le contesta ella al padre?', ops: ['Que lo habla un poco y lo está aprendiendo', 'Que no habla nada', 'Que lo habla muy bien'], ok: 0 }
+          ]
+        },
+        {
+          id: 'plx-r2', dia: 6, titulo: 'Pierwsza rozmowa (la primera conversación)', nivel: 'A1',
+          texto: '— Dobry wieczór! Jak się masz?\n— Dobrze, dziękuję. A Pani?\n— Też dobrze. Skąd jesteś?\n— Jestem z Hiszpanii. Mieszkam w Madrycie.\n— Czym się zajmujesz?\n— Pracuję w firmie.\n— Mówisz po polsku?\n— Trochę. Uczę się polskiego.\n— Dobrze mówisz!\n— Dziękuję, ale mówię jeszcze słabo.',
+          traduccion: '— ¡Buenas noches! ¿Qué tal estás?\n— Bien, gracias. ¿Y usted?\n— También bien. ¿De dónde eres?\n— Soy de España. Vivo en Madrid.\n— ¿A qué te dedicas?\n— Trabajo en una empresa.\n— ¿Hablas polaco?\n— Un poco. Estoy aprendiendo polaco.\n— ¡Lo hablas bien!\n— Gracias, pero todavía lo hablo poco.',
+          glosa: {
+            'dobry': 'bueno', 'wieczór': 'tarde-noche («dobry wieczór» = buenas noches, al llegar)', 'jak': 'cómo',
+            'się': 'se («jak się masz?» = ¿qué tal estás?; «czym się zajmujesz?» = ¿a qué te dedicas?; «uczę się» = aprendo)',
+            'masz': 'tienes (mieć); «jak się masz?» = ¿qué tal estás?', 'dobrze': 'bien', 'dziękuję': 'gracias', 'a': 'y; ¿y…?', 'pani': 'usted (a una señora)',
+            'też': 'también', 'skąd': 'de dónde', 'jesteś': 'eres (być)', 'jestem': 'soy (być)', 'z': 'de, desde',
+            'hiszpanii': 'España (genitivo de Hiszpania: «z Hiszpanii» = de España)', 'mieszkam': 'vivo (mieszkać)', 'w': 'en',
+            'madrycie': 'Madrid (locativo de Madryt)', 'czym': '«czym się zajmujesz?» = ¿a qué te dedicas?', 'zajmujesz': 'te dedicas (zajmować się)',
+            'pracuję': 'trabajo (pracować)', 'firmie': 'empresa (locativo de firma: «w firmie» = en una empresa)', 'mówisz': 'hablas (mówić)',
+            'po': '«po polsku» = en polaco', 'polsku': '«po polsku» = en polaco', 'trochę': 'un poco', 'uczę': '«uczę się» = aprendo, estoy aprendiendo',
+            'polskiego': 'polaco (genitivo, tras «uczyć się»)', 'ale': 'pero', 'mówię': 'hablo (mówić)', 'jeszcze': 'todavía',
+            'słabo': 'flojo («mówię jeszcze słabo» = todavía lo hablo poco)'
+          },
+          preguntas: [
+            { q: '¿A qué se dedica él?', ops: ['Trabaja en una empresa', 'Es estudiante', 'Es profesor'], ok: 0 },
+            { q: '¿Qué contesta cuando le preguntan si habla polaco?', ops: ['Un poco: lo está aprendiendo', 'Que no habla nada', 'Que lo habla muy bien'], ok: 0 },
+            { q: '¿Cómo contesta a «Jak się masz?»?', ops: ['Dobrze, dziękuję. A Pani?', 'Pracuję w firmie.', 'Jestem z Hiszpanii.'], ok: 0 }
+          ]
+        }
       ]
     },
     {
@@ -612,6 +657,49 @@ window.CONTENT.pl.express = {
             { t: 'decir', es: '¡Por los anfitriones!', x: 'Zdrowie gospodarzy!' }
           ]
         }
+      ],
+      lecturas: [
+        {
+          id: 'plx-r3', dia: 10, titulo: 'Przy stole (en la mesa)', nivel: 'A1',
+          texto: '— Siadamy do stołu! Smacznego!\n— Smacznego!\n— Częstuj się! Spróbuj pierogów!\n— Dziękuję. Przepyszne!\n— Smakuje ci?\n— Bardzo mi smakuje. Wszystko jest pyszne.\n— Nałożyć ci jeszcze?\n— Poproszę jeszcze trochę.\n— Weź jeszcze kawałek!\n— Dziękuję, już nie mogę.',
+          traduccion: '— ¡A la mesa! ¡Que aproveche!\n— ¡Que aproveche!\n— ¡Sírvete! ¡Prueba los pierogi!\n— Gracias. ¡Riquísimos!\n— ¿Te gusta?\n— Me gusta mucho. Todo está buenísimo.\n— ¿Te pongo más?\n— Un poco más, por favor.\n— ¡Coge otro trozo!\n— Gracias, ya no puedo más.',
+          glosa: {
+            'siadamy': 'nos sentamos (siadać)', 'do': 'a («do stołu» = a la mesa)', 'stołu': 'mesa (genitivo de stół)', 'smacznego': '¡que aproveche!',
+            'częstuj': '«częstuj się!» = ¡sírvete!, ¡coge!', 'się': 'te, se («częstuj się» = sírvete)', 'spróbuj': '¡prueba! (spróbować)',
+            'pierogów': 'pierogi (genitivo plural, tras «spróbuj»)', 'dziękuję': 'gracias', 'przepyszne': '¡riquísimo!',
+            'smakuje': 'gusta, de comida («smakuje ci?» = ¿te gusta?)', 'ci': 'te, a ti', 'bardzo': 'mucho', 'mi': 'me, a mí', 'wszystko': 'todo',
+            'jest': 'está (być)', 'pyszne': 'buenísimo, delicioso', 'nałożyć': 'servir, poner en el plato («nałożyć ci jeszcze?» = ¿te pongo más?)',
+            'jeszcze': 'más; otro', 'poproszę': 'quiero, por favor', 'trochę': 'un poco', 'weź': '¡coge! (wziąć)', 'kawałek': 'trozo', 'już': 'ya', 'nie': 'no',
+            'mogę': 'puedo (móc): «już nie mogę» = ya no puedo más'
+          },
+          preguntas: [
+            { q: '¿Qué le dicen que pruebe?', ops: ['Los pierogi', 'La sopa', 'El pescado'], ok: 0 },
+            { q: 'La primera vez que le ofrecen más, ¿qué contesta?', ops: ['Poproszę jeszcze trochę.', 'Dziękuję, już nie mogę.', 'Smacznego!'], ok: 0 },
+            { q: 'Al final, ¿cómo dice que no puede más?', ops: ['Dziękuję, już nie mogę.', 'Weź jeszcze kawałek!', 'Bardzo mi smakuje.'], ok: 0 }
+          ]
+        },
+        {
+          id: 'plx-r4', dia: 12, titulo: 'Menu wigilijne (el menú de Nochebuena)', nivel: 'A1',
+          texto: 'Na Wigilię jemy dwanaście potraw.\nNajpierw jest barszcz z uszkami albo zupa grzybowa.\nPotem są pierogi z kapustą i grzybami.\nJemy też karpia i śledzie. Uważaj na ości!\nNa deser jest makowiec i sernik.\nPijemy kompot z suszu.\nW Wigilię nie jemy mięsa.',
+          traduccion: 'En Nochebuena comemos doce platos.\nPrimero hay barszcz con uszka o sopa de setas.\nDespués hay pierogi de col y setas.\nTambién comemos carpa y arenques. ¡Cuidado con las espinas!\nDe postre hay makowiec y tarta de queso.\nBebemos compota de fruta seca.\nEn Nochebuena no comemos carne.',
+          glosa: {
+            'na': 'para; de («na Wigilię» = para Nochebuena; «na deser» = de postre; «uważaj na» = cuidado con)', 'wigilię': 'Nochebuena (acusativo de Wigilia)',
+            'jemy': 'comemos (jeść)', 'dwanaście': 'doce', 'potraw': 'platos (genitivo plural de potrawa, tras «dwanaście»)', 'najpierw': 'primero',
+            'jest': 'hay (być)', 'barszcz': 'barszcz: sopa roja de remolacha', 'z': 'con; de («z kapustą» = con col; «z suszu» = de fruta seca)',
+            'uszkami': 'uszka: raviolis pequeños de setas (instrumental plural)', 'albo': 'o', 'zupa': 'sopa', 'grzybowa': 'de setas', 'potem': 'después',
+            'są': 'hay (być, plural)', 'pierogi': 'pierogi (empanadillas)', 'kapustą': 'col (instrumental de kapusta)', 'i': 'y',
+            'grzybami': 'setas (instrumental plural de grzyby)', 'też': 'también', 'karpia': 'carpa (acusativo de karp)', 'śledzie': 'arenques (plural de śledź)',
+            'uważaj': '¡cuidado! (uważać): «uważaj na ości» = cuidado con las espinas', 'ości': 'espinas (de pescado)', 'deser': 'postre',
+            'makowiec': 'makowiec: bizcocho enrollado de semillas de amapola', 'sernik': 'tarta de queso', 'pijemy': 'bebemos (pić)',
+            'kompot': 'kompot: bebida de fruta cocida', 'suszu': 'fruta seca (genitivo de susz)', 'w': 'en («w Wigilię» = en Nochebuena)', 'nie': 'no',
+            'mięsa': 'carne (genitivo de mięso, tras «nie jemy»)'
+          },
+          preguntas: [
+            { q: '¿Cuántos platos hay en Nochebuena?', ops: ['Doce', 'Siete', 'Veinte'], ok: 0 },
+            { q: '¿Qué no se come en Nochebuena?', ops: ['Carne', 'Pescado', 'Pierogi'], ok: 0 },
+            { q: '¿Con qué hay que tener cuidado?', ops: ['Con las espinas', 'Con la sopa caliente', 'Con el postre'], ok: 0 }
+          ]
+        }
       ]
     },
     {
@@ -858,6 +946,50 @@ window.CONTENT.pl.express = {
             { t: 'decir', es: 'Gracias por todo.', x: 'Dziękuję za wszystko.' },
             { t: 'decir', es: '¡Feliz Navidad!', x: 'Wesołych Świąt!' },
             { t: 'decir', es: '¡Que aproveche!', x: 'Smacznego!' }
+          ]
+        }
+      ],
+      lecturas: [
+        {
+          id: 'plx-r5', dia: 16, titulo: 'Opłatek (la oblea)', nivel: 'A1',
+          texto: 'Jest Wigilia. Wszyscy patrzą przez okno.\n— Patrzcie, pierwsza gwiazdka!\nTeraz dzielimy się opłatkiem.\nTata mówi: „Zdrowia, szczęścia, pomyślności!”\nBabcia mówi: „Żebyśmy za rok znowu byli razem!”\nMama mówi do ciebie: „Żebyś szybko nauczył się polskiego!”\nA ty mówisz: „Dziękuję, bardzo się staram. Wesołych Świąt!”',
+          traduccion: 'Es Nochebuena. Todos miran por la ventana.\n— ¡Mirad, la primera estrella!\nAhora compartimos el opłatek.\nPapá dice: «¡Salud, felicidad, prosperidad!».\nLa abuela dice: «¡Que el año que viene estemos otra vez juntos!».\nMamá te dice: «¡Que aprendas polaco rápido!».\nY tú dices: «Gracias, me esfuerzo mucho. ¡Feliz Navidad!».',
+          glosa: {
+            'jest': 'es (być)', 'wigilia': 'Nochebuena', 'wszyscy': 'todos', 'patrzą': 'miran (patrzeć)', 'przez': 'por, a través de', 'okno': 'ventana',
+            'patrzcie': '¡mirad!', 'pierwsza': 'primera', 'gwiazdka': 'estrellita: la primera estrella; cuando sale, empieza la cena', 'teraz': 'ahora',
+            'dzielimy': '«dzielimy się» = compartimos (dzielić się)', 'się': 'se («dzielimy się» = compartimos; «nauczył się» = aprendas; «staram się» = me esfuerzo)',
+            'opłatkiem': 'opłatek: la oblea de Navidad (instrumental)', 'tata': 'papá', 'mówi': 'dice (mówić)', 'zdrowia': 'salud (genitivo: se desea «zdrowia»)',
+            'szczęścia': 'felicidad, suerte (genitivo)', 'pomyślności': 'prosperidad (genitivo)', 'babcia': 'abuela',
+            'żebyśmy': 'que (nosotros)… («żebyśmy byli» = que estemos)', 'za': '«za rok» = dentro de un año, el año que viene', 'rok': 'año',
+            'znowu': 'otra vez', 'byli': 'estemos («żebyśmy byli» = que estemos)', 'razem': 'juntos', 'mama': 'mamá', 'do': 'a («mówi do ciebie» = te dice)',
+            'ciebie': 'ti', 'żebyś': 'que (tú)… («żebyś nauczył się» = que aprendas)', 'szybko': 'rápido', 'nauczył': '«nauczył się» = aprendas (nauczyć się)',
+            'polskiego': 'polaco (genitivo)', 'a': 'y', 'ty': 'tú', 'mówisz': 'dices (mówić)', 'dziękuję': 'gracias', 'bardzo': 'mucho',
+            'staram': '«staram się» = me esfuerzo', 'wesołych': 'felices («Wesołych Świąt» = Feliz Navidad)', 'świąt': 'fiestas, Navidad (genitivo de święta)'
+          },
+          preguntas: [
+            { q: '¿Qué esperan ver por la ventana?', ops: ['La primera estrella', 'La nieve', 'A los vecinos'], ok: 0 },
+            { q: '¿Qué te desea la madre?', ops: ['Que aprendas polaco rápido', 'Que vuelvas pronto', 'Que comas más'], ok: 0 },
+            { q: '¿Qué desea la abuela?', ops: ['Estar otra vez juntos el año que viene', 'Salud y dinero', 'Una cena tranquila'], ok: 0 }
+          ]
+        },
+        {
+          id: 'plx-r6', dia: 19, titulo: 'Prezenty (los regalos)', nivel: 'A1',
+          texto: 'Po kolacji są prezenty pod choinką.\n— To dla ciebie. To tylko drobiazg.\n— Nie trzeba było! Czy mogę otworzyć?\n— Oczywiście!\n— Bardzo mi się podoba! Dziękuję za prezent!\n— Co dostałeś pod choinkę?\n— Dostałem książkę o Polsce.',
+          traduccion: 'Después de la cena hay regalos bajo el árbol.\n— Esto es para ti. Es solo un detalle.\n— ¡No hacía falta! ¿Puedo abrirlo?\n— ¡Claro!\n— ¡Me gusta mucho! ¡Gracias por el regalo!\n— ¿Qué te han regalado por Navidad?\n— Me han regalado un libro sobre Polonia.',
+          glosa: {
+            'po': 'después de', 'kolacji': 'cena (locativo de kolacja)', 'są': 'hay (być, plural)', 'prezenty': 'regalos', 'pod': 'bajo, debajo de',
+            'choinką': 'árbol de Navidad (instrumental de choinka)', 'to': 'esto; es', 'dla': 'para', 'ciebie': 'ti', 'tylko': 'solo', 'drobiazg': 'detalle, cosita',
+            'nie': 'no', 'trzeba': 'hace falta', 'było': 'era («nie trzeba było!» = ¡no hacía falta!)', 'czy': '¿…? (abre una pregunta de sí o no)',
+            'mogę': 'puedo (móc)', 'otworzyć': 'abrir', 'oczywiście': 'claro, por supuesto', 'bardzo': 'mucho', 'mi': 'me, a mí',
+            'się': 'se («podoba mi się» = me gusta)', 'podoba': 'gusta («bardzo mi się podoba» = me gusta mucho)', 'dziękuję': 'gracias',
+            'za': 'por («dziękuję za» = gracias por)', 'prezent': 'regalo', 'co': 'qué', 'dostałeś': 'te regalaron, recibiste (dostać)',
+            'choinkę': 'árbol de Navidad (acusativo: «pod choinkę» = por Navidad)', 'dostałem': 'me regalaron, recibí (dostać)',
+            'książkę': 'libro (acusativo de książka)', 'o': 'sobre', 'polsce': 'Polonia (locativo de Polska)'
+          },
+          preguntas: [
+            { q: '¿Dónde están los regalos?', ops: ['Bajo el árbol', 'En la mesa', 'En la puerta'], ok: 0 },
+            { q: '¿Qué dice al recibir el regalo, antes de abrirlo?', ops: ['Nie trzeba było!', 'Smacznego!', 'Dobranoc!'], ok: 0 },
+            { q: '¿Qué le han regalado?', ops: ['Un libro sobre Polonia', 'Una oblea', 'Flores'], ok: 0 }
           ]
         }
       ]

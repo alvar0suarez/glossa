@@ -736,7 +736,8 @@
           aMedias: lec.filter(l => !l.hecha && l.paso && l.paso !== 'aprende').map(l => ({ id: l.id, titulo: l.titulo, paso: l.paso, ejercicio: l.ejercicio || undefined })),
           siguiente: x.siguiente || null, total: lec.length
         },
-        lecturas: { hechas: (x.lecturas || []).filter(r => r.hecha).map(r => ({ id: r.id, titulo: r.titulo, fecha: r.hecha })) },
+        // la fecha: la app guarda cada lectura leída como {d: fecha}
+        lecturas: { hechas: (x.lecturas || []).filter(r => r.hecha).map(r => ({ id: r.id, titulo: r.titulo, fecha: typeof r.hecha === 'object' ? r.hecha.d || null : r.hecha })) },
         tarjetas: {
           total: cards.length, vistas: vistas.length, sinEstrenar: cards.length - vistas.length,
           aprendiendo: vistas.filter(c => st(c)[1] < 21).length, consolidadas: vistas.filter(c => st(c)[1] >= 21).length,
