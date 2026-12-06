@@ -164,6 +164,8 @@ async def main():
             await click('[data-act="voc-stop"]')
             await click('.vcard >> nth=2', 150)
             await shot('04_leccion_vocab_movil')
+            vr = await pg.evaluate("() => { const v = [...document.querySelectorAll('.vcard')].find(x => /Na razie/.test(x.textContent)); return v && v.querySelector('.glosas') ? v.querySelector('.glosas').innerText.replace(/\\n/g, ' ') : '' }")
+            check('ahora' in vr, 'palabra a palabra también en las frases del curso (semana 1): «Na razie» → ' + vr)
             await click('#main-act', 250)
             check(await pg.locator('.player').count() == 1, 'paso 3: reproductor de ejercicios')
             mem = {}
@@ -257,6 +259,20 @@ async def main():
             check(await pg.locator('.word-sheet').count() == 0, 'tocar fuera cierra la hoja')
             await no_jump(pg.locator('.ex .opt').first, 'pregunta de comprensión')
             await click('[data-act="tr-toggle"]'); await click('[data-act="reading-done"]')
+            # fallada aquí, vuelve en Tus errores con el texto de la lectura (sin él no se puede contestar)
+            await pg.locator('.ex >> nth=1').locator('.opt[data-j="1"]').click(); await pg.wait_for_timeout(200)
+            await pg.goto(URL + '#practicar'); await pg.wait_for_timeout(400)
+            await click('[data-act="ses-new"][data-kind="errores"]', 300)
+            vistos = 0
+            while vistos < 30 and await pg.locator('.player .item').count() and not await pg.locator('.player .lect-ctx').count():
+                await answer({}); vistos += 1
+                if await pg.locator('#main-act[data-act="ex-next"]').count(): await click('#main-act', 120)
+            lctx = (await text('.player .lect-ctx')) if await pg.locator('.player .lect-ctx').count() else ''
+            check('Mam na imię Ania' in lctx and (await text('.player .itype')).strip().lower() == 'lectura' and 'Moja rodzina' in lctx,
+                  'una pregunta de lectura fallada vuelve en Tus errores con su texto')
+            await shot('10b_lectura_en_errores_movil')
+            await pg.locator('.player .opt[data-j="0"]').click(); await pg.wait_for_timeout(200)
+            await pg.goto(URL + '#aprender'); await pg.wait_for_timeout(300)
             # ---------- Ajustes ----------
             print('· ajustes')
             await click('[data-go="ajustes"]')

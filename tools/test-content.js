@@ -232,16 +232,19 @@ for (const co of ACTIVE) {
     if (k !== k.toLowerCase() || !/^[\p{L}\p{M}'’-]+( [\p{L}\p{M}'’-]+)*$/u.test(k)) bad(f, 'clave rara (en minúsculas, palabras separadas por un espacio, sin puntos ni comas):', JSON.stringify(k));
     if (Array.isArray(v) ? (n < 2 || v.length !== n || v.some(x => !str(x))) : !str(v)) bad(f, `«${k}»: lo que significa (${n > 1 ? 'una frase, o una lista con una por palabra' : 'una frase'})`, JSON.stringify(v));
   }
-  const x = window.CONTENT[co.id].express;
-  if (!x) continue;
+  const x = window.CONTENT[co.id].express, todas = window.CONTENT[co.id].semanas || [], rev = window.CONTENT[co.id].palabrasSemanas;
+  // las semanas del curso que también salen palabra a palabra (revisadas frase a frase)
+  if (rev != null && (!Array.isArray(rev) || rev.some(n => !todas.some(s => s.n === n)))) bad(f, 'palabrasSemanas: los números de semanas del curso que están', JSON.stringify(rev));
+  const revisadas = Array.isArray(rev) ? todas.filter(s => rev.includes(s.n)) : [];
+  if (!x && !revisadas.length) continue;
   const formas = new Set(), deben = [];
-  for (const s of (window.CONTENT[co.id].semanas || []).concat(x.semanas || [])) for (const l of s.lecciones || []) {
+  for (const s of todas.concat((x && x.semanas) || [])) for (const l of s.lecciones || []) {
     (l.vocab || []).forEach(v => formas.add(C.normSentence(v[0])));
     (l.bloques || []).forEach(b => { if (b.t === 'ej') b.items.forEach(it => formas.add(C.normSentence(it[0]))); if (b.t === 'tabla') b.filas.forEach(fl => (b.audio || []).forEach(j => formas.add(C.normSentence(fl[j] || '')))); });
   }
-  for (const s of x.semanas || []) {
-    const pj = s.pareja;
-    if (pj) { (pj.preguntas || []).forEach(q => deben.push([q[0], `semana ${s.n} (sesión con ella)`])); (pj.frases || []).forEach(t => deben.push([t, `semana ${s.n} (sesión con ella)`])); if (pj.reto) deben.push([pj.reto[0], `semana ${s.n} (reto)`]); }
+  for (const s of ((x && x.semanas) || []).concat(revisadas)) {
+    const pj = s.pareja, sem = `semana ${s.n}${revisadas.includes(s) ? ' del curso' : ''}`;
+    if (pj) { (pj.preguntas || []).forEach(q => deben.push([q[0], `${sem} (sesión con ella)`])); (pj.frases || []).forEach(t => deben.push([t, `${sem} (sesión con ella)`])); if (pj.reto) deben.push([pj.reto[0], `${sem} (reto)`]); }
     for (const l of s.lecciones || []) {
       (l.vocab || []).forEach(v => deben.push([v[0], l.id]));
       (l.bloques || []).forEach(b => { if (b.t === 'ej') b.items.forEach(it => deben.push([it[0], l.id])); if (b.t === 'tabla') b.filas.forEach(fl => (b.audio || []).forEach(j => deben.push([fl[j], l.id]))); });
@@ -260,7 +263,7 @@ for (const co of ACTIVE) {
     if (!C.glosas(d, t)) faltan.set(t, at);
   }
   for (const [t, at] of faltan) bad(f, `${at}: «${t}» no sale palabra a palabra; faltan:`, C.words(String(t).replace(/\s*\([^)]*\)/g, '')).filter(w => !Object.prototype.hasOwnProperty.call(d, w.toLowerCase())).join(', ') || '(lo que significa cada una ahí, en las juntas)');
-  console.log(`${co.id} · palabra a palabra · ${Object.keys(d).length} entradas · ${nf} frases del plan, ${nf - faltan.size} enteras`);
+  console.log(`${co.id} · palabra a palabra · ${Object.keys(d).length} entradas · ${nf} frases (${x ? 'del plan' : ''}${x && revisadas.length ? ' y ' : ''}${revisadas.length ? 'de las semanas ' + rev.join(', ') + ' del curso' : ''}), ${nf - faltan.size} enteras`);
 }
 console.log(problems ? problems + ' PROBLEMAS' : 'contenido: todo bien');
 process.exit(problems ? 1 : 0);

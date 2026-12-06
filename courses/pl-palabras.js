@@ -1,8 +1,9 @@
 // Glossa · polaco · palabra a palabra: qué significa cada palabra de las frases del plan exprés. La app lo pone debajo
 // de cada frase del plan, donde salga (la lección, los ejercicios, las tarjetas, Audio para hablar): «Nie wiem, jak to
 // powiedzieć» → no · sé · cómo · lo · decir (Core.glosas y Core.frasesDelPlan en js/core.js; se quita en Ajustes).
-// Solo las del plan, que están revisadas una a una: en otra frase, una palabra suelta puede querer decir otra cosa
-// («jestem» es «soy» o «estoy»). Para sumar otras frases, revísalas y añádelas a esa lista.
+// Solo las del plan y las de las semanas del curso de CONTENT.pl.palabrasSemanas (al final), que están revisadas una
+// a una: en otra frase, una palabra suelta puede querer decir otra cosa («jestem» es «soy» o «estoy»). Para sumar una
+// semana del curso, revisa sus frases con lo que sale aquí y añádela a esa lista.
 // Clave: la palabra en minúsculas, tal cual se escribe (cada forma va aparte: «mam» tengo, «masz» tienes). Valor: lo que
 // significa, corto y sin artículo (el polaco no los tiene). Literal, palabra por palabra: la traducción buena ya está
 // encima. Cuando una palabra cambia según la frase, va con las de al lado: la clave son esas palabras juntas, y el
@@ -124,5 +125,70 @@ window.CONTENT.pl.palabras = {
   'podoba ci się': ['gusta', 'te', '(se)'],
   'mi się podoba': ['me', '(se)', 'gusta'],
   'mi się tu podoba': ['me', '(se)', 'aquí', 'gusta'],
-  'czuję się': ['siento', 'me']
+  'czuję się': ['siento', 'me'],
+
+  // ---------- El curso: las semanas de palabrasSemanas (al final), revisadas frase a frase ----------
+  // Semana 1: saludar, presentarse, la familia, ser y tener
+  'na razie': ['por', 'ahora'], 'jako': 'como', 'inżynier': 'ingeniero', 'ania': 'Ania', 'anię': 'a Ania',
+  'chłopakiem ani': ['novio', 'de Ania'], 'rodzinę ani': ['familia', 'de Ania'],
+  'mój': 'mi', 'moje': 'mi', 'mojego': 'mi', 'moją': 'mi', 'twój': 'tu', 'twoja': 'tu', 'twoje': 'tu', 'twoją': 'tu',
+  'rodzina': 'familia', 'rodzeństwa': 'hermanos', 'kuzyn': 'primo', 'kuzynka': 'prima', 'syn': 'hijo', 'córka': 'hija',
+  'jestem w domu': ['estoy', 'en', 'casa'], 'jesteś głodny': ['estás', 'hambriento'], 'głodny': 'hambriento',
+  'jesteśmy': 'somos', 'jesteśmy razem': ['estamos', 'juntos'], 'czas': 'tiempo', 'psa': 'perro',
+  'oni': 'ellos', 'mają': 'tienen', 'dom': 'casa', 'górach': 'montañas', 'smaczne': 'sabroso',
+  'szczebrzeszynie': 'Szczebrzeszyn', 'chrząszcz': 'escarabajo', 'brzmi': 'suena', 'trzcinie': 'junco',
+  // Semana 2: los verbos en presente
+  'ja': 'yo', 'on': 'él', 'ona': 'ella', 'ono': 'ello', 'my': 'nosotros', 'wy': 'vosotros', 'one': 'ellas',
+  'lubię': 'me gusta', 'lubisz': 'te gusta', 'jeść': 'comer', 'jesz': 'comes', 'jemy': 'comemos', 'pić': 'beber',
+  'czytać': 'leer', 'czytam': 'leo', 'czytasz': 'lees', 'znam': 'conozco', 'znasz': 'conoces', 'mieszka': 'vive',
+  'robić': 'hacer', 'robię': 'hago', 'robisz': 'haces', 'robi': 'hace', 'zakupy': 'compras',
+  'rozmawiamy': 'hablamos', 'codziennie': 'cada día', 'śpiewamy': 'cantamos', 'kolędy': 'villancicos',
+  'słyszę': 'oigo', 'słyszysz': 'oyes', 'widzę': 'veo', 'kocham': 'quiero', 'mnie': 'me', 'cię': 'te',
+  'gotować': 'cocinar', 'tańczyć': 'bailar', 'odpoczywam': 'descanso', 'hiszpańsku': 'español',
+  'kupować': 'comprar', 'kupić': 'comprar', 'kupuję': 'compro', 'dziękować': 'dar las gracias',
+  'kończyć': 'terminar', 'skończyć': 'terminar', 'kończę': 'termino', 'pracę': 'trabajo',
+  'studiuje': 'estudia', 'przylatuję': 'llego (en avión)', 'czekać': 'esperar', 'czekamy': 'esperamos',
+  'wiesz': 'sabes', 'umiesz': 'sabes (hacer)', 'umiem': 'sé (hacer)', 'lepić': 'modelar',
+  'odwiedzać': 'visitar', 'odwiedzić': 'visitar', 'odwiedzam': 'visito', 'chcę': 'quiero', 'chcesz': 'quieres',
+  'uczyć się': ['enseñar', 'se'], 'uczysz się': ['enseñas', 'te'], 'uczy się': ['enseña', 'se'],
+  'uczymy się': ['enseñamos', 'nos'], 'uczycie się': ['enseñáis', 'os'], 'uczą się': ['enseñan', 'se'],
+  // Semana 2: la gente
+  'piotr': 'Piotr', 'marka': 'a Marek', 'burek': 'Burek', 'burka': 'Burek', 'kraków': 'Cracovia', 'krakowie': 'Cracovia',
+  'madryt': 'Madrid', 'starszy': 'mayor', 'starszego': 'mayor', 'młodsza': 'menor', 'mamę': 'mamá', 'pytanie': 'pregunta',
+  'kogo': 'a quién', 'przyjaciel': 'amigo', 'przyjaciółka': 'amiga', 'gość': 'invitado', 'bóg': 'Dios',
+  // Semana 2: los días y la hora (la hora va con el ordinal: «Jest druga», es la segunda: son las dos)
+  'dziś': 'hoy', 'dzisiaj': 'hoy', 'jaki': 'qué', 'jutra': 'mañana', 'do jutra': ['hasta', 'mañana'], 'we': 'en',
+  'poniedziałek': 'lunes', 'wtorek': 'martes', 'środę': 'miércoles', 'czwartek': 'jueves', 'piątek': 'viernes',
+  'sobotę': 'sábado', 'niedzielę': 'domingo', 'wigilię': 'Nochebuena',
+  'która': 'cuál', 'godzina': 'hora', 'o której': ['a', 'qué hora'], 'rano': 'por la mañana', 'wieczorem': 'por la tarde',
+  'po południu': ['después del', 'mediodía'],
+  'druga': 'segunda', 'trzecia': 'tercera', 'czwarta': 'cuarta', 'piąta': 'quinta', 'szósta': 'sexta', 'siódma': 'séptima',
+  'ósma': 'octava', 'dziewiąta': 'novena', 'dziesiąta': 'décima', 'jedenasta': 'undécima', 'dwunasta': 'duodécima',
+  'o pierwszej': ['a', 'primera'], 'o drugiej': ['a', 'segunda'], 'o trzeciej': ['a', 'tercera'], 'o czwartej': ['a', 'cuarta'],
+  'o piątej': ['a', 'quinta'], 'o szóstej': ['a', 'sexta'], 'o siódmej': ['a', 'séptima'], 'o ósmej': ['a', 'octava'],
+  'o dziewiątej': ['a', 'novena'], 'o dziesiątej': ['a', 'décima'], 'o jedenastej': ['a', 'undécima'],
+  'o dwunastej': ['a', 'duodécima'],
+  // Semana 2: comer y beber
+  'śniadanie': 'desayuno', 'obiad': 'comida', 'kolacja': 'cena', 'kolację': 'cena',
+  'na śniadanie': ['para', 'desayuno'], 'na obiad': ['para', 'comida'], 'na kolację': ['para', 'cena'],
+  'kawa': 'café', 'kawę': 'café', 'herbata': 'té', 'herbatę': 'té', 'mleko': 'leche', 'mlekiem': 'leche',
+  'woda': 'agua', 'jajecznicę': 'huevos revueltos', 'polską': 'polaca', 'kuchnię': 'cocina', 'zupę': 'sopa',
+  'mięso': 'carne', 'chleb': 'pan', 'masło': 'mantequilla', 'szarlotkę': 'tarta de manzana', 'ciastko': 'pastel',
+  'cukrem': 'azúcar', 'cytryną': 'limón', 'pyszny': 'riquísimo', 'gorąca': 'caliente', 'gorącą': 'caliente',
+  'świeży': 'fresco', 'zimne': 'frío', 'zimna': 'fría', 'zimną': 'fría', 'ochotę': 'ganas', 'ochotę na': ['ganas', 'de'],
+  // Semana 2: los precios y en la cafetería
+  'ile kosztuje': ['cuánto', 'cuesta'], 'ile kosztują': ['cuánto', 'cuestan'], 'ile to kosztuje': ['cuánto', 'esto', 'cuesta'],
+  'ile płacę': ['cuánto', 'pago'], 'kosztuje': 'cuesta', 'kosztują': 'cuestan', 'płacę': 'pago', 'płacić': 'pagar',
+  'jeden': 'un', 'jedno': 'un', 'cztery': 'cuatro', 'pięć': 'cinco', 'siedem': 'siete', 'dwanaście': 'doce',
+  'dwadzieścia': 'veinte', 'trzydzieści': 'treinta', 'pięćdziesiąt': 'cincuenta',
+  'złoty': 'złoty', 'złote': 'złotys', 'złotych': 'złotys', 'grosz': 'céntimo', 'grosze': 'céntimos', 'groszy': 'céntimos',
+  'drogi': 'caro', 'drogie': 'caro', 'tani': 'barato', 'za drogie': ['demasiado', 'caro'],
+  'podać': 'servir', 'dla mnie': ['para', 'mí'], 'to samo': ['lo', 'mismo'], 'coś': 'algo', 'rachunek': 'cuenta',
+  'na miejscu': ['en', 'sitio'], 'na wynos': ['para', 'llevar'], 'czy na wynos': ['o', 'para', 'llevar'],
+  'kawa czy herbata': ['café', 'o', 'té'], 'gotówką czy kartą': ['en efectivo', 'o', 'con tarjeta'],
+  'z cukrem czy bez': ['con', 'azúcar', 'o', 'sin'], 'gotówką': 'en efectivo', 'kartą': 'con tarjeta', 'można': 'se puede',
+  'bez': 'sin', 'tę': 'esta', 'kawiarnię': 'cafetería', 'sklep': 'tienda', 'gdzie tu jest': ['dónde', 'aquí', 'hay']
 };
+// Semanas del curso (CONTENT.pl.semanas) cuyas frases también salen palabra a palabra: revisadas una a una con lo de
+// arriba. tools/test-content.js comprueba que salgan enteras.
+window.CONTENT.pl.palabrasSemanas = [1, 2];

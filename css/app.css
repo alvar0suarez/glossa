@@ -343,6 +343,10 @@ tr.cur td { background: var(--accent-soft); font-weight: 600; }
 .reading-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
 .reading { font-size: 1.22rem; line-height: 1.85; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
 .reading.antiguo { font-size: 1.15rem; }
+/* El texto de una pregunta de lectura en Ejercicios variados y Tus errores */
+.lect-ctx { margin: 0 0 12px; }
+.lect-ctx .reading { font-size: 1.05rem; line-height: 1.7; padding: 12px 14px; }
+.lect-tr p { margin: 4px 0 0; color: var(--muted); }
 .w { cursor: pointer; border-radius: 4px; padding: 0 1px; }
 .w:hover { background: var(--accent-soft); }
 .w.sel { background: var(--accent); color: var(--on-accent); }
