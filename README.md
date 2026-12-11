@@ -34,6 +34,8 @@ Todo vive en una sola app con un único estado: lecciones, tarjetas con repetici
 
 **Palabra a palabra.** `courses/<id>-palabras.js` (`CONTENT.<id>.palabras`, opcional): qué es cada palabra de las frases del plan, para verlo debajo de cada una (tarjetas, ejemplos, lo que aciertas y lo que no sabes, el resumen de la lección, la sesión con ella): «Nie wiem, jak to powiedzieć» → no · sé · cómo · lo · decir. Solo en las frases del plan y en las de las semanas del curso de `CONTENT.<id>.palabrasSemanas` (en el polaco, las semanas 1 y 2), repasadas una a una: en otra frase, una palabra suelta puede querer decir otra cosa («jestem» es «soy» o «estoy»). Se quita en Ajustes (`ajustes.palabras`).
 
+**Piezas.** `courses/<id>-piezas.js` (`CONTENT.<id>.piezas`, opcional): cómo se forman las palabras. Debajo del palabra a palabra, cada palabra partida en sus piezas («żeby·śmy») o, si es de las pequeñas, qué es («prep.», «conj.»); al contestar un ejercicio y al dar la vuelta a una tarjeta, «Cómo se forma»: lo que es cada pieza («żeby» para que + «-śmy» nosotros) y una nota (plegado o abierto, como lo dejaras). En Practicar › Piezas, fichas de familias y de piezas que se repiten («-m, -ś, -śmy, -ście», «W, z, do», «Tres formas de "me gusta"»), con ejemplos que suenan y preguntas (`pz:<ficha>#<n>`); lo fallado vuelve en Tus errores. Se quita en Ajustes (`ajustes.piezas`).
+
 **Cómo suena (polaco).** Debajo de cada frase polaca (lección, vocabulario, tarjetas, correcciones, audio para hablar, sesión con ella) va cómo suena escrita a la española, con la sílaba fuerte en mayúsculas: *Dobry wieczór* → «DO-bri VIE-chur» (`Core.plPron`: ensordecimiento y asimilación, nasales, acento en la penúltima con sus excepciones). Se quita en Ajustes › Voz.
 
 **Modo silencio (de noche).** La luna de arriba (también en lecciones, ejercicios y el carril lateral, y en Ajustes) apaga todo el sonido y el micrófono: nada se lee en voz alta, tocar un altavoz solo avisa, «Dilo» se contesta escribiendo, los ejercicios «Escucha» se saltan sin contar como fallo (y no se generan en los variados) y el audio para hablar y la conversación manos libres se desactivan; la conversación con Claude sigue por escrito.
@@ -68,6 +70,7 @@ courses/pl-2.js … la-8.js  una semana por archivo
 courses/grc.js, it.js   griego e italiano: títulos y programa; sus semanas en grc-1.js … it-8.js
 courses/pl-express.js   el plan express de Nochebuena (20 días); el de otro idioma sería courses/<id>-express.js
 courses/pl-palabras.js  palabra a palabra de sus frases; el de otro idioma sería courses/<id>-palabras.js
+courses/pl-piezas.js    piezas: cómo se forma cada palabra y sus fichas; el de otro idioma sería courses/<id>-piezas.js
 tools/                  publicar versión y pruebas
 ```
 
@@ -107,6 +110,8 @@ El plan express (`courses/<id>-express.js`) es `CONTENT.<id>.express = { id, tit
 `tools/test-content.js` lo comprueba todo, también que `index.html` lo cargue.
 
 El palabra a palabra (`courses/<id>-palabras.js`, opcional) es `CONTENT.<id>.palabras = { 'palabra': 'lo que es', 'dos palabras': ['una', 'otra'] o 'las dos' }`: claves en minúsculas; de cada frase se toma el grupo más largo que esté (hasta 4 palabras, sin pasar de una coma o un punto), así que los de varias sirven para lo que solo se entiende junto (*się*, *nie ma*, *trzeba było*). Una frase con una palabra que no está no sale palabra a palabra. `CONTENT.<id>.palabrasSemanas = [1, 2]` suma las frases de esas semanas del curso, una vez revisadas. `tools/test-content.js` comprueba que salgan enteras todas las frases del plan y de esas semanas de dos palabras o más y que `index.html` lo cargue después de `courses/<id>.js`.
+
+Las piezas (`courses/<id>-piezas.js`, opcional) son `CONTENT.<id>.piezas = { intro, palabras: { 'palabra': { p: [[pieza, qué es], …], t: tipo, n: nota } }, fichas: [{ id, dia, titulo, idea, filas: [[frase, traducción], …], ej: [{ q, show?, ops, ok, pl?, nota }] }] }`. En `p`, un guion marca dónde se pega cada pieza (`prze-`, `prasz`, `-am`): sin los guiones, juntas, son la palabra. `t` es el tipo de las pequeñas (preposición, conjunción, pronombre, partícula, adverbio). En las filas, `·` marca dónde se corta y ` / ` separa formas (suenan sin ellos). Con el plan, Practicar las piezas pregunta por las fichas hasta el día de tus lecciones (`dia`). `tools/test-content.js` comprueba las piezas, las fichas y que `index.html` lo cargue después de `courses/<id>.js`.
 
 Para un idioma nuevo: añadirlo en `courses/index.js` con `estado:'activo'`, crear `courses/<id>.js` y cargarlo en `index.html`. Para un plan express de un idioma: crear `courses/<id>-express.js` (el de polaco sirve de modelo), cargarlo en `index.html` después de `courses/<id>.js` (y, si lleva palabra a palabra, `courses/<id>-palabras.js`) y pasar las pruebas; Hoy, Ajustes, el informe, lo que sube a Kairós y lo que le llega a Claude salen solos de él.
 

@@ -686,6 +686,65 @@ async def main():
             check('8 lecciones por delante' in mas and 'Hablar a tu ritmo' in mas and 'Leer: Pierwsza rozmowa' in mas and 'mejor repasar, hablar y leer que adelantar' in await xtext(),
                   'Hoy: si vas por delante, hablar y leer en vez de adelantar (%s)' % mas[:160])
             await xp.screenshot(path=f'{SHOTS}/63i_plan_hoy_por_delante_movil.png', full_page=True)
+            check('Piezas' in mas, 'Hoy: si vas por delante, también las piezas')
+            # ---------- Piezas: Practicar › Piezas, sus fichas y su ejercicio; las piezas en el palabra a palabra ----------
+            await xp.goto(URL + '?prueba#practicar'); await xp.wait_for_timeout(300)
+            pzc = re.sub(r'\s*\|\s*', ' ', await xtext('.piezas-card')) if await xp.locator('.piezas-card').count() else ''
+            check('14 fichas' in pzc, 'Practicar: la tarjeta de Piezas (%s)' % pzc[:120])
+            await xclick('.piezas-card [data-go="piezas"]', 350)
+            nfi, s0 = await xp.locator('.ficha').count(), (await xp.locator('.ficha > summary').first.inner_text()) if await xp.locator('.ficha').count() else ''
+            check('#piezas' in xp.url and nfi == 14 and 'Lo que va delante' in s0 and await xp.locator('.ficha > summary:has-text("día 17")').count() == 2,
+                  'Piezas: las fichas, primero las de lo último que has visto y al final las que aún no (%d, %s)' % (nfi, s0[:60]))
+            await xclick('.ficha[data-key="pz-w-z-do"] > summary', 250)
+            check(await xp.locator('.ficha[data-key="pz-w-z-do"][open] .ficha-filas li').count() == 5 and await xp.locator('.ficha[data-key="pz-w-z-do"] .say').count() == 5,
+                  'Piezas: una ficha se abre con sus ejemplos, cada uno con su audio')
+            await xp.screenshot(path=f'{SHOTS}/65_piezas_movil.png', full_page=True)
+            await xclick('.ficha[data-key="pz-w-z-do"] [data-act="ses-new"]', 400)
+            check('#piezasej' in xp.url and (await xtext('.player .itype')).strip().lower() == 'piezas' and '0/5' in await xtext('.ply-top'),
+                  'Piezas: «Practicar esta» hace sus 5 preguntas (%s)' % xp.url.split('#')[-1])
+            await xclick('.opt[data-act="ex-pick"]:not([data-j="0"])', 300)
+            fb = await xtext('.fb')
+            f_pz = [k for k, v in ((await xdoc('pl')).get('fallos') or {}).items() if k.startswith('pz:w-z-do#') and v.get('t') == 'piezas']
+            check('No es eso' in fb and await xp.locator('.fb .fb-nota').count() == 1 and len(f_pz) == 1,
+                  'Piezas: al fallar, la explicación, y queda en Tus errores (%s)' % fb[:120])
+            await xclick('#main-act', 250)
+            porque = gp = abierto = False
+            for _ in range(10):
+                if await xp.locator('.resumen').count(): break
+                await xclick('.opt[data-act="ex-pick"][data-j="0"]', 300)
+                if await xp.locator('.fb .porque li').count() and not porque:
+                    porque = True
+                    abierto = await xp.locator('.fb details.porque[open]').count() == 1
+                    gp = await xp.locator('.fb .glosas .gp').count() > 0 and '·' in await xtext('.fb .glosas')
+                    await xp.screenshot(path=f'{SHOTS}/65b_piezas_como_se_forma_movil.png', full_page=True)
+                    await xclick('.fb details.porque > summary', 250)
+                    cerrado = (await xdoc('perfil'))['ajustes'].get('porque') is False
+                    await xclick('.fb details.porque > summary', 250)
+                    check(cerrado and (await xdoc('perfil'))['ajustes'].get('porque') is True, 'Piezas: «Cómo se forma» recuerda si lo dejas plegado o abierto')
+                await xclick('#main-act', 250)
+            check(porque and abierto and gp, 'Piezas: al contestar, las piezas en el palabra a palabra y «Cómo se forma» abierto')
+            check(await xp.locator('.resumen').count() == 1 and '4 de 5' in await xtext('.resumen .score'), 'Piezas: al acabar, 4 de 5 a la primera')
+            hz = [h for h in (await xdoc('pl')).get('hist', []) if h.get('ty') == 'piezas' and h.get('s') == 'piezas']
+            check(len(hz) >= 6 and all(h.get('k', '').startswith('pz:w-z-do#') for h in hz), 'Piezas: cada respuesta se apunta (%d)' % len(hz))
+            # lo fallado vuelve en Tus errores (con solo ese fallo, es lo primero)
+            fallos0 = (await xdoc('pl')).get('fallos') or {}
+            await xp.evaluate("async (k) => { const d = Store.doc('pl'); d.fallos = { [k]: d.fallos[k] }; Store.mark('pl'); await Store.flush(); }", f_pz[0])
+            await xp.goto(URL + '?prueba#practicar'); await xp.wait_for_timeout(300)
+            await xclick('[data-act="ses-new"][data-kind="errores"]', 400)
+            check('#errores' in xp.url and (await xtext('.player .itype')).strip().lower() == 'piezas', 'Piezas: lo fallado vuelve en Tus errores')
+            await xp.evaluate("async (f) => { const d = Store.doc('pl'); d.fallos = f; Store.mark('pl'); await Store.flush(); }", fallos0)
+            # el palabra a palabra con las piezas, y Ajustes para quitarlas
+            await xp.goto(URL + '?prueba#leccion/plx-3/todo'); await xp.wait_for_timeout(400)
+            gps = [t.strip() for t in await xp.locator('.vocab .glosas .gp').all_inner_texts()]
+            check('Jest·em' in gps and 'prep.' in gps and 'Mieszka·m' in gps, 'Piezas: debajo del palabra a palabra, las piezas y el tipo (%s)' % ', '.join(x for x in gps if x)[:120])
+            await xp.screenshot(path=f'{SHOTS}/65c_piezas_palabra_a_palabra_movil.png', full_page=True)
+            await xp.goto(URL + '?prueba#ajustes'); await xp.wait_for_timeout(300)
+            await xp.locator('input[data-set="piezas"]').first.uncheck(); await xp.wait_for_timeout(200)
+            await xp.goto(URL + '?prueba#leccion/plx-3/todo'); await xp.wait_for_timeout(400)
+            check(await xp.locator('.vocab .glosas .gl').count() > 0 and await xp.locator('.glosas .gp').count() == 0 and (await xdoc('perfil'))['ajustes'].get('piezas') is False,
+                  'Piezas: se quitan en Ajustes')
+            await xp.goto(URL + '?prueba#ajustes'); await xp.wait_for_timeout(300)
+            await xp.locator('input[data-set="piezas"]').first.check(); await xp.wait_for_timeout(200)
             await xp.goto(URL + '?prueba#aprender'); await xp.wait_for_timeout(300)
             if not await xp.locator('.unit[data-u="n0u1"] .unit-body').count(): await xclick('.unit-head[data-u="n0u1"]', 250)
             apr = await xtext('.unit[data-u="n0u1"]') if await xp.locator('.unit[data-u="n0u1"]').count() else ''

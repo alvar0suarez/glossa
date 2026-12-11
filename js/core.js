@@ -643,7 +643,7 @@
   // tipo de ejercicio, lo que fallas (y qué contestaste), repasos por día y minutos. Ni claves, ni nombres, ni chats.
   // drill: Audio para hablar (oyes el español y lo dices); pron: repetir una frase y comprobar la pronunciación (Repite y
   // grábate, Hablar a tu ritmo, Responder a la familia); resp: lo que contestaste en Responder a la familia.
-  const TIPOS_EJ = { sig: 'significado', inv: 'al revés', oir: 'escucha', hueco: 'completa', orden: 'ordena', decir: 'dilo', corr: 'corrige', mc: 'elige', tarjeta: 'tarjeta', drill: 'dilo de oído', pron: 'pronuncia', resp: 'responde' };
+  const TIPOS_EJ = { sig: 'significado', inv: 'al revés', oir: 'escucha', hueco: 'completa', orden: 'ordena', decir: 'dilo', corr: 'corrige', mc: 'elige', tarjeta: 'tarjeta', drill: 'dilo de oído', pron: 'pronuncia', resp: 'responde', piezas: 'piezas' };
   function tipoDeClave(k, t) {
     if (t) return t;
     let m;
@@ -651,6 +651,7 @@
     if ((m = /^ej:.+:(\w+)$/.exec(k || ''))) return m[1];
     if (/^rq:/.test(k || '')) return 'lectura';
     if (/^err:/.test(k || '')) return 'corr';
+    if (/^pz:/.test(k || '')) return 'piezas';
     return 'lección';
   }
   function pctOf(n, ok) { return n ? Math.round(100 * ok / n) : null; }

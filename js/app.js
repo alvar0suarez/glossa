@@ -566,7 +566,7 @@
     const tachar = [[P().nombre, '[tú]'], [P().pareja.nombre, '[ella]']].concat(fam.map(n => [n, '[familia]']));
     return K.aprendizajePayload({
       idiomas, hoy: todayStr(), ahoraMs: Date.now(), version: VERSION, zona, racha: streak(), plan: planInfo(), tachar,
-      ajustes: { nuevasAlDia: a.nuevas, minutosAlDia: a.minutos, velocidadVoz: a.rate, audioAutomatico: !!a.autoAudio, escribirEnVezDeHablar: !!a.escribir, silencio: !!a.silencio, pronunciacionFigurada: a.pron !== false, palabraAPalabra: a.palabras !== false, audioParaHablar: a.drill, escucharme: !!a.escucharme, microDisponible: !!VO.STT.ok && !ui.noMic, conClaveDeClaude: aiReady() }
+      ajustes: { nuevasAlDia: a.nuevas, minutosAlDia: a.minutos, velocidadVoz: a.rate, audioAutomatico: !!a.autoAudio, escribirEnVezDeHablar: !!a.escribir, silencio: !!a.silencio, pronunciacionFigurada: a.pron !== false, palabraAPalabra: a.palabras !== false, piezas: a.piezas !== false, audioParaHablar: a.drill, escucharme: !!a.escucharme, microDisponible: !!VO.STT.ok && !ui.noMic, conClaveDeClaude: aiReady() }
     });
   }
   function publicarKairos(forzar) {
@@ -649,7 +649,7 @@
       ST.mark(c);
       return;
     }
-    if (first && (mode === 'mezcla' || mode === 'errores' || mode === 'hablar')) {
+    if (first && (mode === 'mezcla' || mode === 'errores' || mode === 'hablar' || mode === 'piezas')) {
       if (f[it.k]) { delete f[it.k]; ST.mark(c); }
       if (it.tipo === 'corr') { const e = L(c).err.find(x => errOf(x) === it.k); if (e) { e.dom = 1; ST.mark(c); } }
     }
@@ -698,8 +698,58 @@
   }
   function glosasHtml(c, t) {
     const g = palabrasOn(c) ? glosasDe(c, t) : null;
-    return g ? `<span class="glosas" aria-label="Palabra a palabra">${g.map(x => `<span class="gl"><span class="t" lang="${c}">${esc(x[0])}</span><span class="ge">${esc(x[1])}</span></span>`).join('')}</span>` : '';
+    if (!g) return '';
+    const pz = g.map(x => piezaDe(c, x[0])), con = pz.some(p => p && (p.p || p.t));
+    return `<span class="glosas" aria-label="Palabra a palabra">${g.map((x, i) => `<span class="gl"><span class="t" lang="${c}">${esc(x[0])}</span><span class="ge">${esc(x[1])}</span>${con ? `<span class="gp"${pz[i] ? ` title="${esc(pz[i].t || 'Sus piezas')}"` : ' aria-hidden="true"'}>${esc(piezasLinea(x[0], pz[i]))}</span>` : ''}</span>`).join('')}</span>`;
   }
+  // Piezas (CONTENT.<c>.piezas): cómo se forma cada palabra («Żebyśmy» → żeby·śmy: para que + nosotros) y qué tipo de
+  // palabra es cada una de las pequeñas (z: preposición). Debajo del palabra a palabra y, al contestar, «Cómo se forma».
+  // Se quita en Ajustes. Practicar › Piezas tiene sus fichas y su ejercicio.
+  const pzDe = c => (CONTENT[c] && CONTENT[c].piezas) || null;
+  const piezasOn = c => !!pzDe(c) && P().ajustes.piezas !== false;
+  const TIPO_ABR = { 'preposición': 'prep.', 'conjunción': 'conj.', 'pronombre': 'pron.', 'partícula': 'partíc.', 'adverbio': 'adv.' };
+  function piezaDe(c, w) {
+    const d = piezasOn(c) ? pzDe(c).palabras : null, k = String(w || '').toLowerCase();
+    return d && Object.prototype.hasOwnProperty.call(d, k) ? d[k] : null;
+  }
+  // «Żebyśmy» con [żeby, -śmy] → «Żeby·śmy» (con sus mayúsculas); sin piezas, el tipo abreviado («prep.»)
+  function piezasLinea(w, p) {
+    if (!p) return '';
+    if (!p.p) return p.t ? TIPO_ABR[p.t] || p.t : '';
+    const ch = Array.from(String(w)), out = [];
+    let i = 0;
+    for (const x of p.p) { const n = Array.from(x[0].replace(/-/g, '')).length; out.push(ch.slice(i, i + n).join('')); i += n; }
+    return out.join('·');
+  }
+  // Lo que explica cada palabra de la frase: sus piezas con lo que es cada una, el tipo y la nota. Primero las que más
+  // dicen (con piezas y nota), hasta 4, en el orden de la frase.
+  function porqueDe(c, t) {
+    if (!piezasOn(c) || !t) return [];
+    const vistas = new Set(), out = [];
+    K.words(String(t).replace(/\s*\([^)]*\)/g, '')).forEach((w, i) => {
+      const k = w.toLowerCase(), p = piezaDe(c, k);
+      if (!p || vistas.has(k) || !(p.n || (p.p && p.p.length > 1))) return;
+      vistas.add(k);
+      out.push({ w, p, i, peso: (p.p ? 2 : 0) + (p.n ? 1 : 0) + (p.t ? 0 : 1) });
+    });
+    return out.sort((a, b) => b.peso - a.peso || a.i - b.i).slice(0, 4).sort((a, b) => a.i - b.i);
+  }
+  function porqueItem(c, x) {
+    const p = x.p, pzs = p.p ? p.p.map(y => `<b lang="${c}">${esc(y[0])}</b>${y[1] ? ` <i>${esc(y[1])}</i>` : ''}`).join(' + ') : '';
+    return `<li><span class="pz-w t" lang="${c}">${esc(p.p ? piezasLinea(x.w, p) : x.w)}</span>${p.t ? ` <span class="pz-t">${esc(p.t)}</span>` : ''}${pzs ? `<span class="pz-p">${pzs}</span>` : ''}${p.n ? `<span class="pz-n">${fmt(p.n)}</span>` : ''}</li>`;
+  }
+  // Plegado o abierto como lo dejaste la última vez (Ajustes no; se recuerda al abrirlo o cerrarlo).
+  function porqueHtml(c, t) {
+    const xs = porqueDe(c, t);
+    if (!xs.length) return '';
+    return `<details class="porque"${P().ajustes.porque !== false ? ' open' : ''}><summary>Cómo se forma: <span class="t" lang="${c}">${xs.map(x => esc(x.w.toLowerCase())).join(' · ')}</span></summary><ul>${xs.map(x => porqueItem(c, x)).join('')}</ul></details>`;
+  }
+  document.addEventListener('toggle', e => {
+    const d = e.target;
+    if (!d || !d.matches || !d.matches('details.porque')) return;
+    const a = P().ajustes, v = !!d.open;
+    if ((a.porque !== false) !== v) { a.porque = v; ST.mark('perfil'); }
+  }, true);
   // Lo que significa una frase del curso o de su plan (sus tarjetas y ejemplos), para enseñarlo con la respuesta.
   const SENT = {};
   function sentidoDe(c, t) {
@@ -746,8 +796,8 @@
     nivel: {}, open: {}, persist: ''
   };
   // rit: Hablar a tu ritmo; res: Responder a la familia (por la noche, como hablar)
-  const ACT_OF = { repasar: 'rep', practicar: 'rep', ejercicios: 'rep', errores: 'rep', leccion: 'lec', lectura: 'lee', drill: 'aud', grabar: 'hab', chat: 'con', texto: 'lee', ritmo: 'rit', responder: 'res' };
-  const VIEWS = ['hoy', 'aprender', 'leccion', 'lectura', 'texto', 'repasar', 'practicar', 'ejercicios', 'errores', 'hablar', 'drill', 'grabar', 'chat', 'escucha', 'pareja', 'ritmo', 'responder', 'progreso', 'ajustes'];
+  const ACT_OF = { repasar: 'rep', practicar: 'rep', ejercicios: 'rep', errores: 'rep', leccion: 'lec', lectura: 'lee', drill: 'aud', grabar: 'hab', chat: 'con', texto: 'lee', ritmo: 'rit', responder: 'res', piezas: 'rep', piezasej: 'rep' };
+  const VIEWS = ['hoy', 'aprender', 'leccion', 'lectura', 'texto', 'repasar', 'practicar', 'ejercicios', 'errores', 'hablar', 'drill', 'grabar', 'chat', 'escucha', 'pareja', 'ritmo', 'responder', 'piezas', 'piezasej', 'progreso', 'ajustes'];
   const splitParam = p => { const s = String(p || ''), i = s.indexOf('/'); return i < 0 ? [s, ''] : [s.slice(0, i), s.slice(i + 1)]; };
 
   function setCourse(c) {
@@ -913,6 +963,8 @@
       case 'ejercicios': return vSesion('mezcla');
       case 'errores': return vSesion('errores');
       case 'ritmo': return vSesion('hablar');
+      case 'piezas': return vPiezas();
+      case 'piezasej': return vSesion('piezas');
       case 'responder': return vResponder();
       case 'hablar': return vHablar();
       case 'drill': return vDrill();
@@ -1001,7 +1053,7 @@
     else if (pe.adelanto > 0) {
       // el tiempo de más, a usar lo que ya has visto: hablar a tu ritmo y la lectura que toca
       const nr = nextReading(c);
-      h += `<div class="xp-mas"><p class="hint">Vas ${pe.adelanto} ${pe.adelanto === 1 ? 'lección' : 'lecciones'} por delante: el tiempo de más, mejor en tarjetas, en hablar y en leer que en adelantar.</p><div class="row-btns">${canWrite(c) ? `<button class="btn small" data-go="ritmo" data-course-go="${c}">${I.mic}Hablar a tu ritmo</button>` : ''}${nr ? `<button class="btn small" data-go="lectura" data-param="${esc(nr.id)}" data-course-go="${c}">${I.book}Leer: <span class="t" lang="${c}">${esc(clip(nr.titulo.replace(/\s*\(.*\)$/, ''), 28))}</span></button>` : ''}</div></div>`;
+      h += `<div class="xp-mas"><p class="hint">Vas ${pe.adelanto} ${pe.adelanto === 1 ? 'lección' : 'lecciones'} por delante: el tiempo de más, mejor en tarjetas, en hablar y en leer que en adelantar.</p><div class="row-btns">${canWrite(c) ? `<button class="btn small" data-go="ritmo" data-course-go="${c}">${I.mic}Hablar a tu ritmo</button>` : ''}${nr ? `<button class="btn small" data-go="lectura" data-param="${esc(nr.id)}" data-course-go="${c}">${I.book}Leer: <span class="t" lang="${c}">${esc(clip(nr.titulo.replace(/\s*\(.*\)$/, ''), 28))}</span></button>` : ''}${pzFichas(c).length ? `<button class="btn small" data-go="piezas" data-course-go="${c}">${I.spark}Piezas</button>` : ''}</div></div>`;
     }
     const sig = pe.sig, lecHoy = pe.hoyHechas > 0, ia = aiReady();
     // el reto de la semana es de la sesión con ella (el polaco); la conversación, de los minutos de su tarea
@@ -1489,7 +1541,7 @@
     };
     if (it.t === 'mc') {
       const lect = it.lect ? readingById(c, it.lect) : null;
-      let h = `<p class="itype">${lect ? 'Lectura' : it.tipo === 'sig' ? 'Significado' : it.tipo === 'inv' ? 'Al revés' : it.tipo === 'corr' ? 'Corrige' : 'Elige'}</p>`;
+      let h = `<p class="itype">${lect ? 'Lectura' : it.tipo === 'sig' ? 'Significado' : it.tipo === 'inv' ? 'Al revés' : it.tipo === 'corr' ? 'Corrige' : it.tipo === 'piezas' ? 'Piezas' : 'Elige'}</p>`;
       if (lect) h += lectCtx(c, lect);
       if (it.show != null) h += `<div class="show">${it.showEs ? `<span class="show-es">«${esc(it.show)}»</span>` : `<span class="show-t t" ${lg}>${esc(it.show)}</span>${it.say ? sayBtn(c, it.say, 'Escuchar') : ''}`}</div>`;
       return h + `<p class="q">${fmt(it.q)}</p>` + opts(it.ops, !!it.opsT);
@@ -1523,8 +1575,9 @@
     const au = audioOf(it), ans = answerOf(it), tgt = answerIsTarget(it);
     const frase = txt => {
       const es = it.es ? '' : sentidoDe(c, txt);
-      return `<p class="fb-ans"><span class="t" lang="${c}">${esc(txt)}</span>${sayBtn(c, txt, 'Escuchar')}</p>` + pronHtml(c, txt, 'fb-pron') + dictHtml(c, txt) + (es && K.normSentence(es) !== K.normSentence(ans) ? `<p class="fb-es">«${esc(es)}»</p>` : '') + glosasHtml(c, txt);
+      return `<p class="fb-ans"><span class="t" lang="${c}">${esc(txt)}</span>${sayBtn(c, txt, 'Escuchar')}</p>` + pronHtml(c, txt, 'fb-pron') + dictHtml(c, txt) + (es && K.normSentence(es) !== K.normSentence(ans) ? `<p class="fb-es">«${esc(es)}»</p>` : '') + glosasHtml(c, txt) + porqueHtml(c, txt);
     };
+    const pzNota = it.tipo === 'piezas' && it.nota ? `<p class="fb-nota">${fmt(it.nota)}</p>` : '';
     const line = (txt, isT) => (isT ? frase(txt) : `<p class="fb-ans"><span>${esc(txt)}</span></p>` + (au && K.normSentence(au) !== K.normSentence(txt) ? frase(au) : ''));
     const otraVez = inPlayer ? '<p class="small muted">Te lo vuelvo a poner al final.</p>' : '';
     if (st.res === 'skip' || (!st.res && st.reveal)) return `<p class="fb-msg">Así se dice:</p>` + line(ans, tgt) + (st.nolose && st.vuelve ? otraVez : '');
@@ -1536,9 +1589,9 @@
       const v = verdict(st.score || 0);
       return `<p class="fb-msg ${v[0]}">${st.res === 'ok' ? I.check : I.cross}${esc(v[1])}</p><p class="small heard">Te he oído: «<span class="t">${esc(st.heard || '')}</span>»</p>` + line(it.x, true) + (st.res === 'bad' ? otraVez : '');
     }
-    if (st.res === 'ok') return `<p class="fb-msg okmsg">${I.check}${['¡Bien!', '¡Correcto!', '¡Eso es!'][(salt || 0) % 3]}</p>` + (au ? frase(au) : '');
+    if (st.res === 'ok') return `<p class="fb-msg okmsg">${I.check}${['¡Bien!', '¡Correcto!', '¡Eso es!'][(salt || 0) % 3]}</p>` + pzNota + (au ? frase(au) : '');
     if (it.t === 'orden' && (c === 'la' || c === 'grc')) return `<p class="fb-msg midmsg">${I.cross}En ${c === 'la' ? 'latín' : 'griego'} el orden es libre, pero el original lo dice así:</p>` + line(ans, tgt) + otraVez;
-    return `<p class="fb-msg badmsg">${I.cross}No es eso</p>` + line(ans, tgt) + (it.nota ? `<p class="small muted">${esc(it.nota)}</p>` : '') + otraVez;
+    return `<p class="fb-msg badmsg">${I.cross}No es eso</p>` + pzNota + line(ans, tgt) + (it.nota && !pzNota ? `<p class="small muted">${esc(it.nota)}</p>` : '') + otraVez;
   }
   function plyBar(s) {
     const c = s.c, it = curItem(s), st = s.st;
@@ -1784,6 +1837,7 @@
       return m[4] === 'orden' ? mkOrden(k, s.es, s.t) : mkHueco(c, s, k, bank, R);
     }
     if (/^err:/.test(k)) { const e = errItems(c).find(x => errOf(x) === k); return e ? errItem(e, R) : null; }
+    if ((m = /^pz:(.+)#(\d+)$/.exec(k))) { const f = pzFichas(c).find(x => x.id === m[1]); return f && f.ej[+m[2]] ? pzItem(f, +m[2], R) : false; }
     return null;
   }
   function errItem(e, R) {
@@ -1875,12 +1929,28 @@
     const largo = it => K.words(it.x).length * 1000 + it.x.length;
     return out.sort((a, b) => largo(a) - largo(b));
   }
-  const SES_KEY = { errores: 'E:', hablar: 'H:' };
-  const SES_VISTA = { errores: 'errores', hablar: 'ritmo', mezcla: 'ejercicios' };
-  function sessionFor(kind, c, fresh) {
+  // Piezas: las preguntas de sus fichas (CONTENT.<c>.piezas.fichas). Con el plan, las de lo que ya has visto; primero lo
+  // que fallaste. Con una ficha (Practicar esta), todas las suyas.
+  const pzFichas = c => (pzDe(c) && pzDe(c).fichas) || [];
+  function pzItem(f, n, R) {
+    const e = f.ej[n];
+    return { t: 'mc', tipo: 'piezas', k: 'pz:' + f.id + '#' + n, q: e.q, ops: e.ops, ok: e.ok || 0, opsT: !!e.pl, show: e.show, say: e.show, nota: e.nota || '', seed: Math.floor(R() * 9000) + 1 };
+  }
+  function buildPiezas(c, n, fid) {
+    const R = rng(Date.now() % 2147483647), f = L(c).fallos, hasta = planHasta(c), todas = pzFichas(c);
+    let fichas = fid ? todas.filter(x => x.id === fid) : todas.filter(x => !hasta || (x.dia || 0) <= hasta);
+    if (!fichas.length) fichas = todas;
+    const its = [];
+    fichas.forEach(x => x.ej.forEach((_, i) => its.push(pzItem(x, i, R))));
+    const mal = its.filter(it => f[it.k]), resto = shuf(its.filter(it => !f[it.k]), R);
+    return shuf(mal, R).concat(resto).slice(0, fid ? its.length : n);
+  }
+  const SES_KEY = { errores: 'E:', hablar: 'H:', piezas: 'Z:' };
+  const SES_VISTA = { errores: 'errores', hablar: 'ritmo', mezcla: 'ejercicios', piezas: 'piezasej' };
+  function sessionFor(kind, c, fresh, fid) {
     const key = (SES_KEY[kind] || 'M:') + c;
     if (fresh || !PLY[key]) {
-      const items = kind === 'errores' ? buildErrores(c) : kind === 'hablar' ? buildHablar(c, 12) : buildMix(c, 15);
+      const items = kind === 'errores' ? buildErrores(c) : kind === 'hablar' ? buildHablar(c, 12) : kind === 'piezas' ? buildPiezas(c, 10, fid) : buildMix(c, 15);
       PLY[key] = items.length ? plyNew(key, c, items, { mode: kind }) : null;
       if (!PLY[key]) delete PLY[key];
     }
@@ -1900,15 +1970,18 @@
     const nr = nextReading(c), rds = allReadings(c).filter(r => !r.pend), leidas = rds.filter(r => L(c).lee[r.id]).length;
     h += `<section class="card hub-card leer-card"><div class="hub-top"><span class="hub-ico">${I.book}</span><div><h2>Leer</h2><p class="muted">${nr ? `Textos cortos con lo que ya sabes: lo escuchas, tocas una palabra para ver qué es y contestas. Ahora: <strong class="t" lang="${c}">${esc(nr.titulo)}</strong>${nr.express ? `, del día ${nr.dia} del plan` : ''}.${leidas ? ` Llevas ${leidas} de ${rds.length}.` : ''}` : rds.length ? `Has leído las ${rds.length} lecturas que tienes.` : 'Aún no hay lecturas.'}</p></div></div>
       ${nr ? `<button class="btn wide" data-go="lectura" data-param="${esc(nr.id)}">Leer</button>` : `<button class="btn wide" data-go="aprender">Ver en Aprender</button>`}</section>`;
+    if (pzFichas(c).length) h += `<section class="card hub-card piezas-card"><div class="hub-top"><span class="hub-ico">${I.spark}</span><div><h2>Piezas</h2><p class="muted">Cómo se forman las palabras: la raíz, lo de delante y el final, que dice quién o «de qué». <span class="t" lang="${c}">Żeby·śmy</span>: para que + nosotros. ${pzFichas(c).length} fichas, con preguntas.</p></div></div>
+      <button class="btn wide" data-go="piezas">Ver las piezas</button></section>`;
     h += `<section class="card hub-card"><div class="hub-top"><span class="hub-ico err-ico">${I.cross}</span><div><h2>Tus errores${nerr ? ` <span class="pill num">${nerr}</span>` : ''}</h2><p class="muted">Lo que has fallado en los ejercicios y lo que te han corregido. Cada acierto lo quita de la lista.</p></div></div>
       ${nerr ? `<button class="btn wide" data-act="ses-new" data-kind="errores">Practicar mis errores</button>` : '<p class="hint">Nada pendiente. ¡Bien!</p>'}</section></div>`;
     h += `<p class="hint center">${acc.n ? `Últimos 7 días: <strong>${pct(acc.ok, acc.n)} %</strong> de aciertos en ${acc.n} ejercicios.` : 'Tus aciertos de la semana aparecerán aquí y en Progreso.'}</p>`;
     return h;
   }
+  const SES_HUB = { hablar: 'hablar', piezas: 'piezas' };
   function vSesion(kind) {
-    const c = ui.course, s = sessionFor(kind, c, false), title = kind === 'errores' ? 'Tus errores' : kind === 'hablar' ? 'Hablar a tu ritmo' : 'Ejercicios variados';
-    const hub = kind === 'hablar' ? 'hablar' : 'practicar';
-    if (!s) return backBtn(hub, kind === 'hablar' ? 'Hablar' : 'Practicar') + `<h1 class="page">${title}</h1><div class="card center empty"><p class="big">${kind === 'errores' ? 'No tienes errores pendientes.' : kind === 'hablar' && !canWrite(c) ? `En ${esc(lower(c))} no hay frases que decir.` : 'Aún no hay nada que practicar.'}</p><p class="muted">${kind === 'errores' ? 'Lo que falles en los ejercicios aparecerá aquí.' : 'Termina tu primera lección y vuelve.'}</p><button class="btn primary" data-go="${kind === 'errores' ? 'practicar' : 'leccion'}">${kind === 'errores' ? 'Volver a Practicar' : 'Ir a la lección'}</button></div>`;
+    const c = ui.course, s = sessionFor(kind, c, false), title = kind === 'errores' ? 'Tus errores' : kind === 'hablar' ? 'Hablar a tu ritmo' : kind === 'piezas' ? 'Piezas' : 'Ejercicios variados';
+    const hub = SES_HUB[kind] || 'practicar';
+    if (!s) return backBtn(hub, kind === 'hablar' ? 'Hablar' : kind === 'piezas' ? 'Piezas' : 'Practicar') + `<h1 class="page">${title}</h1><div class="card center empty"><p class="big">${kind === 'errores' ? 'No tienes errores pendientes.' : kind === 'hablar' && !canWrite(c) ? `En ${esc(lower(c))} no hay frases que decir.` : 'Aún no hay nada que practicar.'}</p><p class="muted">${kind === 'errores' ? 'Lo que falles en los ejercicios aparecerá aquí.' : 'Termina tu primera lección y vuelve.'}</p><button class="btn primary" data-go="${kind === 'errores' ? 'practicar' : 'leccion'}">${kind === 'errores' ? 'Volver a Practicar' : 'Ir a la lección'}</button></div>`;
     ui.flow = true;
     const head = flowBar(`${title} · ${esc(lower(c))}`, hub);
     if (s.done) return head + sesionResumen(s, kind);
@@ -1922,7 +1995,29 @@
     let h = `<section class="paso resumen" data-key="ses-fin-${esc(s.key)}-${s.t0}"><div class="card center done-card"><span class="done-badge">${I.check}</span><h2>Sesión terminada</h2><p class="score num">${sc.ok} de ${sc.n}</p><p class="muted">bien a la primera · ${mins} min</p></div>`;
     if (wrong.length) h += `<h2>Lo que más te ha costado</h2>${costoHtml(s.c, wrong)}<p class="hint">Lo que fallaste queda en Tus errores hasta que lo aciertes en otra sesión.</p>`;
     h += '</section>';
-    return h + actbar(`<div class="actbar-btns"><button class="btn" data-act="close" data-to="${kind === 'hablar' ? 'hablar' : 'practicar'}">Volver</button><button class="btn primary big" id="main-act" data-act="ses-new" data-kind="${kind}">Otra sesión${I.next}</button></div>`);
+    return h + actbar(`<div class="actbar-btns"><button class="btn" data-act="close" data-to="${SES_HUB[kind] || 'practicar'}">Volver</button><button class="btn primary big" id="main-act" data-act="ses-new" data-kind="${kind}">Otra sesión${I.next}</button></div>`);
+  }
+  // Practicar › Piezas: las fichas (una familia de palabras o una pieza que se repite), con sus ejemplos y sus preguntas.
+  // Con el plan, primero las de lo último que has visto; las que aún no han salido, al final.
+  function pzFila(c, t) {
+    const oir = String(t).replace(/·/g, '').replace(/\s*\/\s*/g, ', ').replace(/\s*→\s*/g, ', ');
+    return `${sayBtn(c, oir)}<span class="t" lang="${c}">${esc(t).replace(/·/g, '<b class="cut">·</b>')}</span>`;
+  }
+  function vPiezas() {
+    const c = ui.course, pz = pzDe(c), hasta = planHasta(c), f = L(c).fallos;
+    let h = backBtn('practicar', 'Practicar') + `<h1 class="page">Piezas</h1>`;
+    if (!pz || !pzFichas(c).length) return h + `<div class="card center empty"><p class="big">En ${esc(lower(c))} aún no hay piezas.</p><button class="btn primary" data-go="practicar">Volver a Practicar</button></div>`;
+    const vista = x => !hasta || (x.dia || 0) <= hasta;
+    const fichas = pzFichas(c).map((x, i) => ({ x, i })).sort((a, b) => (vista(b.x) - vista(a.x)) || (hasta ? (vista(a.x) ? (b.x.dia || 0) - (a.x.dia || 0) : (a.x.dia || 0) - (b.x.dia || 0)) : 0) || a.i - b.i).map(o => o.x);
+    h += `<section class="card pz-top">${pz.intro ? `<p>${fmt(pz.intro)}</p>` : ''}<p class="small muted">${piezasOn(c) ? 'En el palabra a palabra, debajo de cada palabra van sus piezas, separadas por un punto, o qué es: <b>prep.</b> preposición, <b>conj.</b> conjunción, <b>pron.</b> pronombre, <b>partíc.</b> partícula, <b>adv.</b> adverbio. Al contestar, «Cómo se forma» lo explica.' : 'Las piezas del palabra a palabra están quitadas en Ajustes.'}</p>
+      <button class="btn primary wide" data-act="ses-new" data-kind="piezas">Practicar las piezas</button></section>`;
+    h += fichas.map(x => {
+      const mal = x.ej.filter((_, i) => f['pz:' + x.id + '#' + i]).length;
+      return `<details class="card ficha" data-keep data-key="pz-${esc(x.id)}"><summary><span class="ficha-t">${esc(x.titulo)}</span>${mal ? ` <span class="pill num" title="Falladas">${mal}</span>` : ''}${vista(x) ? '' : ` <span class="muted small">día ${x.dia}</span>`}</summary>
+        <p>${fmt(x.idea)}</p><ul class="ficha-filas">${x.filas.map(r => `<li><span class="ff-pl">${pzFila(c, r[0])}</span><span class="ff-es muted">${esc(r[1])}</span></li>`).join('')}</ul>
+        <button class="btn wide" data-act="ses-new" data-kind="piezas" data-ficha="${esc(x.id)}">Practicar esta (${x.ej.length})</button></details>`;
+    }).join('');
+    return h;
   }
   // Tarjetas (SM-2)
   let ses = null;
@@ -1950,7 +2045,7 @@
     // Cuándo salió esta tarjeta: lo que tardas en darle la vuelta es lo que tardas en acordarte.
     if (!ses.flip && ses.t0 == null) ses.t0 = Date.now();
     h += `<div class="ply-top"><div class="bar ply-bar" role="progressbar" aria-label="Tarjetas repasadas" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${ses.pos}"><i style="width:${pct(ses.pos, total)}%"></i></div><span class="num small muted" aria-label="Quedan ${left}">${left}</span></div>`;
-    h += `<div class="review"><button class="flash${ses.flip ? ' flipped' : ''}" data-act="card-say" data-key="card-${esc(id)}-${ses.pos}" aria-label="Escuchar otra vez">${st ? '' : '<span class="tag">Nueva</span>'}<span class="front t" lang="${c}">${esc(d.t)}</span>${pronHtml(c, d.t, 'flash-pron')}${silent() ? '' : `<span class="flash-play" aria-hidden="true">${I.play}</span>`}${ses.flip ? `<span class="backside"><span class="es">${esc(d.es)}</span>${glosasHtml(c, d.t)}${dictHtml(c, d.t).replace(/<(\/?)(ul|li)\b/g, '<$1span')}<span class="muted small">${esc(d.src)}</span></span>` : `<span class="muted small flash-hint">${silent() ? '¿Lo sabes? Piénsalo y comprueba.' : '¿Lo sabes? Dilo en voz alta y comprueba.'}</span>`}</button></div>`;
+    h += `<div class="review"><button class="flash${ses.flip ? ' flipped' : ''}" data-act="card-say" data-key="card-${esc(id)}-${ses.pos}" aria-label="Escuchar otra vez">${st ? '' : '<span class="tag">Nueva</span>'}<span class="front t" lang="${c}">${esc(d.t)}</span>${pronHtml(c, d.t, 'flash-pron')}${silent() ? '' : `<span class="flash-play" aria-hidden="true">${I.play}</span>`}${ses.flip ? `<span class="backside"><span class="es">${esc(d.es)}</span>${glosasHtml(c, d.t)}${dictHtml(c, d.t).replace(/<(\/?)(ul|li)\b/g, '<$1span')}<span class="muted small">${esc(d.src)}</span></span>` : `<span class="muted small flash-hint">${silent() ? '¿Lo sabes? Piénsalo y comprueba.' : '¿Lo sabes? Dilo en voz alta y comprueba.'}</span>`}</button>${ses.flip ? porqueHtml(c, d.t) : ''}</div>`;
     if (!ses.flip) h += actbar(`<div class="actbar-btns"><button class="btn primary big" id="main-act" data-act="flip">Mostrar respuesta</button></div>`);
     else {
       const td = today(), lbl = g => K.intervalLabel(K.schedule(st, g, td)[1]);
@@ -2950,6 +3045,7 @@
       <label class="check"><input type="checkbox" data-set="escribir" ${a.escribir ? 'checked' : ''}> En los ejercicios «Dilo», escribir la respuesta en vez de hablar (después suena cómo se dice)</label>
       <label class="check"><input type="checkbox" data-set="pron" ${a.pron !== false ? 'checked' : ''}> Escribir debajo de cada frase polaca cómo suena, con letras españolas («DO-bri VIE-chur»: la sílaba en mayúsculas es la fuerte)</label>
       <label class="check"><input type="checkbox" data-set="palabras" ${a.palabras !== false ? 'checked' : ''}> Palabra a palabra: debajo de cada frase del plan, qué significa cada palabra («Nie wiem» → no · sé)</label>
+      <label class="check"><input type="checkbox" data-set="piezas" ${a.piezas !== false ? 'checked' : ''}> Piezas: debajo del palabra a palabra, cómo se forma cada palabra («żeby·śmy») o qué es («prep.»: preposición); y al contestar, «Cómo se forma»</label>
       <label class="check"><input type="checkbox" data-set="silencio" ${a.silencio ? 'checked' : ''}> Modo silencio, para estudiar de noche: no suena nada, «Dilo» se escribe y los ejercicios de oído se saltan (también con la luna de arriba)</label>
       <div class="row-btns">${sayBtn('pl', 'Dzień dobry! Miło mi Panią poznać.', 'Probar voz polaca')}<span class="muted">Polaco</span>${sayBtn('la', 'Cōgitō, ergō sum. Vīta brevis, ars longa.', 'Probar latín')}<span class="muted">Latín</span>${ACTIVE.some(co => co.id === 'it') ? sayBtn('it', 'Buongiorno, piacere di conoscerLa.', 'Probar italiano') + '<span class="muted">Italiano</span>' : ''}</div>
       ${VO.TTS.ok && !VO.TTS.list('pl').length ? '<p class="hint">No veo ninguna voz polaca. En los ajustes del móvil busca «texto a voz», elige como motor «Servicios de voz de Google» e instala en él la voz polaca. Después cierra y vuelve a abrir Glossa.</p>' : ''}
@@ -3008,6 +3104,7 @@
     else if (path === 'escribir') { a.escribir = !!v; rerender = true; }
     else if (path === 'pron') { a.pron = !!v; rerender = true; }
     else if (path === 'palabras') { a.palabras = !!v; rerender = true; }
+    else if (path === 'piezas') { a.piezas = !!v; rerender = true; }
     else if (path === 'compartir') { a.compartir = !!v; rerender = true; if (v) setTimeout(() => publicarKairos(true), 50); }
     else if (path === 'plan.on') { const xc = planUltimo(); if (xc) setPlanPrefs(XP(xc), { off: !v }); ses = null; DR.items = []; rerender = true; }
     else if (path === 'silencio') { setSilencio(!!v); rerender = true; }
@@ -3163,7 +3260,7 @@
     if (act) onAct(act, el);
   });
   // Cambiar de idioma desde una lección, una lectura o una sesión lleva a la portada de esa sección
-  const HUB_OF = { leccion: 'aprender', lectura: 'aprender', repasar: 'practicar', ejercicios: 'practicar', errores: 'practicar', pareja: 'hablar', ritmo: 'hablar', responder: 'hablar' };
+  const HUB_OF = { leccion: 'aprender', lectura: 'aprender', repasar: 'practicar', ejercicios: 'practicar', errores: 'practicar', piezas: 'practicar', piezasej: 'practicar', pareja: 'hablar', ritmo: 'hablar', responder: 'hablar' };
   function switchCourse(c) {
     const was = ui.course;
     setCourse(c); ui.sheet = null;
@@ -3273,10 +3370,10 @@
       case 'ex-next': { const s = ui.ply; if (s && !s.done && s.st.res) plyNext(s); break; }
       case 'ex-reset': { const e = ui.ex[el.dataset.k]; if (e) { e.st = freshSt(); render(); } break; }
       case 'ses-new': {
-        const kind = SES_VISTA[el.dataset.kind] ? el.dataset.kind : 'mezcla', s = sessionFor(kind, c, true);
+        const kind = SES_VISTA[el.dataset.kind] ? el.dataset.kind : 'mezcla', s = sessionFor(kind, c, true, el.dataset.ficha || '');
         const view = SES_VISTA[kind];
         if (ui.view === view) { render({ top: true }); autoPlay(s); }
-        else go(view, null, { replace: ui.view === 'repasar' || ui.view === 'ejercicios' || ui.view === 'errores' || ui.view === 'ritmo' });
+        else go(view, null, { replace: ui.view === 'repasar' || ui.view === 'ejercicios' || ui.view === 'errores' || ui.view === 'ritmo' || ui.view === 'piezasej' });
         break;
       }
       case 'ex-pista': { const e = exRef(el.dataset.k); if (e) darPista(e); break; }
