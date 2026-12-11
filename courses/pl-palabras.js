@@ -62,7 +62,7 @@ window.CONTENT.pl.palabras = {
   'nauczył': 'enseñes', 'staram': 'esfuerzo', 'początek': 'comienzo', 'płaszczyk': 'abriguito',
   // Charlar, ayudar y los regalos (días 17 a 20)
   'poznaliście': 'conocisteis', 'poznaliśmy': 'conocimos', 'dwa': 'dos', 'lata': 'años', 'temu': 'hace',
-  'długo': 'tiempo', 'kiedy': 'cuándo', 'ślub': 'boda', 'zobaczymy': 'veremos', 'podoba': 'gusta', 'spędzam': 'paso',
+  'długo': 'mucho rato', 'kiedy': 'cuándo', 'ślub': 'boda', 'zobaczymy': 'veremos', 'podoba': 'gusta', 'spędzam': 'paso',
   'u': 'en casa de', 'nas': 'nosotros', 'przynoszą': 'traen', 'trzej': 'tres', 'królowie': 'reyes',
   // Responder a la familia («A u was w Hiszpanii też jecie karpia na Wigilię?»)
   'was': 'vosotros', 'też': 'también', 'jecie': 'coméis', 'na wigilię': ['para', 'Nochebuena'],
@@ -82,6 +82,7 @@ window.CONTENT.pl.palabras = {
   'na imię': ['por', 'nombre'],
   'z hiszpanii': ['de', 'España'],
   'z polski': ['de', 'Polonia'],
+  'z madrytu': ['de', 'Madrid'],
   'z suszu': ['de', 'fruta seca'],
   'nie ma': ['no', 'hay'],
   'mam zdjąć': ['tengo que', 'quitar'],
@@ -105,7 +106,7 @@ window.CONTENT.pl.palabras = {
   'za rok': ['dentro de', 'un año'],
   'jak tu pięknie': ['qué', 'aquí', 'bonito'],
   'jak w domu': ['como', 'en', 'casa'],
-  'jak długo': ['cuánto', 'tiempo'],
+  'jak długo': ['cómo de', 'largo'],
   'trzeba było': ['hacía falta', '(pasado)'],
   'było wspaniale': ['ha sido', 'estupendo'],
   // «się»: me, te, nos, os… según quién; «(se)» si en español no va
@@ -119,6 +120,7 @@ window.CONTENT.pl.palabras = {
   'się najadłem': ['me', 'he llenado'],
   'się napijesz': ['te', 'tomarás'],
   'napijesz się': ['tomarás', 'te'],
+  'napiję się': ['tomaré', 'me'],
   'podzielmy się': ['compartamos', '(se)'],
   'nauczył się': ['enseñes', 'te'],
   'się staram': ['me', 'esfuerzo'],

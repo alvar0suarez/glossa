@@ -584,6 +584,30 @@ html.zoomed body { overflow-x: clip; }
 .costo .glosas { margin: 4px 0 0; }
 /* lo que sale al contestar puede ser largo (la frase, cómo suena, qué significa, palabra a palabra): que no tape todo */
 .actbar .fb { max-height: 48vh; overflow-y: auto; }
+/* Piezas: debajo del palabra a palabra, cómo se forma cada palabra (żeby·śmy) o qué es (prep.); y «Cómo se forma» */
+.glosas .gl .gp { font-family: var(--font-ui); font-size: .7rem; font-weight: 600; line-height: 1.25; color: var(--accent); min-height: .9em; }
+.porque { margin: 0 0 8px; text-align: left; font-size: .9rem; }
+.porque > summary { cursor: pointer; color: var(--muted); font-family: var(--font-ui); font-size: .82rem; font-weight: 600; padding: 2px 0; }
+.porque > summary .t { color: var(--accent); margin-left: .3em; }
+.porque ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 7px; }
+.porque li { line-height: 1.35; }
+.porque .pz-w { font-weight: 600; color: var(--ink); }
+.porque .pz-t { font-family: var(--font-ui); font-size: .78rem; color: var(--muted); }
+.porque .pz-p { display: block; font-family: var(--font-ui); font-size: .84rem; }
+.porque .pz-p b { color: var(--accent); font-weight: 600; }
+.porque .pz-p i { font-style: normal; color: var(--muted); }
+.porque .pz-n { display: block; font-size: .86rem; color: var(--ink); }
+.review .porque { max-width: 560px; margin: 10px auto 0; }
+.fb-nota { margin: 0 0 6px; font-size: .95rem; }
+.pz-top .btn { margin-top: 6px; }
+.ficha > summary { cursor: pointer; font-weight: 600; font-size: 1.02rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ficha[open] > summary { margin-bottom: 6px; }
+.ficha-filas { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; gap: 8px; }
+.ficha-filas li { display: grid; gap: 1px; }
+.ficha-filas .ff-pl { display: flex; align-items: center; gap: 8px; }
+.ficha-filas .ff-pl .t { font-size: 1.02rem; font-weight: 600; }
+.ficha-filas .ff-es { font-size: .9rem; padding-left: 44px; }
+.ficha-filas .cut, .ficha .cut { color: var(--accent); font-weight: 700; padding: 0 1px; }
 .tag-rec { display: inline-block; font-family: var(--font-ui); font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 0 6px; margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
 
 /* Plan express: una rayita por día */

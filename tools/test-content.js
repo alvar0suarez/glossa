@@ -307,5 +307,53 @@ for (const co of ACTIVE) {
   for (const [t, at] of faltan) bad(f, `${at}: «${t}» no sale palabra a palabra; faltan:`, C.words(String(t).replace(/\s*\([^)]*\)/g, '')).filter(w => !Object.prototype.hasOwnProperty.call(d, w.toLowerCase())).join(', ') || '(lo que significa cada una ahí, en las juntas)');
   console.log(`${co.id} · palabra a palabra · ${Object.keys(d).length} entradas · ${nf} frases (${x ? 'del plan' : ''}${x && revisadas.length ? ' y ' : ''}${revisadas.length ? 'de las semanas ' + rev.join(', ') + ' del curso' : ''}), ${nf - faltan.size} enteras`);
 }
+// Piezas (courses/<curso>-piezas.js → CONTENT.<curso>.piezas): cómo se forma cada palabra y sus fichas con preguntas
+// (Practicar › Piezas). Las piezas de una palabra, sin los guiones, juntas, son la palabra.
+const TIPOS_PZ = ['preposición', 'conjunción', 'pronombre', 'partícula', 'adverbio'];
+const asteriscos = t => ((String(t).match(/\*/g) || []).length % 2 === 0);
+for (const co of ACTIVE) {
+  const f = `courses/${co.id}-piezas.js`;
+  if (!fs.existsSync(path.join(ROOT, f)) || !window.CONTENT[co.id]) continue;
+  try { load(f); } catch (e) { bad(f, 'no se puede cargar:', e.message); continue; }
+  const pz = window.CONTENT[co.id].piezas;
+  if (!pz || typeof pz !== 'object' || !pz.palabras || !Array.isArray(pz.fichas)) { bad(f, `no define CONTENT.${co.id}.piezas con palabras y fichas`); continue; }
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  if (html.indexOf(`src="${f}"`) < 0 || html.indexOf(`src="${f}"`) < html.indexOf(`src="courses/${co.id}.js"`)) bad(f, `index.html tiene que cargarlo (<script src="${f}">) después de courses/${co.id}.js`);
+  if (pz.intro != null && (!str(pz.intro) || !asteriscos(pz.intro))) bad(f, 'intro: un texto, con los asteriscos por pares');
+  for (const k of Object.keys(pz.palabras)) {
+    const v = pz.palabras[k];
+    if (k !== k.toLowerCase() || !/^[\p{L}\p{M}]+$/u.test(k)) bad(f, 'clave rara (una palabra, en minúsculas):', JSON.stringify(k));
+    if (!v || typeof v !== 'object' || (!v.p && !v.t && !v.n)) { bad(f, `«${k}»: necesita sus piezas (p), su tipo (t) o una nota (n)`); continue; }
+    if (v.t != null && !TIPOS_PZ.includes(v.t)) bad(f, `«${k}»: tipo ${JSON.stringify(v.t)}; vale ${TIPOS_PZ.join(', ')}`);
+    if (v.n != null && (!str(v.n) || !asteriscos(v.n))) bad(f, `«${k}»: la nota, un texto con los asteriscos por pares`);
+    if (v.p != null) {
+      if (!Array.isArray(v.p) || v.p.length < 2 || v.p.some(x => !Array.isArray(x) || x.length !== 2 || !str(x[0]) || typeof x[1] !== 'string' || !/^-?[\p{L}\p{M}]+-?$/u.test(x[0]))) { bad(f, `«${k}»: piezas [[pieza, qué es], …], dos o más, con guiones solo en los bordes`, JSON.stringify(v.p)); continue; }
+      const junta = v.p.map(x => x[0].replace(/-/g, '')).join('');
+      if (junta !== k) bad(f, `«${k}»: sus piezas juntas dicen «${junta}»`);
+    }
+  }
+  const ids = new Set(), dias = (window.CONTENT[co.id].express || {}).dias || 99;
+  let nq = 0;
+  for (const x of pz.fichas) {
+    const at = `ficha ${x && x.id}`;
+    if (!x || !/^[a-z0-9-]+$/.test(x.id || '') || ids.has(x.id)) { bad(f, 'ficha sin id, o repetido:', JSON.stringify(x && x.id)); continue; }
+    ids.add(x.id);
+    if (!Number.isInteger(x.dia) || x.dia < 1 || x.dia > dias) bad(f, `${at}: dia, del 1 al ${dias}`, JSON.stringify(x.dia));
+    if (!str(x.titulo) || !str(x.idea) || !asteriscos(x.idea)) bad(f, `${at}: titulo e idea (con los asteriscos por pares)`);
+    if (!Array.isArray(x.filas) || !x.filas.length || x.filas.some(r => !Array.isArray(r) || r.length !== 2 || !str(r[0]) || !str(r[1]))) bad(f, `${at}: filas [[polaco, español], …]`);
+    if (!Array.isArray(x.ej) || !x.ej.length) { bad(f, `${at}: sin preguntas (ej)`); continue; }
+    x.ej.forEach((e, i) => {
+      nq++;
+      const ok = e.ok == null ? 0 : e.ok;
+      if (!str(e.q) || !asteriscos(e.q)) bad(f, `${at} #${i}: q, con los asteriscos por pares`);
+      if (!Array.isArray(e.ops) || e.ops.length < 2 || e.ops.some(o => !str(o)) || new Set(e.ops).size !== e.ops.length) bad(f, `${at} #${i}: dos opciones o más, distintas`, JSON.stringify(e.ops));
+      else if (!Number.isInteger(ok) || ok < 0 || ok >= e.ops.length) bad(f, `${at} #${i}: ok fuera de las opciones`);
+      if (e.show != null && !str(e.show)) bad(f, `${at} #${i}: show, la frase en ${co.id}`);
+      if (e.nota != null && (!str(e.nota) || !asteriscos(e.nota))) bad(f, `${at} #${i}: la nota, con los asteriscos por pares`);
+      if (e.pl != null && typeof e.pl !== 'boolean') bad(f, `${at} #${i}: pl es true o false`);
+    });
+  }
+  console.log(`${co.id} · piezas · ${Object.keys(pz.palabras).length} palabras · ${pz.fichas.length} fichas · ${nq} preguntas`);
+}
 console.log(problems ? problems + ' PROBLEMAS' : 'contenido: todo bien');
 process.exit(problems ? 1 : 0);
