@@ -60,6 +60,30 @@ eq(C.plVariantes('sin cifras').length, 1, 'plVariantes: sin cifras, tal cual');
   eq(r.palabras[2].est + ' ' + r.sobran.join(' '), 'falta po', 'alinear: el orden, lo que falta y lo que sobra');
   eq(A('jestem z 24 grudnia', 'Jestem z dwudziestego czwartego grudnia.', 'voz'), 'Jestem:ok z:ok dwudziestego:ok czwartego:ok grudnia:ok', 'alinear: las cifras');
 }
+// al hablar uno se corrige: lo dicho de más (repetir, empezar una palabra y volver a decirla, dudar, volver a empezar la
+// frase) no cuenta; vale el intento que mejor sale
+{
+  eq(C.simOido('gdzie gdzie jest dworzec', 'Gdzie jest dworzec?', 'pl'), 1, 'micro: una palabra repetida no cuenta');
+  eq(C.simOido('wszystko było pyszny pyszne', 'Wszystko było pyszne!', 'pl'), 1, 'micro: si te corriges, vale lo último');
+  eq(C.simOido('wszystko było wszystko było pyszne', 'Wszystko było pyszne!', 'pl'), 1, 'micro: si vuelves a empezar la frase');
+  eq(C.simOido('yyy dziękuję', 'Dziękuję.', 'pl'), 1, 'micro: las muletillas no cuentan');
+  eq(C.simOido('jedziemy jedziemy autobusem jedziemy autobusem', 'Jedziemy autobusem.', 'pl'), 1, 'micro: varias veces');
+  const otra = C.simOido('dobranoc wszystkim', 'Gdzie jest dworzec?', 'pl');
+  if (!(otra < 0.6)) { fails++; console.log('FALLA micro: otra frase sigue sin valer', otra); }
+  eq(C.alinear('wszystko było pyszny pyszne', 'Wszystko było pyszne!', 'pl', 'voz').repes.join(' '), 'pyszny', 'alinear: lo que corriges, aparte');
+  eq(C.alinear('Jedziemy jedziemy autobusem', 'Jedziemy autobusem.', 'pl', 'escrito').repes.length, 0, 'alinear: al escribir, lo de más sobra');
+  eq([C.llegaAlFinal('gdzie', 'Gdzie jest dworzec?', 'pl'), C.llegaAlFinal('gdzie jest', 'Gdzie jest dworzec?', 'pl'), C.llegaAlFinal('gdzie jest dworca', 'Gdzie jest dworzec?', 'pl')].join(' '), 'false false true', 'micro: si te paras a medias, te sigue escuchando');
+  // lo que se le escapa a un hispanohablante, explicado
+  const N = (d, o) => C.notasPl(d, o, 'voz').join(' | ');
+  if (!/de tú \(«chcesz»\)/.test(N('czy chcesz herbaty', 'Czy Pani chce herbaty?'))) { fails++; console.log('FALLA notas: tú y usted', N('czy chcesz herbaty', 'Czy Pani chce herbaty?')); }
+  if (!/de tú/.test(N('mam coś dla ciebie', 'Mam coś dla Pana.'))) { fails++; console.log('FALLA notas: tú y usted (dla ciebie)'); }
+  if (!/«Pani» y «Pan» son de usted/.test(N('a pan', 'A ty?'))) { fails++; console.log('FALLA notas: al revés'); }
+  if (!/jechać/.test(N('idziemy samochodem', 'Jedziemy samochodem.'))) { fails++; console.log('FALLA notas: jechać'); }
+  if (!/«do» con ciudades/.test(N('lecimy na Warszawę', 'Lecimy do Warszawy.'))) { fails++; console.log('FALLA notas: do'); }
+  eq(C.notasPl('jedziemy w autobusie', 'Jedziemy autobusem.', 'voz').length, 1, 'notas: el transporte, una vez');
+  if (!/masculino/.test(N('byłam zmęczona', 'Byłem zmęczony.'))) { fails++; console.log('FALLA notas: masculino'); }
+  eq(N('dziękuję bardzo', 'Dziękuję bardzo.'), '', 'notas: nada si está bien');
+}
 // JSON dentro de texto
 eq(JSON.stringify(C.extractJSON('Aquí va:\n```json\n{"a": 1}\n```')), '{"a":1}', 'json fence');
 eq(JSON.stringify(C.extractJSON('Claro. {"a": [1, 2]} Fin.')), '{"a":[1,2]}', 'json suelto');
@@ -247,8 +271,10 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
     idiomas: [{ id: 'pl', nombre: 'Polaco', hist: [
       { t: Date.parse('2026-12-10T17:00:00Z'), k: 'card:pl1-1:0:decir', ty: 'decir', ok: 1, s: 'hablar', q: 'Gracias.', m: 'voz', pi: 1, p: 92 },
       { t: Date.parse('2026-12-10T17:01:00Z'), k: 'resp:smakuje ci', ty: 'resp', ok: 1, s: 'familia', m: 'voz', q: 'Smakuje ci?', x: 'bardzo mi smakuje', a: 'Bardzo mi smakuje.', p: 88 },
-      { t: Date.parse('2026-12-10T17:02:00Z'), k: 'card:pl1-1:0:decir', ty: 'decir', ok: 1, s: 'hablar', q: 'Gracias.', m: 'voz', p: 100 }] }] });
-  const [i4, r4, j4] = pay4.idiomas.pl.intentos;
+      { t: Date.parse('2026-12-10T17:02:00Z'), k: 'card:pl1-1:0:decir', ty: 'decir', ok: 1, s: 'hablar', q: 'Gracias.', m: 'voz', p: 100 }],
+      fallos: { 'card:pl1-2:0:decir': { n: 1, d: '2026-12-10', q: 'Buenas noches.', a: 'Dobranoc.', t: 'decir', pi: 1 } } }] });
+  const [i4, r4, j4] = pay4.idiomas.pl.intentos, f4 = pay4.idiomas.pl.fallos[0];
+  eq([f4.pista, f4.dijiste, f4.noLoSe, f4.veces, f4.tipo].join(' | '), 'true |  |  | 1 | dilo', 'aprendizaje: lo que salió con pista queda en los fallos, como tal');
   eq([i4.pista, i4.donde, r4.tipo, r4.donde, r4.dijiste, r4.respuesta, r4.parecido, j4.pista].join(' | '), 'true | hablar | responde | familia | bardzo mi smakuje | Bardzo mi smakuje. | 88 | ', 'aprendizaje: la pista y lo que contestas a la familia');
   eq(pay4.idiomas.pl.ejercicios.aciertos7.n, 0, 'aprendizaje: responder no cuenta como ejercicio');
   const pay5 = C.aprendizajePayload({ hoy: '2026-12-10', ahoraMs: Date.parse('2026-12-10T18:00:00Z'),

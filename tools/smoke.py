@@ -8,7 +8,19 @@ os.makedirs(SHOTS, exist_ok=True)
 URL = 'http://localhost:8765/'
 STUB = r"""
 window.__stt = 'Dziękuję bardzo';
-class FakeSR { start(){ setTimeout(()=>{ const r=[{transcript: window.__stt}]; r.isFinal = true; this.onresult && this.onresult({results:[r], resultIndex:0}); this.onend && this.onend(); }, 60); } stop(){} abort(){} }
+// el micro de mentira: __stt es lo que oye (con una lista, un trozo por cada vez que vuelve a escuchar sin prisa; si no, solo
+// el primero, y en los demás no oye nada); __sttMs, lo que tarda; stop() acaba ya
+class FakeSR {
+  start(){ this._t = setTimeout(() => this._fin(), window.__sttMs || 60); }
+  _fin(){
+    if (this._done) return; this._done = true; clearTimeout(this._t);
+    const p = (window.Voice && window.Voice.STT.parte) || 0, v = window.__stt, t = Array.isArray(v) ? v[p] : (p ? null : v);
+    if (t == null || t === '') { this.onerror && this.onerror({error: 'no-speech'}); this.onend && this.onend(); return; }
+    const r = [{transcript: t}]; r.isFinal = true; this.onresult && this.onresult({results: [r], resultIndex: 0}); this.onend && this.onend();
+  }
+  stop(){ this._fin(); }
+  abort(){ if (this._done) return; this._done = true; clearTimeout(this._t); this.onerror && this.onerror({error: 'aborted'}); this.onend && this.onend(); }
+}
 window.webkitSpeechRecognition = FakeSR; window.SpeechRecognition = FakeSR;
 if (window.speechSynthesis) { window.speechSynthesis.speak = u => { (window.__spoken = window.__spoken || []).push(u.text); setTimeout(() => u.onend && u.onend(), 15); }; }
 """
@@ -638,6 +650,35 @@ async def main():
             hr = [h for h in hh if h.get('s') == 'hablar']
             check(rp_ok and any(h.get('ty') == 'pron' for h in hr) and sum(1 for h in hr if h.get('ty') == 'decir' and h.get('pi') == 1) == 3 and any(h.get('ns') for h in hr),
                   'Hablar a tu ritmo: «Repetirla» y la pista se apuntan (%d intentos)' % len(hr))
+            # sin prisa: si te paras a medias, te sigue escuchando y lo junta, y lo que repites o corriges no cuenta. Con pista,
+            # no cuenta como sabido: no avanza, vuelve sin pista y queda en Tus errores
+            cur4 = "() => { const it = GlossaPrueba.plyActual(); return it ? { x: it.x || '', k: it.k || '', t: it.t } : null; }"
+            it4 = await xp.evaluate(cur4)
+            for n in range(10):
+                if not it4 or (it4.get('t') == 'decir' and len((it4.get('x') or '').split()) >= 2): break
+                await xclick('[data-act="ex-skip"]', 220); await xclick('#main-act[data-act="ex-next"]', 220)
+                it4 = await xp.evaluate(cur4)
+            ws = ((it4 or {}).get('x') or '').split()
+            if it4 and it4.get('t') == 'decir' and len(ws) >= 2:
+                cnt0 = await xtext('.ply-top .num')
+                await xclick('[data-act="ex-pista"]', 150)
+                await xp.evaluate("window.__sttMs = 700")
+                await xp.evaluate(f"window.__stt = {json.dumps([ws[0], ws[0] + ' ' + ' '.join(ws[1:])])}")
+                await xclick('#main-act', 250)
+                listo = await xp.locator('#main-act[data-act="ex-listo"]').count() == 1 and 'Te escucho sin prisa' in await xtext()
+                await xp.screenshot(path=f'{SHOTS}/63f_dilo_sin_prisa_movil.png')
+                await xp.wait_for_timeout(1900)
+                await xp.evaluate("window.__sttMs = 0")
+                t4 = await xtext()
+                fal = (await xdoc('pl')).get('fallos', {})
+                await xp.screenshot(path=f'{SHOTS}/63g_dilo_pista_corregido_movil.png')
+                check(listo, 'Dilo: mientras te escucha, «Listo», y te dice que te espera')
+                check('¡Bien dicho!' in t4 and 'No cuenta lo que repetiste' in t4, 'Dilo: si te paras a medias, lo junta, y lo que repites no cuenta (%s)' % t4[:200])
+                check('Con pista no cuenta como sabido' in t4 and (fal.get(it4['k']) or {}).get('pi') == 1 and (await xtext('.ply-top .num')) == cnt0,
+                      'Dilo: con pista no cuenta: no avanza, vuelve sin pista y queda en Tus errores (%s)' % json.dumps(fal.get(it4['k']), ensure_ascii=False))
+                await xclick('#main-act[data-act="ex-next"]', 200)
+            else:
+                check(False, 'Dilo: no hay frase de dos palabras para probar el micro sin prisa (%s)' % it4)
             # Responder a la familia, guiado: de oído (el texto, plegado) eliges qué te dicen; después eliges qué contestar y
             # lo dices o lo escribes, con la corrección palabra a palabra
             await xp.goto(URL + '?prueba#responder'); await xp.wait_for_timeout(500)

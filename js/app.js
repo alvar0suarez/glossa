@@ -639,10 +639,17 @@
   const errOf = e => 'err:' + K.hash(e.mejor + '|' + e.dijiste);
   const errItems = c => L(c).err.filter(e => e.dijiste && e.mejor && !e.dom && K.normSentence(e.dijiste) !== K.normSentence(e.mejor));
   const errCount = c => Object.keys(L(c).fallos).length + errItems(c).length;
-  // ns: no lo sabía («No lo sé»), sin contestar nada.
-  function noteFallo(c, it, ok, mode, first, given, ns) {
+  // ns: no lo sabía («No lo sé»), sin contestar nada. pi: te salió, pero con pista: queda en Tus errores (y vuelve en
+  // Consolidar) hasta que te salga sin ella; si ya estaba por un fallo, sigue como estaba.
+  function noteFallo(c, it, ok, mode, first, given, ns, pi) {
     if (!it || !it.k) return;
     const f = L(c).fallos;
+    if (pi) {
+      const x = f[it.k];
+      f[it.k] = x ? Object.assign(x, { d: todayStr() }) : { n: 1, d: todayStr(), q: clip(questionText(it), 90), a: clip(answerOf(it), 90), t: tipoOf(it), pi: 1 };
+      ST.mark(c);
+      return;
+    }
     if (!ok) {
       const x = f[it.k];
       f[it.k] = Object.assign({ n: (x ? x.n : 0) + 1, d: todayStr(), q: clip(questionText(it), 90), a: clip(answerOf(it), 90), t: tipoOf(it) }, given ? { x: clip(given, 90) } : {}, ns ? { ns: 1 } : {});
@@ -914,9 +921,9 @@
   // que casi (debajo, lo que pusiste) y en rojo lo que falla o falta. Al hablar, lo que oyó el micro.
   function correccionHtml(c, dicho, obj, como) {
     if (dicho == null) return '';
-    const r = K.alinear(dicho, obj, c, como), esc2 = x => esc(x);
+    const r = K.alinear(dicho, obj, c, como), esc2 = x => esc(x), notas = c === 'pl' ? K.notasPl(dicho, obj, como) : [];
     const ws = r.palabras.map(x => `<span class="cw ${x.est}" title="${x.est === 'ok' ? 'Bien' : x.est === 'casi' ? 'Casi' : x.est === 'falta' ? 'Falta' : 'No es esta'}"><span class="t" lang="${c}">${esc2(x.w)}</span>${x.est !== 'ok' ? `<span class="cwd">${x.dijo ? esc2(x.dijo) : x.est === 'falta' ? 'falta' : '—'}</span>` : ''}</span>`).join('');
-    return `<div class="correccion"><p class="small muted">${como === 'escrito' ? 'Has escrito' : 'Te he oído'}: «<span class="t" lang="${c}">${esc2(dicho) || '…'}</span>»</p><p class="cws" aria-label="Palabra a palabra: verde, bien; naranja, casi; rojo, falla">${ws}</p>${r.sobran.length ? `<p class="small muted">Sobra: <span class="t" lang="${c}">${esc2(r.sobran.join(' '))}</span></p>` : ''}</div>`;
+    return `<div class="correccion"><p class="small muted">${como === 'escrito' ? 'Has escrito' : 'Te he oído'}: «<span class="t" lang="${c}">${esc2(dicho) || '…'}</span>»</p><p class="cws" aria-label="Palabra a palabra: verde, bien; naranja, casi; rojo, falla">${ws}</p>${r.sobran.length ? `<p class="small muted">Sobra: <span class="t" lang="${c}">${esc2(r.sobran.join(' '))}</span></p>` : ''}${r.repes && r.repes.length ? `<p class="small muted repes">No cuenta lo que repetiste o corregiste: «<span class="t" lang="${c}">${esc2(r.repes.join(' '))}</span>»</p>` : ''}${notas.map(t => `<p class="fb-nota nota-pl">${esc2(t)}</p>`).join('')}</div>`;
   }
 
   // ---------------- Estado de la interfaz y rutas ----------------
@@ -1542,13 +1549,13 @@
   }
   const curItem = s => s.items[s.q[s.i]];
   function plyNew(key, c, items, o) {
-    const s = { key, c, items, q: items.map((_, i) => i), i: 0, r: {}, fin: {}, sk: {}, done: false, mode: o.mode, lid: o.lid || '', t0: Date.now(), st: freshSt() };
+    const s = { key, c, items, q: items.map((_, i) => i), i: 0, r: {}, fin: {}, sk: {}, pv: {}, done: false, mode: o.mode, lid: o.lid || '', t0: Date.now(), st: freshSt() };
     const sv = o.saved;
     if (sv && Array.isArray(sv.q)) {
       s.q = sv.q.filter(i => i >= 0 && i < items.length);
       if (!s.q.length) s.q = items.map((_, i) => i);
       s.i = clamp(sv.i || 0, 0, s.q.length);
-      s.r = sv.r || {}; s.fin = sv.fin || {}; s.sk = sv.sk || {};
+      s.r = sv.r || {}; s.fin = sv.fin || {}; s.sk = sv.sk || {}; s.pv = sv.pv || {};
     }
     return s;
   }
@@ -1562,19 +1569,29 @@
     }
     return PLY[key];
   }
-  function plySave(s) { if (s.mode === 'leccion') progSet(s.c, s.lid, { p: 'practica', pl: { q: s.q, i: s.i, r: s.r, fin: s.fin, sk: s.sk } }); }
+  function plySave(s) { if (s.mode === 'leccion') progSet(s.c, s.lid, { p: 'practica', pl: { q: s.q, i: s.i, r: s.r, fin: s.fin, sk: s.sk, pv: s.pv } }); }
   // Cuántos bien a la primera, de cuántos; mal: los que no salieron a la primera (fallos y «no lo sé»), para repasarlos.
   function plyScore(s) {
     let n = 0, ok = 0; const mal = [];
     for (const k of Object.keys(s.r)) { if (s.items[k] && s.items[k].escalon) continue; if (s.r[k] >= 0) n++; if (s.r[k] === 1) ok++; else if (s.r[k] === 0) mal.push(Number(k)); }
     return { n, ok, mal: mal.sort((a, b) => a - b) };
   }
-  function plyAnswered(s, ok) {
+  function plyAnswered(s, ok, pista) {
     const idx = s.q[s.i], first = s.r[idx] == null;
     if (first) s.r[idx] = ok ? 1 : 0;
-    if (ok) s.fin[idx] = 1; else plyVuelve(s, idx);
+    if (ok && pista) s.st.vuelvePista = plyVuelvePista(s, idx);
+    if (ok && !s.st.vuelvePista) s.fin[idx] = 1; else if (!ok) plyVuelve(s, idx);
     plySave(s);
     return first;
+  }
+  // Te ha salido, pero con pista: aún no te sale solo. Vuelve una vez, sin pista: a los pocos ejercicios en Consolidar y
+  // al final en lo demás. Si esa vez también pides pista, ya no vuelve más (queda en Tus errores).
+  function plyVuelvePista(s, idx) {
+    const pv = s.pv || (s.pv = {});
+    if (pv[idx]) return false;
+    pv[idx] = 1;
+    if (s.mode === 'consolidar') s.q.splice(Math.min(s.i + 4, s.q.length), 0, idx); else s.q.push(idx);
+    return true;
   }
   // Lo que no sale vuelve: al final de la sesión; en Consolidar, a los pocos ejercicios. Si era una frase de tres
   // palabras o más que no te salía, primero la ordenas con sus palabras y después la vuelves a decir.
@@ -1751,20 +1768,22 @@
     const enFrase = it.tipo === 'bus' && it.ff ? `<div class="fb-frase"><p class="fb-ans"><span class="t" lang="${c}">${esc(it.ff)}</span>${sayBtn(c, it.ff, 'Escuchar la frase')}</p>${it.ctxEs ? `<p class="fb-es">«${esc(it.ctxEs)}»</p>` : ''}${glosasHtml(c, it.ff)}</div>` : '';
     const line = (txt, isT) => (isT ? frase(txt) + (enFrase && txt === it.x ? enFrase : '') : `<p class="fb-ans"><span>${esc(txt)}</span></p>` + (au && K.normSentence(au) !== K.normSentence(txt) ? frase(au) : ''));
     const otraVez = inPlayer ? `<p class="small muted">${ui.ply && ui.ply.mode === 'consolidar' ? 'Te lo vuelvo a poner enseguida.' : 'Te lo vuelvo a poner al final.'}</p>` : '';
+    // bien, pero con pista: no cuenta como sabido; vuelve sin pista (una vez) y queda en Tus errores
+    const conPista = st.res === 'ok' && st.pista ? `<p class="small pista-nota">Con pista no cuenta como sabido: ${inPlayer && st.vuelvePista ? (ui.ply && ui.ply.mode === 'consolidar' ? 'te lo vuelvo a poner enseguida, sin pista.' : 'te lo vuelvo a poner al final, sin pista.') : 'queda en Tus errores hasta que te salga sin ella.'}</p>` : '';
     // «Dilo» sin decidir aún: el micro no lo ha pillado bien (dudoso) o has mirado la respuesta (auto); decides tú
     if (it.t === 'decir' && !st.res && st.dudoso) return `<p class="fb-msg midmsg">No te he entendido del todo. ¿Lo has dicho bien?</p>` + correccionHtml(c, st.heard, it.x, 'voz') + line(it.x, true);
     if (it.t === 'decir' && !st.res && st.auto) return `<p class="fb-msg">Así se dice. ¿Te ha salido?</p>` + line(it.x, true);
     if (st.res === 'skip' || (!st.res && st.reveal)) return `<p class="fb-msg">Así se dice:</p>` + line(ans, tgt) + (st.nolose && st.vuelve ? otraVez : '');
     if (it.t === 'decir' && st.yo) {
-      return `<p class="fb-msg ${st.res === 'ok' ? 'okmsg' : 'badmsg'}">${st.res === 'ok' ? I.check + '¡Bien!' : I.cross + 'La próxima saldrá.'}</p>` + (st.heard != null ? correccionHtml(c, st.heard, it.x, 'voz') : '') + line(it.x, true) + (st.res === 'bad' ? otraVez : '');
+      return `<p class="fb-msg ${st.res === 'ok' ? 'okmsg' : 'badmsg'}">${st.res === 'ok' ? I.check + '¡Bien!' : I.cross + 'La próxima saldrá.'}</p>` + conPista + (st.heard != null ? correccionHtml(c, st.heard, it.x, 'voz') : '') + line(it.x, true) + (st.res === 'bad' ? otraVez : '');
     }
     if (it.t === 'decir' && st.wrote) {
       const v = st.exact ? ['okmsg', '¡Perfecto!'] : st.res === 'ok' ? (st.score >= 1 ? ['midmsg', 'Bien, pero ojo con las tildes y letras especiales.'] : ['midmsg', 'Casi: mira lo que cambia.']) : ['badmsg', 'No es eso: mira palabra a palabra.'];
-      return `<p class="fb-msg ${v[0]}">${st.res === 'ok' ? I.check : I.cross}${esc(v[1])}</p>` + (st.exact ? '' : correccionHtml(c, st.heard || '', it.x, 'escrito')) + line(it.x, true) + (st.res === 'bad' ? otraVez : '');
+      return `<p class="fb-msg ${v[0]}">${st.res === 'ok' ? I.check : I.cross}${esc(v[1])}</p>` + conPista + (st.exact ? '' : correccionHtml(c, st.heard || '', it.x, 'escrito')) + line(it.x, true) + (st.res === 'bad' ? otraVez : '');
     }
     if (it.t === 'decir') {
       const v = verdict(st.score || 0);
-      return `<p class="fb-msg ${v[0]}">${st.res === 'ok' ? I.check : I.cross}${esc(v[1])}</p>` + correccionHtml(c, st.heard || '', it.x, 'voz') + line(it.x, true) + (st.res === 'bad' ? otraVez : '');
+      return `<p class="fb-msg ${v[0]}">${st.res === 'ok' ? I.check : I.cross}${esc(v[1])}</p>` + conPista + correccionHtml(c, st.heard || '', it.x, 'voz') + line(it.x, true) + (st.res === 'bad' ? otraVez : '');
     }
     if (st.res === 'ok') return `<p class="fb-msg okmsg">${I.check}${['¡Bien!', '¡Correcto!', '¡Eso es!'][(salt || 0) % 3]}</p>` + pzNota + (au ? frase(au) : '');
     if (it.t === 'orden' && (c === 'la' || c === 'grc')) return `<p class="fb-msg midmsg">${I.cross}En ${c === 'la' ? 'latín' : 'griego'} el orden es libre, pero el original lo dice así:</p>` + line(ans, tgt) + otraVez;
@@ -1777,9 +1796,10 @@
       fb = feedbackHtml(c, it, st, s.i, true);
       // en Hablar a tu ritmo, decirla otra vez, ya oída, hasta que salga
       const rp = st.rp, rep = (s.mode === 'hablar' || s.mode === 'contesta' || s.mode === 'consolidar') && it.t === 'decir' && micOk(c) && !writeMode(c);
+      if (rp && rp.listening) fb += oyendoHtml(rp);
       if (rp && rp.err) fb += `<p class="fb-msg err">${esc(rp.err)}</p>`;
       else if (rp && rp.heard != null) { const v = verdict(rp.score); fb += `<p class="small heard rp">Al repetirla: «<span class="t">${esc(rp.heard)}</span>» · <span class="${v[0]}">${esc(v[1])}</span></p>`; }
-      btns = (rep ? `<button class="btn mic${rp && rp.listening ? ' on' : ''}" data-act="ex-rep" aria-disabled="${!!(rp && rp.listening)}">${I.mic}${rp && rp.listening ? 'Te escucho…' : 'Repetirla'}</button>` : '') + `<button class="btn primary big" id="main-act" data-act="ex-next">Continuar${I.next}</button>`;
+      btns = (rep ? (rp && rp.listening ? `<button class="btn mic on" data-act="ex-listo">${I.mic}Listo</button>` : `<button class="btn mic" data-act="ex-rep">${I.mic}Repetirla</button>`) : '') + `<button class="btn primary big" id="main-act" data-act="ex-next">Continuar${I.next}</button>`;
     } else if (it.t === 'orden') {
       btns = `${st.built.length ? `<button class="btn" data-act="ex-clear" data-k="P">Borrar</button>` : ''}<button class="btn primary big" id="main-act" data-act="ex-check" data-k="P" aria-disabled="${!st.built.length}">Comprobar</button>`;
     } else if (it.t === 'oir' && silent()) {
@@ -1792,11 +1812,14 @@
       btns = `<button class="btn" data-act="ex-yo" data-k="P" data-ok="0">${st.auto ? 'No me ha salido' : 'No me salía'}</button>${st.dudoso && micOk(c) ? `<button class="btn" data-act="ex-say" data-k="P">${I.mic}Otra vez</button>` : ''}<button class="btn primary big" id="main-act" data-act="ex-yo" data-k="P" data-ok="1">${st.auto ? 'Me ha salido' : 'Lo he dicho bien'}</button>`;
     } else if (it.t === 'decir') {
       if (st.err) fb = `<p class="fb-msg err">${esc(st.err)}</p>`;
+      if (st.listening) fb = oyendoHtml(st);
       const sw = micOk(c) && !silent() ? `<button class="btn" data-act="ex-mode">${writeMode(c) ? 'Hablar' : 'Escribir'}</button>` : '';
       btns = writeMode(c)
         ? `<button class="btn" data-act="ex-skip">No lo sé</button>${sw}<button class="btn primary big" id="main-act" data-act="ex-write" data-k="P">Comprobar</button>`
         : micOk(c)
-          ? `<button class="btn" data-act="ex-skip">No lo sé</button>${sw}<button class="btn primary big mic${st.listening ? ' on' : ''}" id="main-act" data-act="ex-say" data-k="P" aria-disabled="${st.listening}">${I.mic}${st.listening ? 'Te escucho…' : 'Hablar'}</button>`
+          ? st.listening
+            ? `<button class="btn primary big mic on" id="main-act" data-act="ex-listo">${I.mic}Listo</button>`
+            : `<button class="btn" data-act="ex-skip">No lo sé</button>${sw}<button class="btn primary big mic" id="main-act" data-act="ex-say" data-k="P">${I.mic}Hablar</button>`
           : `<button class="btn" data-act="ex-skip">No lo sé</button><button class="btn primary big" id="main-act" data-act="ex-reveal" data-k="P">Ver respuesta</button>`;
     } else {
       btns = `<button class="btn primary big" id="main-act" aria-disabled="true">Elige una respuesta</button>`;
@@ -1812,8 +1835,9 @@
     if (it.t === 'orden' && !st.res) foot = `<div class="exfoot"><button class="btn small" data-act="ex-check" data-k="${ke}" aria-disabled="${!st.built.length}">Comprobar</button>${st.built.length ? `<button class="btn small ghost" data-act="ex-clear" data-k="${ke}">Borrar</button>` : ''}</div>`;
     if (it.t === 'decir' && !st.res) {
       const wm = writeMode(c), sw = micOk(c) && !silent() ? `<button class="btn small ghost" data-act="ex-mode">${wm ? 'Hablar' : 'Escribir'}</button>` : '';
-      foot = `<div class="exfoot">${wm ? `<button class="btn" data-act="ex-write" data-k="${ke}">Comprobar</button>` : micOk(c) ? `<button class="btn mic${st.listening ? ' on' : ''}" data-act="ex-say" data-k="${ke}" aria-disabled="${st.listening}">${I.mic}${st.listening ? 'Te escucho…' : 'Hablar'}</button>` : ''}${sw}${st.reveal ? '' : `<button class="btn small ghost" data-act="ex-reveal" data-k="${ke}">Ver respuesta</button>`}</div>`;
+      foot = `<div class="exfoot">${wm ? `<button class="btn" data-act="ex-write" data-k="${ke}">Comprobar</button>` : micOk(c) ? (st.listening ? `<button class="btn mic on" data-act="ex-listo">${I.mic}Listo</button>` : `<button class="btn mic" data-act="ex-say" data-k="${ke}">${I.mic}Hablar</button>`) : ''}${sw}${st.reveal ? '' : `<button class="btn small ghost" data-act="ex-reveal" data-k="${ke}">Ver respuesta</button>`}</div>`;
       if (st.err) foot += `<p class="err small">${esc(st.err)}</p>`;
+      if (st.listening) foot += oyendoHtml(st);
       if (st.dudoso) foot = `<div class="exfoot"><button class="btn small" data-act="ex-yo" data-k="${ke}" data-ok="1">Lo he dicho bien</button><button class="btn small ghost" data-act="ex-yo" data-k="${ke}" data-ok="0">No me salía</button>${micOk(c) ? `<button class="btn small ghost" data-act="ex-say" data-k="${ke}">Otra vez</button>` : ''}</div>`;
     }
     const res = st.res || st.reveal || st.dudoso ? `<div class="exres ${st.res || 'skip'}">${feedbackHtml(c, it, st, 0, false)}${st.res ? `<button class="btn tiny ghost" data-act="ex-reset" data-k="${ke}">Otra vez</button>` : ''}</div>` : '';
@@ -1827,12 +1851,13 @@
     const st = e.st;
     if (st.res) return;
     st.res = ok ? 'ok' : 'bad';
-    const first = e.mode === 'P' ? plyAnswered(e.s, ok) : true, donde = e.mode === 'P' ? e.s.mode : 'suelto', tipo = tipoOf(e.it), given = givenOf(e.it, st);
+    const first = e.mode === 'P' ? plyAnswered(e.s, ok, st.pista) : true, donde = e.mode === 'P' ? e.s.mode : 'suelto', tipo = tipoOf(e.it), given = givenOf(e.it, st);
     // Dicho en voz alta: cuánto se parece lo que oyó el micro (0-100), y qué oyó si no fue «¡Bien dicho!».
     const voz = e.it.t === 'decir' && !st.wrote && st.heard != null && st.score != null, p = voz ? Math.round(clamp(st.score, 0, 1) * 100) : null;
-    logEx(e.c, ok, tipo);
-    noteFallo(e.c, e.it, ok, donde, first, given);
-    if (e.it.tipo === 'bus') notaBuscada(e.c, e.it, ok && first);
+    // con pista no cuenta como acierto (aún no te sale solo): va a tus aciertos como fallo y queda en Tus errores
+    logEx(e.c, ok && !st.pista, tipo);
+    noteFallo(e.c, e.it, ok, donde, first, given, false, ok && st.pista);
+    if (e.it.tipo === 'bus') notaBuscada(e.c, e.it, ok && first && !st.pista);
     // La pregunta siempre (para saber qué te cuesta aunque lo aciertes, p. ej. lo que más tardas); el tiempo, solo en las
     // sesiones de uno en uno (en una lección abierta, el ejercicio está ahí desde que la abres).
     logHist(e.c, Object.assign({ k: e.it.k || '', ty: tipo, ok: ok ? 1 : 0, s: donde, q: clip(questionText(e.it), 80) }, e.it.t === 'decir' ? { m: st.wrote ? 'escrito' : 'voz' } : {}, st.pista ? { pi: 1 } : {}, st.yo ? { yo: 1 } : {},
@@ -1844,12 +1869,22 @@
     if (au && P().ajustes.autoAudio) say(e.c, au);
     if (e.mode === 'P') focusMain();
   }
+  // Escuchar sin prisa: te espera a que empieces y, si te paras a pensar a medias, sigue escuchando hasta que llegas al
+  // final de la frase (o la dices bien); «Listo» acaba antes. objetivos(): las frases que valen. Lo que va oyendo sale en
+  // .oyendo (sin volver a pintar todo).
+  function sinPrisa(c, objetivos, st, o) {
+    return Object.assign({
+      maxMs: 25000, pausaMs: 3000,
+      basta: alts => objetivos().some(t => { const b = K.bestMatch(alts, t, c); return b.score >= 0.85 || K.llegaAlFinal(b.text, t, c); }),
+      onparcial: t => { st.oyendo = t; const el = $('.oyendo'); if (el) el.textContent = '«' + t + '»'; }
+    }, o);
+  }
+  const oyendoHtml = st => `<p class="small muted escucho">Te escucho sin prisa: si te paras a pensar, te espero, y si te corriges, vale lo último. Al acabar, «Listo».</p><p class="small heard oyendo t" aria-live="polite">${st.oyendo ? '«' + esc(st.oyendo) + '»' : ''}</p>`;
   function listenFor(e) {
     const st = e.st, target = e.it.x;
-    st.listening = true; st.err = ''; st.heard = null; st.score = null; st.dudoso = false;
+    st.listening = true; st.err = ''; st.heard = null; st.score = null; st.dudoso = false; st.oyendo = '';
     render(); VO.TTS.stop();
-    VO.STT.listen(courseOf(e.c).oido, {
-      maxMs: 7000,
+    VO.STT.listen(courseOf(e.c).oido, sinPrisa(e.c, () => (e.it.tipo === 'contesta' ? (e.it.r || []).map(r => r.t) : [e.it.x]), st, {
       onresult: alts => {
         let b = K.bestMatch(alts, target, e.c);
         if (e.it.tipo === 'contesta') (e.it.r || []).forEach((r, j) => { if (j === e.it.j) return; const o = K.bestMatch(alts, r.t, e.c); if (o.score >= 0.85 && o.score > b.score) { b = o; respOtra(e.it, j); } });
@@ -1867,7 +1902,7 @@
         if (P().ajustes.autoAudio) say(e.c, e.it.x);
         if (e.mode === 'P') focusMain();
       }
-    });
+    }));
   }
   // Has dicho otra de las respuestas que valen: esa pasa a ser la tuya.
   function respOtra(it, j) { const r = it.r[j]; if (r) { it.j = j; it.x = r.t; it.es = r.es; } }
@@ -1877,7 +1912,8 @@
     e.st.yo = true; resolve(e, ok);
   }
 
-  // Una pista en «Dilo»: en el reproductor, lo que salga ya no cuenta como bien a la primera (va a lo que te costó).
+  // Una pista en «Dilo»: lo que salga ya no cuenta como bien a la primera (va a lo que te costó), no cuenta como acierto,
+  // vuelve una vez sin pista y queda en Tus errores (plyVuelvePista, noteFallo).
   function darPista(e) {
     const st = e.st;
     if (!e || st.res || st.pista || st.listening) return;
@@ -1892,12 +1928,11 @@
     const rp = st.rp = { listening: true, heard: null, score: null, err: '' };
     let oido = null;
     render(); VO.TTS.stop();
-    VO.STT.listen(courseOf(c).oido, {
-      maxMs: 8000,
+    VO.STT.listen(courseOf(c).oido, sinPrisa(c, () => [it.x], rp, {
       onresult: alts => { oido = K.bestMatch(alts, it.x, c); rp.heard = oido.text; rp.score = oido.score; },
       onerror: err => { rp.err = sttError(err); },
       onend: () => { rp.listening = false; if (oido) { rp.err = ''; logOido(c, 'pron', s.mode, it.x, it.es, oido.text, oido.score); } if (s.st === st) render(); }
-    });
+    }));
   }
 
   function checkTyped(e) {
@@ -2269,7 +2304,7 @@
   // lo demás; sinDecir cuenta las que reconoces y nunca has dicho.
   function sabesGrupos(c) {
     const st = T(c).c, f = L(c).fallos, pr = L(c).pron || {}, dx = dichas(c), g = { cuestan: [], casi: [], salen: [], nuevas: 0, sinDecir: 0, dx }, mal = new Set();
-    Object.keys(f).forEach(k => { const m = /^card:(.+):\w+$/.exec(k); if (m) mal.add(m[1]); });
+    Object.keys(f).forEach(k => { const m = /^card:(.+):\w+$/.exec(k); if (m && !f[k].pi) mal.add(m[1]); });
     for (const [id, d] of cardDefs(c)) {
       const s = st[id];
       if (!s) { g.nuevas++; continue; }
@@ -2702,9 +2737,9 @@
       <div class="row-btns center">${sayBtn(c, it.t, 'Escuchar el modelo')}<button class="btn small" data-act="slow" data-text="${esc(it.t)}">Más despacio</button></div></div>
       <div class="row-btns center">
         ${VO.REC.ok ? `<button class="btn ${st.recording ? 'danger' : 'primary'}" data-act="rec-toggle">${st.recording ? I.stop + 'Parar' : I.rec + 'Grabarme'}</button>` : ''}
-        ${canHear(c) ? `<button class="btn mic ${st.listening ? 'on' : ''}" data-act="rec-check" data-x="${esc(it.t)}" ${st.listening ? 'disabled' : ''}>${I.mic}${st.listening ? 'Te escucho…' : 'Comprobar pronunciación'}</button>` : ''}
+        ${canHear(c) ? (st.listening ? `<button class="btn mic on" data-act="ex-listo">${I.mic}Listo</button>` : `<button class="btn mic" data-act="rec-check" data-x="${esc(it.t)}">${I.mic}Comprobar pronunciación</button>`) : ''}
       </div>
-      ${st.url ? `<p class="muted small center">Tu grabación:</p><audio controls src="${st.url}"></audio>` : ''}${res}
+      ${st.listening ? oyendoHtml(st) : ''}${st.url ? `<p class="muted small center">Tu grabación:</p><audio controls src="${st.url}"></audio>` : ''}${res}
       <div class="row-btns center"><button class="btn ghost" data-act="g-prev">Anterior</button><button class="btn" data-act="g-next">Otra frase</button></div>
       <p class="hint">Escucha el modelo dos o tres veces, grábate y compara. ${canHear(c) ? '«Comprobar pronunciación» te dice qué ha entendido el móvil.' : ''}</p>`;
   }
@@ -3672,6 +3707,7 @@
         break;
       }
       case 'ex-rep': { const s = ui.ply; if (s && !s.done && s.st.res) repetir(s); break; }
+      case 'ex-listo': VO.STT.stop(); break;
       // tarjetas
       case 'flip': flipCard(); break;
       case 'grade': gradeCard(Number(el.dataset.g)); break;
@@ -3727,9 +3763,9 @@
       case 'rec-check': {
         const st = ui.rec, target = el.dataset.x, its = grabarItems(c), it = its[(st.i || 0) % its.length] || {};
         let oido = null;
-        st.listening = true; st.err = ''; render(); VO.TTS.stop();
-        VO.STT.listen(courseOf(c).oido, {
-          maxMs: 8000,
+        if (st.listening) break;
+        st.listening = true; st.err = ''; st.oyendo = ''; render(); VO.TTS.stop();
+        VO.STT.listen(courseOf(c).oido, sinPrisa(c, () => [target], st, {
           onresult: alts => { const b = K.bestMatch(alts, target, c); st.heard = b.text; st.score = b.score; oido = b; },
           onerror: err => { st.err = sttError(err); },
           onend: () => {
@@ -3737,7 +3773,7 @@
             if (oido) logOido(c, 'pron', 'grabar', target, it.t === target ? it.es : '', oido.text, oido.score);
             if (ui.view === 'grabar') render();
           }
-        });
+        }));
         break;
       }
       case 'g-next': case 'g-prev': {
@@ -3825,7 +3861,7 @@
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloaded) return; reloaded = true; location.reload(); });
   }
   // Pruebas (tools/auditar.py): con ?prueba en la dirección, expone los generadores de ejercicios.
-  if (/[?&]prueba\b/.test(location.search)) window.GlossaPrueba = { practiceBank, makeItem, mkHueco, mkOrden, lessonItem, allLessons, allReadings, rng, dictHead, canWrite, payloadAprendizaje, planEstado, planInfo, sabesGrupos };
+  if (/[?&]prueba\b/.test(location.search)) window.GlossaPrueba = { practiceBank, makeItem, mkHueco, mkOrden, lessonItem, allLessons, allReadings, rng, dictHead, canWrite, payloadAprendizaje, planEstado, planInfo, sabesGrupos, plyActual: () => (ui.ply && !ui.ply.done ? curItem(ui.ply) : null) };
   async function boot() {
     VO.TTS.load();
     VO.TTS.onvoices = () => { if (ui.view === 'ajustes') render(); };

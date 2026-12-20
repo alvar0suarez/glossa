@@ -89,36 +89,89 @@
   };
 
   const SR = root.SpeechRecognition || root.webkitSpeechRecognition;
+  // Errores tras los que no tiene sentido volver a escuchar.
+  const FATAL = /^(not-allowed|service-not-allowed|no-support|audio-capture|language-not-supported|network|start-failed)$/;
+  // Un trozo: una sesión del reconocedor, que acaba en cuanto te callas un momento (o a los o.maxMs). Si o.silencioMs y
+  // en ese tiempo no oye nada, acaba antes. cb({ alts, err }): lo que ha entendido (hasta 5 maneras) o el error.
+  function trozo(tag, o, cb) {
+    let r;
+    try { r = new SR(); } catch (e) { setTimeout(() => cb({ alts: [], err: 'no-support' }), 0); return { stop() {} }; }
+    r.lang = tag; r.interimResults = !!o.parcial; r.maxAlternatives = 5; r.continuous = false;
+    let done = false, got = [], interim = '', oyo = false, timer = null, timer2 = null;
+    const finish = err => {
+      if (done) return; done = true; clearTimeout(timer); clearTimeout(timer2);
+      if (!got.length && interim) got = [interim];
+      cb({ alts: got, err: got.length ? null : err || 'no-speech' });
+    };
+    r.onresult = ev => {
+      oyo = true; clearTimeout(timer2);
+      const res = ev.results[ev.results.length - 1];
+      if (!res) return;
+      if (res.isFinal === false) { if (res[0] && res[0].transcript) { interim = res[0].transcript; if (o.parcial) o.parcial(interim); } return; }
+      const alts = [];
+      for (let i = 0; i < res.length; i++) if (res[i] && res[i].transcript) alts.push(res[i].transcript);
+      if (alts.length) got = alts;
+    };
+    r.onspeechstart = () => { oyo = true; clearTimeout(timer2); };
+    r.onerror = ev => finish((ev && ev.error) || 'error');
+    r.onend = () => finish(null);
+    const ctl = { stop() { try { r.stop(); } catch (e) { finish('aborted'); } } };
+    timer = setTimeout(() => ctl.stop(), o.maxMs || 8000);
+    if (o.silencioMs) timer2 = setTimeout(() => { if (!oyo) { finish('no-speech'); try { r.abort(); } catch (e) { /* nada */ } } }, o.silencioMs);
+    try { r.start(); } catch (e) { finish('start-failed'); }
+    return ctl;
+  }
+  // Lo oído en varios trozos, junto: las maneras de entender cada uno, combinadas (como mucho 27).
+  function junta(trozos) {
+    let out = [''];
+    trozos.forEach((alts, i) => {
+      const k = trozos.length - i <= 3 ? 3 : 1, nx = [];
+      for (const a of out) for (const b of alts.slice(0, k)) nx.push((a + ' ' + b).trim());
+      out = nx.slice(0, 27);
+    });
+    return out.filter(Boolean);
+  }
   const STT = {
     ok: !!SR, current: null,
-    // Escucha una frase. o.onresult(alternativas[]), o.onerror(código), o.onend()
+    parte: 0, // el trozo que va (0, el primero): para las pruebas
+    // Escucha una frase. o.onresult(alternativas[]), o.onerror(código), o.onend(); stop() acaba con lo oído.
+    // Con o.basta(alternativas), sin prisa: te espera a que empieces (hasta o.maxMs) y, como el reconocedor del móvil se
+    // corta en cuanto te paras a pensar, si lo oído aún no basta vuelve a escuchar y lo junta («wszystko było» …
+    // «pyszne»), mientras no estés callado más de o.pausaMs. o.onparcial(texto): lo que va oyendo.
     listen(tag, o) {
       o = o || {};
       this.stop();
       if (!SR) { setTimeout(() => { if (o.onerror) o.onerror('no-support'); if (o.onend) o.onend(); }, 0); return { stop() {} }; }
-      let r;
-      try { r = new SR(); } catch (e) { setTimeout(() => { if (o.onerror) o.onerror('no-support'); if (o.onend) o.onend(); }, 0); return { stop() {} }; }
-      r.lang = tag; r.interimResults = false; r.maxAlternatives = 5; r.continuous = false;
-      let done = false, got = [], timer = null;
-      const finish = err => {
-        if (done) return; done = true; clearTimeout(timer);
+      const paciente = typeof o.basta === 'function', total = o.maxMs || 8000, t0 = Date.now(), trozos = [];
+      let cur = null, parado = false, acabado = false, ultimoErr = null, vacios = 0, n = 0;
+      const ctl = { stop: () => { parado = true; if (cur) cur.stop(); else fin(); } };
+      const fin = () => {
+        if (acabado) return; acabado = true;
         if (this.current === ctl) this.current = null;
-        if (got.length) { if (o.onresult) o.onresult(got); } else if (o.onerror) o.onerror(err || 'no-speech');
+        this.parte = 0;
+        const alts = junta(trozos);
+        if (alts.length) { if (o.onresult) o.onresult(alts); } else if (o.onerror) o.onerror(ultimoErr || 'no-speech');
         if (o.onend) o.onend();
       };
-      r.onresult = ev => {
-        const res = ev.results[ev.results.length - 1];
-        if (!res) return;
-        const alts = [];
-        for (let i = 0; i < res.length; i++) if (res[i] && res[i].transcript) alts.push(res[i].transcript);
-        if (alts.length) got = alts;
+      const otro = () => {
+        const queda = total - (Date.now() - t0);
+        this.parte = n++;
+        cur = trozo(tag, {
+          maxMs: Math.max(1000, queda),
+          silencioMs: paciente && trozos.length ? o.pausaMs || 3000 : 0,
+          parcial: o.onparcial ? t => { if (!acabado) o.onparcial(junta(trozos.concat([[t]]))[0] || t); } : null
+        }, res => {
+          cur = null;
+          if (res.alts.length) { trozos.push(res.alts); vacios = 0; } else { ultimoErr = res.err; vacios++; }
+          if (acabado) return;
+          const queda2 = total - (Date.now() - t0);
+          const seguir = paciente && !parado && queda2 > 1500 && !FATAL.test(res.err || '') &&
+            (res.alts.length ? !o.basta(junta(trozos)) : !trozos.length && vacios < 3);
+          if (seguir) otro(); else fin();
+        });
       };
-      r.onerror = ev => finish((ev && ev.error) || 'error');
-      r.onend = () => finish(null);
-      const ctl = { stop() { try { r.stop(); } catch (e) { /* nada */ } } };
-      timer = setTimeout(() => ctl.stop(), o.maxMs || 8000);
       this.current = ctl;
-      try { r.start(); } catch (e) { finish('start-failed'); }
+      otro();
       return ctl;
     },
     stop() { if (this.current) { const c = this.current; this.current = null; c.stop(); } }
