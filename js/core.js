@@ -327,11 +327,72 @@
       .normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC').replace(/ł/g, 'l');
   }
   // Cuánto se parece lo que oyó el micro a la frase (0-1); en polaco, lo mejor de compararlas tal cual o en esa forma.
-  function simOido(a, b, lang) {
+  function simBase(a, b, lang) {
     let best = similarity(a, b);
     if (lang === 'pl') for (const v of plVariantes(a)) best = Math.max(best, similarity(plFold(v), plFold(b)));
     return best;
   }
+  // Al hablar, uno se corrige: repite una palabra («było było»), la empieza y la vuelve a decir («pyszny pyszne»),
+  // duda («yyy») o vuelve a empezar la frase. Lo que oyó el micro sin esos intentos de más: por cada
+  // palabra de la frase, el intento que mejor le sale. Un intento de más es una palabra que se parece a la que tocaba (o
+  // a la de antes), o su principio, o una muletilla. Devuelve { texto, quitadas }.
+  const MULETILLA = /^(e+h*m*|y+m*|m+|h+m+|a+h+|o+h+|u+h*m+)$/;
+  function sinIntentos(dicho, objetivo, lang) {
+    const fold = w => (lang === 'pl' ? plFold(w) : foldPlain(w));
+    const B = words(dicho), A = words(String(objetivo).replace(/\s*\([^)]*\)/g, ''));
+    const fa = A.map(fold), fb = B.map(fold), m = A.length, n = B.length;
+    if (!m || n < 2) return { texto: B.join(' '), quitadas: [] };
+    const intento = (j, i) => {
+      const b = fb[j];
+      if (MULETILLA.test(b)) return true;
+      for (let k = i - 1; k <= i; k++) {
+        if (k < 0 || k >= m) continue;
+        const a = fa[k];
+        if (similarity(a, b) >= 0.5) return true;
+        if (b.length >= 2 && b.length < a.length && (a.startsWith(b) || similarity(a.slice(0, b.length + 1), b) >= 0.6)) return true;
+      }
+      return false;
+    };
+    // 0 la palabra de la frase; 1 falta; 2 sobra (cuenta); 3 un intento de más (no cuenta)
+    const D = [], W = [];
+    for (let i = 0; i <= m; i++) { D.push(new Array(n + 1).fill(0)); W.push(new Array(n + 1).fill(0)); }
+    for (let i = 1; i <= m; i++) { D[i][0] = i; W[i][0] = 1; }
+    for (let j = 1; j <= n; j++) { const b = intento(j - 1, 0); D[0][j] = D[0][j - 1] + (b ? 0.05 : 1); W[0][j] = b ? 3 : 2; }
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+      const s = similarity(fa[i - 1], fb[j - 1]), b = intento(j - 1, i);
+      const sub = D[i - 1][j - 1] + (s >= 0.5 ? 1 - s : 1.2), del = D[i - 1][j] + 1, ins = D[i][j - 1] + (b ? 0.05 : 1);
+      if (sub <= del && sub <= ins) { D[i][j] = sub; W[i][j] = 0; } else if (del <= ins) { D[i][j] = del; W[i][j] = 1; } else { D[i][j] = ins; W[i][j] = b ? 3 : 2; }
+    }
+    const keep = [], quitadas = [];
+    let i = m, j = n;
+    while (i > 0 || j > 0) {
+      const p = i > 0 && j > 0 ? W[i][j] : i > 0 ? 1 : W[0][j];
+      if (p === 0) { keep.unshift(B[j - 1]); i--; j--; } else if (p === 1) i--;
+      else { (p === 3 ? quitadas : keep).unshift(B[j - 1]); j--; }
+    }
+    return { texto: keep.join(' '), quitadas };
+  }
+  // Lo oído, en su mejor versión frente a la frase: tal cual, sin los intentos de más o desde donde volviste a empezarla
+  // («wszystko było… wszystko było pyszne»). Devuelve { texto, quitadas, score }.
+  function mejorOido(dicho, objetivo, lang) {
+    const d = String(dicho == null ? '' : dicho), A = words(String(objetivo).replace(/\s*\([^)]*\)/g, ''));
+    let best = { texto: d, quitadas: [], score: simBase(d, objetivo, lang) };
+    if (!A.length || words(d).length < 2) return best;
+    const fold = w => (lang === 'pl' ? plFold(w) : foldPlain(w)), a0 = fold(A[0]);
+    const prueba = (texto, quitadas) => { const sc = simBase(texto, objetivo, lang); if (sc > best.score + 1e-9) best = { texto, quitadas, score: sc }; };
+    for (const v of lang === 'pl' ? plVariantes(d) : [d]) {
+      const B = words(v), l = sinIntentos(v, objetivo, lang);
+      if (l.quitadas.length) prueba(l.texto, l.quitadas);
+      for (let j = 1; j < B.length; j++) {
+        if (similarity(fold(B[j]), a0) < 0.5) continue;
+        const resto = B.slice(j).join(' '), antes = B.slice(0, j), l2 = sinIntentos(resto, objetivo, lang);
+        prueba(resto, antes);
+        if (l2.quitadas.length) prueba(l2.texto, antes.concat(l2.quitadas));
+      }
+    }
+    return best;
+  }
+  function simOido(a, b, lang) { return mejorOido(a, b, lang).score; }
   function bestMatch(alts, target, lang) {
     let best = { text: '', score: -1 };
     for (const a of alts || []) { const sc = simOido(a, target, lang); if (sc > best.score) best = { text: a, score: sc }; }
@@ -344,7 +405,8 @@
   // Devuelve { palabras: [{w, est, dijo}], sobran: [...] }.
   function alinear(dicho, objetivo, lang, como) {
     const voz = como !== 'escrito', pl = lang === 'pl';
-    let dic = String(dicho == null ? '' : dicho);
+    let dic = String(dicho == null ? '' : dicho), repes = [];
+    if (voz) { const mo = mejorOido(dic, objetivo, lang); dic = mo.texto; repes = mo.quitadas; }
     if (pl) dic = plVariantes(dic).reduce((m, v) => (similarity(plFold(v), plFold(objetivo)) > similarity(plFold(m), plFold(objetivo)) ? v : m), dic);
     const A = words(String(objetivo).replace(/\s*\([^)]*\)/g, '')), B = words(dic);
     const low = w => w.toLowerCase().normalize('NFC'), fold = w => (pl ? plFold(w) : foldPlain(w));
@@ -370,7 +432,49 @@
       } else if (p === 1) i--;
       else { sobran.unshift(B[j - 1]); j--; }
     }
-    return { palabras: out, sobran };
+    return { palabras: out, sobran, repes };
+  }
+  // ¿Has llegado al final de la frase? Al hablar sin prisa: si te paras a pensar a medias, el micro te sigue escuchando.
+  function llegaAlFinal(dicho, objetivo, lang) {
+    const p = alinear(dicho, objetivo, lang, 'voz').palabras;
+    return !!p.length && p[p.length - 1].est !== 'falta';
+  }
+  // Lo que se le suele escapar a un hispanohablante en polaco, explicado: lo que dijiste frente a la frase, palabra a
+  // palabra. Devuelve como mucho 2 notas cortas, en español.
+  const PL_TU = /^(ty|ciebie|cie|tobie|ci|toba|twoj|twoja|twoje|twojego|twojej|twoim|twoich|twoimi)$/;
+  const PL_USTED = /^(pan|pani|panu|pana|pania|panem|panstwo|panstwa|panstwu)$/;
+  const PL_PERSONA = { jestem: '«Jestem» es «yo soy» o «yo estoy»; «jest», él o ella (o usted); «jesteś», tú.', mam: '«Mam» es «yo tengo»; «ma», él o ella (o usted); «masz», tú.' };
+  const PL_TRANSPORTE = /^(tramwajem|autobusem|pociagiem|samochodem|samolotem|taksowka|rowerem|metrem)$/;
+  function notasPl(dicho, objetivo, como) {
+    const r = alinear(dicho, objetivo, 'pl', como), f = w => plFold(w), notas = [];
+    const obj = words(objetivo).map(f), dW = words(dicho), dic = dW.map(f);
+    const pares = r.palabras.filter(p => p.est !== 'ok' && p.dijo).map(p => [f(p.w), f(p.dijo), p]);
+    let enTransporte = false;
+    const add = t => { if (notas.indexOf(t) < 0) notas.push(t); };
+    // tú o usted (la palabra, como la dijiste)
+    const iTu = dic.findIndex(w => PL_TU.test(w)), parTu = pares.find(([a, b]) => /sz$/.test(b) && !/sz$/.test(a) && similarity(a, b) >= 0.5);
+    const tuEn = iTu >= 0 ? dW[iTu] : parTu ? parTu[2].dijo : '';
+    if (obj.some(w => PL_USTED.test(w)) && tuEn && !dic.some(w => PL_USTED.test(w)))
+      add(`Se entiende, pero le hablas de tú («${tuEn}»). A sus padres, de usted: «Pani» a ella y «Pan» a él, con el verbo como para él o ella («Pani ma», no «masz»).`);
+    else if (obj.some(w => PL_TU.test(w)) && dic.some(w => PL_USTED.test(w)) && !dic.some(w => PL_TU.test(w)))
+      add('Aquí va de tú («ty», «ciebie»): «Pani» y «Pan» son de usted, para sus padres.');
+    for (const [a, b, p] of pares) {
+      if (/^(jade|jedziemy|jedzie|jedziesz|jechac|jedziecie)$/.test(a) && /^(ide|idziemy|idzie|idziesz|isc|idziecie)$/.test(b))
+        add('En coche, tren o avión es «jechać» (jadę, jedziemy); «iść» (idę) es ir a pie.');
+      else if (a === 'do' && /^(na|po|w)$/.test(b))
+        add('Adónde vas: «do» con ciudades y países (do Krakowa, do Polski); «na», con el aeropuerto o la estación (na lotnisko).');
+      else if (PL_TRANSPORTE.test(a) && b !== a) {
+        enTransporte = true;
+        add(`Cómo vas: sin preposición y con -em: «${p.w}». Con «w» sería «dentro de».`);
+      }
+      else if (PL_PERSONA[a] && b !== a && similarity(a, b) >= 0.5) add(PL_PERSONA[a]);
+      else if (/(y|lem)$/.test(a) && /(a|lam)$/.test(b) && a.replace(/(y|lem)$/, '') === b.replace(/(a|lam)$/, ''))
+        add(`Hablando de ti, en masculino: «${p.w}» (con -a o -łam es en femenino).`);
+      else if (/ę$/.test(p.w) && b !== a && b.length >= 3 && similarity(a, b) >= 0.6 && /(i|y|e|esz|isz|ysz)$/.test(b))
+        add(`«${p.w}», con -ę: es «yo» (lubię, mówię, proszę; o con -m: mam, jestem).`);
+    }
+    if (!enTransporte && dic.some(w => w === 'w' || w === 'we') && obj.some(w => PL_TRANSPORTE.test(w))) add('Cómo vas: sin preposición y con -em (tramwajem, pociągiem). Con «w» sería «dentro de».');
+    return notas.slice(0, 2);
   }
 
   // Lo escrito frente a lo que tocaba: exacto, igual salvo tildes y letras especiales (ą = a, ł = l…) o parecido.
@@ -787,7 +891,7 @@
       const rev = {}, G = ['otraVez', 'dificil', 'bien', 'facil'];
       for (const d of Object.keys(x.rev || {}).sort()) { const r = x.rev[d] || []; rev[d] = { n: r[0] || 0 }; G.forEach((g, i) => { rev[d][g] = r[i + 1] || 0; }); }
       const f = x.fallos || {};
-      const fallos = Object.keys(f).map(k => ({ tipo: TIPOS_EJ[tipoDeClave(k, f[k].t)] || tipoDeClave(k, f[k].t), pregunta: f[k].q, respuesta: f[k].a, dijiste: f[k].x || undefined, noLoSe: f[k].ns ? true : undefined, veces: f[k].n || 1, ultima: f[k].d, clave: k }))
+      const fallos = Object.keys(f).map(k => ({ tipo: TIPOS_EJ[tipoDeClave(k, f[k].t)] || tipoDeClave(k, f[k].t), pregunta: f[k].q, respuesta: f[k].a, dijiste: f[k].x || undefined, noLoSe: f[k].ns ? true : undefined, pista: f[k].pi ? true : undefined, veces: f[k].n || 1, ultima: f[k].d, clave: k }))
         .sort((a, b) => (b.veces - a.veces) || (a.ultima < b.ultima ? 1 : -1));
       const min = x.min || {}, minDia = {};
       let m7 = 0, m14 = 0, mTot = 0;
@@ -858,7 +962,7 @@
 
   const api = { DAY_MS, localDateStr, dayNum, dayStr, todayNum, weekOf, weekRange, dayLabel, schedule, intervalLabel,
     tokenizeLatin, latinWordToSpanish, latinToSpanish, greekToSpanish, modernizeLatin, stripMacrons, normKey, foldKey, words, normSentence,
-    shuffle, hash, wordCount, lev, similarity, ordenVale, bestMatch, typedMatch, plFold, plVariantes, simOido, alinear, dictForm, spokenText, soundKey, sameSound, senses, shareSense, extractJSON,
+    shuffle, hash, wordCount, lev, similarity, ordenVale, bestMatch, typedMatch, plFold, plVariantes, simOido, mejorOido, sinIntentos, llegaAlFinal, notasPl, alinear, dictForm, spokenText, soundKey, sameSound, senses, shareSense, extractJSON,
     addTramo, kairosPayload, base64Utf8, plPron, glosas, frasesDelPlan, aprendizajePayload, tacharNombres };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);
