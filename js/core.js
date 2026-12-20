@@ -294,11 +294,83 @@
     if (!x.length && !y.length) return 1;
     return 1 - lev(x, y) / Math.max(x.length, y.length);
   }
-  function bestMatch(alts, target) {
+  // El polaco que oye el micro. El reconocedor del móvil escribe lo que cree oír: a veces con otras letras que suenan
+  // igual (rz/ż, ó/u, ch/h), sin alguna tilde, o con cifras («1» por «jeden», «24 grudnia» por «dwudziestego czwartego
+  // grudnia», «o 6» por «o szóstej»). Para comparar, las dos cosas se pasan a la misma forma y las cifras, a letras.
+  const PL_UNID = ['zero', 'jeden', 'dwa', 'trzy', 'cztery', 'pięć', 'sześć', 'siedem', 'osiem', 'dziewięć', 'dziesięć', 'jedenaście', 'dwanaście', 'trzynaście', 'czternaście', 'piętnaście', 'szesnaście', 'siedemnaście', 'osiemnaście', 'dziewiętnaście'];
+  const PL_DEC = ['', '', 'dwadzieścia', 'trzydzieści', 'czterdzieści', 'pięćdziesiąt', 'sześćdziesiąt', 'siedemdziesiąt', 'osiemdziesiąt', 'dziewięćdziesiąt'];
+  const PL_CEN = ['', 'sto', 'dwieście', 'trzysta', 'czterysta', 'pięćset', 'sześćset', 'siedemset', 'osiemset', 'dziewięćset'];
+  const PL_ORD = ['', 'pierwsz', 'drugi', 'trzeci', 'czwart', 'piąt', 'szóst', 'siódm', 'ósm', 'dziewiąt', 'dziesiąt', 'jedenast', 'dwunast', 'trzynast', 'czternast', 'piętnast', 'szesnast', 'siedemnast', 'osiemnast', 'dziewiętnast'];
+  const PL_ORD_DEC = ['', '', 'dwudziest', 'trzydziest'];
+  function plCardinal(n) {
+    if (n < 20) return PL_UNID[n];
+    if (n < 100) return PL_DEC[Math.floor(n / 10)] + (n % 10 ? ' ' + PL_UNID[n % 10] : '');
+    if (n < 1000) return PL_CEN[Math.floor(n / 100)] + (n % 100 ? ' ' + plCardinal(n % 100) : '');
+    if (n < 10000) { const t = Math.floor(n / 1000), r = n % 1000; return (t === 1 ? 'tysiąc' : plCardinal(t) + (t <= 4 ? ' tysiące' : ' tysięcy')) + (r ? ' ' + plCardinal(r) : ''); }
+    return null;
+  }
+  // ordinales del 1 al 31: -ego (los días: «dwudziestego czwartego»), -ej (las horas: «o szóstej»), -a («jest siódma»)
+  function plOrdinal(n, fin) {
+    if (n < 1 || n > 31) return null;
+    const st = n < 20 ? [PL_ORD[n]] : n % 10 ? [PL_ORD_DEC[Math.floor(n / 10)], PL_ORD[n % 10]] : [PL_ORD_DEC[n / 10]];
+    return st.map(s => (fin === 'a' && s === 'drugi' ? 'drug' : s) + fin).join(' ');
+  }
+  function plVariantes(t) {
+    t = String(t == null ? '' : t);
+    if (!/\d/.test(t)) return [t];
+    const conv = f => t.replace(/\d+/g, d => f(parseInt(d, 10)) || d);
+    return [conv(plCardinal), conv(n => plOrdinal(n, 'ego')), conv(n => plOrdinal(n, 'ej')), conv(n => plOrdinal(n, 'a'))];
+  }
+  // la misma forma: sin tildes, rz como ż, ch como h y ó como u
+  function plFold(s) {
+    return words(String(s).toLowerCase().replace(/ó/g, 'u').replace(/rz/g, 'ż').replace(/ch/g, 'h')).join(' ')
+      .normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC').replace(/ł/g, 'l');
+  }
+  // Cuánto se parece lo que oyó el micro a la frase (0-1); en polaco, lo mejor de compararlas tal cual o en esa forma.
+  function simOido(a, b, lang) {
+    let best = similarity(a, b);
+    if (lang === 'pl') for (const v of plVariantes(a)) best = Math.max(best, similarity(plFold(v), plFold(b)));
+    return best;
+  }
+  function bestMatch(alts, target, lang) {
     let best = { text: '', score: -1 };
-    for (const a of alts || []) { const sc = similarity(a, target); if (sc > best.score) best = { text: a, score: sc }; }
+    for (const a of alts || []) { const sc = simOido(a, target, lang); if (sc > best.score) best = { text: a, score: sc }; }
     if (best.score < 0) best.score = 0;
     return best;
+  }
+  // Palabra a palabra, lo que dijiste o escribiste frente a la frase: por cada palabra de la frase, si está (ok), casi
+  // (otra letra, una tilde: «lece» por «lecę»), mal (otra palabra en su sitio) o falta; y lo que pusiste en su lugar.
+  // Al hablar, lo que solo cambia en la forma del micro (tildes, rz/ż) cuenta como bien: eso lo decide el reconocedor.
+  // Devuelve { palabras: [{w, est, dijo}], sobran: [...] }.
+  function alinear(dicho, objetivo, lang, como) {
+    const voz = como !== 'escrito', pl = lang === 'pl';
+    let dic = String(dicho == null ? '' : dicho);
+    if (pl) dic = plVariantes(dic).reduce((m, v) => (similarity(plFold(v), plFold(objetivo)) > similarity(plFold(m), plFold(objetivo)) ? v : m), dic);
+    const A = words(String(objetivo).replace(/\s*\([^)]*\)/g, '')), B = words(dic);
+    const low = w => w.toLowerCase().normalize('NFC'), fold = w => (pl ? plFold(w) : foldPlain(w));
+    const fa = A.map(fold), fb = B.map(fold), m = A.length, n = B.length;
+    const sim = (i, j) => similarity(fa[i], fb[j]);
+    const D = [], W = [];
+    for (let i = 0; i <= m; i++) { D.push(new Array(n + 1).fill(0)); W.push(new Array(n + 1).fill(0)); }
+    for (let i = 1; i <= m; i++) { D[i][0] = i; W[i][0] = 1; }
+    for (let j = 1; j <= n; j++) { D[0][j] = j; W[0][j] = 2; }
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+      const s = sim(i - 1, j - 1), sub = D[i - 1][j - 1] + (s >= 0.5 ? 1 - s : 1.2), del = D[i - 1][j] + 1, ins = D[i][j - 1] + 1;
+      if (sub <= del && sub <= ins) { D[i][j] = sub; W[i][j] = 0; } else if (del <= ins) { D[i][j] = del; W[i][j] = 1; } else { D[i][j] = ins; W[i][j] = 2; }
+    }
+    const out = A.map(w => ({ w, est: 'falta', dijo: '' })), sobran = [];
+    let i = m, j = n;
+    while (i > 0 || j > 0) {
+      const p = i > 0 && j > 0 ? W[i][j] : i > 0 ? 1 : 2;
+      if (p === 0) {
+        const a = A[i - 1], b = B[j - 1], s = sim(i - 1, j - 1);
+        out[i - 1].dijo = b;
+        out[i - 1].est = low(a) === low(b) || (voz && fa[i - 1] === fb[j - 1]) ? 'ok' : fa[i - 1] === fb[j - 1] || s >= 0.6 ? 'casi' : 'mal';
+        i--; j--;
+      } else if (p === 1) i--;
+      else { sobran.unshift(B[j - 1]); j--; }
+    }
+    return { palabras: out, sobran };
   }
 
   // Lo escrito frente a lo que tocaba: exacto, igual salvo tildes y letras especiales (ą = a, ł = l…) o parecido.
@@ -643,7 +715,7 @@
   // tipo de ejercicio, lo que fallas (y qué contestaste), repasos por día y minutos. Ni claves, ni nombres, ni chats.
   // drill: Audio para hablar (oyes el español y lo dices); pron: repetir una frase y comprobar la pronunciación (Repite y
   // grábate, Hablar a tu ritmo, Responder a la familia); resp: lo que contestaste en Responder a la familia.
-  const TIPOS_EJ = { sig: 'significado', inv: 'al revés', oir: 'escucha', hueco: 'completa', orden: 'ordena', decir: 'dilo', corr: 'corrige', mc: 'elige', tarjeta: 'tarjeta', drill: 'dilo de oído', pron: 'pronuncia', resp: 'responde', piezas: 'piezas' };
+  const TIPOS_EJ = { sig: 'significado', inv: 'al revés', oir: 'escucha', hueco: 'completa', orden: 'ordena', decir: 'dilo', corr: 'corrige', mc: 'elige', tarjeta: 'tarjeta', drill: 'dilo de oído', pron: 'pronuncia', resp: 'responde', piezas: 'piezas', entender: 'entender' };
   function tipoDeClave(k, t) {
     if (t) return t;
     let m;
@@ -652,6 +724,8 @@
     if (/^rq:/.test(k || '')) return 'lectura';
     if (/^err:/.test(k || '')) return 'corr';
     if (/^pz:/.test(k || '')) return 'piezas';
+    if ((m = /^rsp:.+:(e|d)$/.exec(k || ''))) return m[1] === 'e' ? 'entender' : 'resp';
+    if (/^bus:/.test(k || '')) return 'decir';
     return 'lección';
   }
   function pctOf(n, ok) { return n ? Math.round(100 * ok / n) : null; }
@@ -693,7 +767,9 @@
       const st = c => c.st, venceHoy = vistas.filter(c => st(c)[0] <= hoyN).length;
       const lista = vistas.map(c => ({
         t: c.t, es: c.es, origen: c.src, entender: c.rec ? true : undefined,
-        vence: dayStr(st(c)[0]), intervalo: st(c)[1], facilidad: st(c)[2], repeticiones: st(c)[3], fallos: st(c)[4], ultima: st(c)[5] != null ? dayStr(st(c)[5]) : null
+        vence: dayStr(st(c)[0]), intervalo: st(c)[1], facilidad: st(c)[2], repeticiones: st(c)[3], fallos: st(c)[4], ultima: st(c)[5] != null ? dayStr(st(c)[5]) : null,
+        // Lo que sabes (la app): cuesta, casi o sale; y lo que ha dicho del español (veces, bien a la primera, la última vez)
+        grupo: c.g || undefined, dicha: c.dx ? { veces: c.dx.n, bien: c.dx.ok, ultima: c.dx.ult } : undefined
       })).sort((a, b) => (b.fallos - a.fallos) || (a.facilidad - b.facilidad) || (a.vence < b.vence ? -1 : 1));
       const ejs = x.ejs || {}, porDia = {}, sumTipo = {};
       let n7 = 0, ok7 = 0, n30 = 0, ok30 = 0;
@@ -743,7 +819,10 @@
           total: cards.length, vistas: vistas.length, sinEstrenar: cards.length - vistas.length,
           aprendiendo: vistas.filter(c => st(c)[1] < 21).length, consolidadas: vistas.filter(c => st(c)[1] >= 21).length,
           pendientesHoy: venceHoy, nuevasHoy: x.nuevasHoy || 0, nuevasPorDia: x.nuevasDia,
-          conFallos: vistas.filter(c => st(c)[4] > 0).length, lista
+          conFallos: vistas.filter(c => st(c)[4] > 0).length,
+          loQueSabes: vistas.some(c => c.g) ? { salen: vistas.filter(c => c.g === 'sale').length, casi: vistas.filter(c => c.g === 'casi').length, cuestan: vistas.filter(c => c.g === 'cuesta').length,
+            sinDecir: vistas.filter(c => c.g === 'casi' && !c.rec && !c.dx).length } : undefined,
+          lista
         },
         repasos: rev,
         ejercicios: { aciertos7: { n: n7, ok: ok7, pct: pctOf(n7, ok7) }, aciertos30: { n: n30, ok: ok30, pct: pctOf(n30, ok30) }, porTipo30: sumTipo, porDia },
@@ -754,7 +833,11 @@
         // en las tarjetas, hasta darle la vuelta) y, si lo dijiste en voz alta, cuánto se parecía (0-100)
         intentos: (x.hist || []).filter(h => h && h.t).slice(-500).map(h => Object.assign({ cuando: new Date(h.t).toISOString(), tipo: TIPOS_EJ[h.ty] || h.ty || '', ok: !!h.ok, clave: h.k || '' },
           h.x ? { dijiste: h.x } : {}, h.q ? { pregunta: h.q } : {}, h.a ? { respuesta: h.a } : {}, h.m ? { como: h.m } : {}, h.s ? { donde: h.s } : {},
-          h.ns ? { noLoSe: true } : {}, h.pi ? { pista: true } : {}, h.ms > 0 ? { segundos: Math.round(h.ms / 100) / 10 } : {}, typeof h.p === 'number' ? { parecido: h.p } : {})),
+          h.ns ? { noLoSe: true } : {}, h.pi ? { pista: true } : {}, h.yo ? { decidioEl: true } : {}, h.ms > 0 ? { segundos: Math.round(h.ms / 100) / 10 } : {}, typeof h.p === 'number' ? { parecido: h.p } : {})),
+        // las palabras que ha tocado para ver qué significaban (y que le vuelven a salir en Consolidar hasta que las
+        // diga bien dos veces): la última primero
+        palabrasBuscadas: Object.values(x.buscadas || {}).filter(b => b && b.w).sort((a, b) => ((b.u || '') > (a.u || '') ? 1 : (b.u || '') < (a.u || '') ? -1 : (b.n || 0) - (a.n || 0))).slice(0, 150)
+          .map(b => Object.assign({ palabra: b.w, veces: b.n || 1, primera: b.d || null, ultima: b.u || null, aciertos: b.ok || 0 }, b.m ? { significa: b.m } : {}, b.f ? { frase: b.f } : {}, b.es ? { traduccion: b.es } : {})),
         // cómo te entiende el micro cada frase, de la peor a la mejor: veces, cuántas bien (≥ 60), la nota media y la
         // última (0-100), el último día y lo último que oyó cuando no fue perfecto
         pronunciacion: Object.values(x.pron || {}).filter(p => p && p.t && p.n > 0)
@@ -775,7 +858,7 @@
 
   const api = { DAY_MS, localDateStr, dayNum, dayStr, todayNum, weekOf, weekRange, dayLabel, schedule, intervalLabel,
     tokenizeLatin, latinWordToSpanish, latinToSpanish, greekToSpanish, modernizeLatin, stripMacrons, normKey, foldKey, words, normSentence,
-    shuffle, hash, wordCount, lev, similarity, ordenVale, bestMatch, typedMatch, dictForm, spokenText, soundKey, sameSound, senses, shareSense, extractJSON,
+    shuffle, hash, wordCount, lev, similarity, ordenVale, bestMatch, typedMatch, plFold, plVariantes, simOido, alinear, dictForm, spokenText, soundKey, sameSound, senses, shareSense, extractJSON,
     addTramo, kairosPayload, base64Utf8, plPron, glosas, frasesDelPlan, aprendizajePayload, tacharNombres };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);

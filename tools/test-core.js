@@ -39,6 +39,27 @@ eq(C.similarity('Dziękuję bardzo.', 'dziękuję bardzo'), 1, 'sim exacta');
 const s1 = C.similarity('dziekuje bardzo', 'Dziękuję bardzo.'); if (!(s1 > 0.8 && s1 < 1)) { fails++; console.log('FALLA sim sin tildes', s1); }
 const s2 = C.similarity('jestem w domu', 'Mam czas.'); if (!(s2 < 0.5)) { fails++; console.log('FALLA sim distinta', s2); }
 eq(C.bestMatch(['mam czasu', 'mam czas'], 'Mam czas.').text, 'mam czas', 'mejor alternativa');
+// el polaco que oye el micro: cifras en letras (también días y horas), tildes, rz/ż, ó/u, ch/h
+eq(C.bestMatch(['1'], 'jeden', 'pl').score, 1, 'micro: «1» es jeden');
+eq(C.simOido('24 grudnia', 'dwudziestego czwartego grudnia', 'pl'), 1, 'micro: los días en cifras');
+eq(C.simOido('o 6', 'O szóstej?', 'pl'), 1, 'micro: las horas en cifras');
+eq(C.simOido('jest 2', 'Jest druga.', 'pl'), 1, 'micro: «jest druga»');
+eq(C.simOido('żeka', 'rzeka', 'pl'), 1, 'micro: rz y ż suenan igual');
+eq(C.simOido('dziekuje bardzo', 'Dziękuję bardzo.', 'pl'), 1, 'micro: sin tildes');
+if (!(C.simOido('dziekuje bardzo', 'Dziękuję bardzo.') < 1)) { fails++; console.log('FALLA micro: sin idioma, las tildes cuentan'); }
+eq(C.plFold('Chór już mówi'), 'hur juz muwi', 'plFold');
+eq(C.plVariantes('sin cifras').length, 1, 'plVariantes: sin cifras, tal cual');
+// palabra a palabra, lo que dijiste frente a la frase
+{
+  const A = (d, o, como) => C.alinear(d, o, 'pl', como).palabras.map(x => x.w + ':' + x.est + (x.est !== 'ok' && x.dijo ? '(' + x.dijo + ')' : '')).join(' ');
+  eq(A('Ide na Krakow', 'Idę do Krakowa.', 'escrito'), 'Idę:casi(Ide) do:mal(na) Krakowa:casi(Krakow)', 'alinear: escrito');
+  eq(A('lece do krakowa', 'Lecę do Krakowa.', 'voz'), 'Lecę:ok do:ok Krakowa:ok', 'alinear: al hablar, las tildes las pone el micro');
+  eq(A('pierwszy raz jem kapustę', 'Pierwszy raz jem karpia.', 'voz'), 'Pierwszy:ok raz:ok jem:ok karpia:mal(kapustę)', 'alinear: la palabra que falla');
+  eq(A('', 'Gdzie jest przystanek?', 'voz'), 'Gdzie:falta jest:falta przystanek:falta', 'alinear: nada dicho');
+  const r = C.alinear('Ania przyjedzie mnie na po lotnisko', 'Ania przyjedzie po mnie na lotnisko.', 'pl', 'escrito');
+  eq(r.palabras[2].est + ' ' + r.sobran.join(' '), 'falta po', 'alinear: el orden, lo que falta y lo que sobra');
+  eq(A('jestem z 24 grudnia', 'Jestem z dwudziestego czwartego grudnia.', 'voz'), 'Jestem:ok z:ok dwudziestego:ok czwartego:ok grudnia:ok', 'alinear: las cifras');
+}
 // JSON dentro de texto
 eq(JSON.stringify(C.extractJSON('Aquí va:\n```json\n{"a": 1}\n```')), '{"a":1}', 'json fence');
 eq(JSON.stringify(C.extractJSON('Claro. {"a": [1, 2]} Fin.')), '{"a":[1,2]}', 'json suelto');
@@ -240,6 +261,30 @@ eq(C.shareSense('ir a pie (ahora)', 'ir a pie (habitualmente); andar'), '', 'el 
       fallos: { 'pz:gustar#1': { n: 1, d: '2026-12-10', q: 'Abres un regalo y te encanta. ¿Qué dices?', a: 'Bardzo mi się podoba!', x: 'Bardzo mi smakuje!' } } }] });
   const i6 = pay6.idiomas.pl.intentos[0], f6 = pay6.idiomas.pl.fallos[0];
   eq([i6.tipo, i6.donde, f6.tipo, JSON.stringify(pay6.idiomas.pl.ejercicios.porTipo30.piezas)].join(' | '), 'piezas | piezas | piezas | {"n":2,"ok":1,"pct":50}', 'aprendizaje: lo de Piezas, con su tipo');
+  // Consolidar, las palabras buscadas y Responder a la familia guiado: «decidió él», sus tipos y lo que buscó
+  const pay7 = C.aprendizajePayload({ hoy: '2026-12-20', ahoraMs: Date.parse('2026-12-20T20:00:00Z'), tachar: [['Ania', '[ella]']],
+    idiomas: [{ id: 'pl', nombre: 'Polaco',
+      hist: [{ t: Date.parse('2026-12-20T19:00:00Z'), k: 'card:pl4-2:3:decir', ty: 'decir', ok: 1, s: 'consolidar', m: 'voz', yo: 1, q: 'Vuelvo a casa.', x: 'wracam do domu', p: 55 },
+        { t: Date.parse('2026-12-20T19:01:00Z'), k: 'rsp:jak się masz:e', ty: 'entender', ok: 1, s: 'contesta', q: 'Jak się masz?' },
+        { t: Date.parse('2026-12-20T19:02:00Z'), k: 'rsp:jak się masz:d', ty: 'resp', ok: 0, s: 'contesta', m: 'escrito', q: 'Jak się masz?', x: 'Dobrze dziekuje', a: 'Dobrze, dziękuję. A Pani?' }],
+      fallos: { 'rsp:jak się masz:d': { n: 1, d: '2026-12-20', q: 'Jak się masz?', a: 'Dobrze, dziękuję. A Pani?', x: 'Dobrze dziekuje' }, 'bus:wracam': { n: 1, d: '2026-12-20', q: 'vuelvo', a: 'Wracam' } },
+      buscadas: { wracam: { w: 'Wracam', n: 2, d: '2026-12-19', u: '2026-12-20', ok: 1, m: 'vuelvo', f: 'Wracam do Ani.', es: 'Vuelvo a casa de Ania.' }, czas: { w: 'czas', n: 1, d: '2026-12-18', u: '2026-12-18', ok: 2, m: 'tiempo' } } }] });
+  const i7 = pay7.idiomas.pl.intentos, f7 = pay7.idiomas.pl.fallos, b7 = pay7.idiomas.pl.palabrasBuscadas;
+  eq([i7[0].decidioEl, i7[0].donde, i7[1].tipo, i7[2].tipo, i7[2].donde].join(' | '), 'true | consolidar | entender | responde | contesta', 'aprendizaje: Consolidar («decidió él») y Responder guiado (entender, responde)');
+  eq(f7.map(f => f.clave + ':' + f.tipo).sort().join(' | '), 'bus:wracam:dilo | rsp:jak się masz:d:responde', 'aprendizaje: el tipo de los fallos de Responder y de las palabras buscadas');
+  eq(b7.map(b => [b.palabra, b.veces, b.aciertos, b.significa, b.frase].join(' ')).join(' | '), 'Wracam 2 1 vuelvo Wracam do [ella]. | czas 1 2 tiempo ', 'aprendizaje: las palabras buscadas, la última primero (con los nombres tachados)');
+  // Lo que sabes: el grupo de cada tarjeta (como en la app) y lo que ha dicho de ella, del español
+  const t8 = [{ t: 'woda', es: 'agua', st: [C.dayNum('2026-12-22'), 2, 170, 1, 3, C.dayNum('2026-12-20')], g: 'cuesta', dx: { n: 2, ok: 0, ult: 0 } },
+    { t: 'Dzień dobry', es: 'buenos días', st: [C.dayNum('2026-12-30'), 12, 260, 4, 0, C.dayNum('2026-12-18')], g: 'sale', dx: { n: 1, ok: 1, ult: 1 } },
+    { t: 'kot', es: 'gato', st: [C.dayNum('2026-12-25'), 6, 250, 2, 0, C.dayNum('2026-12-19')], g: 'casi' },
+    { t: 'Smacznego!', es: '¡Que aproveche!', rec: true, st: [C.dayNum('2026-12-24'), 5, 250, 2, 0, C.dayNum('2026-12-19')], g: 'casi' },
+    { t: 'pies', es: 'perro', st: null }];
+  const tj8 = C.aprendizajePayload({ hoy: '2026-12-20', ahoraMs: Date.parse('2026-12-20T20:00:00Z'), idiomas: [{ id: 'pl', nombre: 'Polaco', tarjetas: t8 }] }).idiomas.pl.tarjetas;
+  eq(JSON.stringify(tj8.loQueSabes), '{"salen":1,"casi":2,"cuestan":1,"sinDecir":1}', 'aprendizaje: Lo que sabes (y las que reconoce y nunca ha dicho)');
+  eq(tj8.lista.map(t => [t.t, t.grupo, t.dicha ? `${t.dicha.veces}/${t.dicha.bien}/${t.dicha.ultima}` : '-'].join(' ')).join(' | '),
+    'woda cuesta 2/0/0 | Smacznego! casi - | kot casi - | Dzień dobry sale 1/1/1', 'aprendizaje: cada tarjeta, con su grupo y lo que ha dicho (primero las más falladas)');
+  const tj9 = C.aprendizajePayload({ hoy: '2026-12-20', ahoraMs: Date.parse('2026-12-20T20:00:00Z'), idiomas: [{ id: 'pl', nombre: 'Polaco', tarjetas: t8.map(x => ({ t: x.t, es: x.es, st: x.st })) }] }).idiomas.pl.tarjetas;
+  eq(String(tj9.loQueSabes) + ' ' + tj9.lista.every(t => t.grupo === undefined && t.dicha === undefined), 'undefined true', 'aprendizaje: sin grupos (una Glossa de antes), sin Lo que sabes');
 }
 // Palabra a palabra (Core.glosas): sueltas, juntas, notas, cortes y lo que no sale
 {
