@@ -61,7 +61,7 @@ window.CONTENT.pl.express = {
   // que conviene saber. Todas salen palabra a palabra (courses/pl-palabras.js).
   responder: {
     titulo: 'Responder a la familia',
-    intro: 'Te dicen o te preguntan lo de verdad: en la puerta, en la mesa y con el opłatek. Escúchalo, contesta en voz alta como te salga y luego mira y oye una respuesta que vale. Repítela.',
+    intro: 'Te dicen o te preguntan lo de verdad: en la puerta, en la mesa y con el opłatek. Primero, de oído (como allí, sin el texto delante): elige qué te han dicho. Después elige qué contestar y dilo en polaco; te corrijo palabra a palabra y lo repites.',
     preguntas: [
       { dia: 3, de: 'su madre', q: ['Jak się masz?', '¿Qué tal estás?'], r: [['Dobrze, dziękuję. A Pani?', 'Bien, gracias. ¿Y usted?']],
         nota: 'A sus padres, de usted: «A Pani?» a ella y «A Pan?» a él. A tu chica o a alguien joven, «A ty?».' },

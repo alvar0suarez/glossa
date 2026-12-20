@@ -105,7 +105,7 @@ El plan express (`courses/<id>-express.js`) es `CONTENT.<id>.express = { id, tit
 - `textos` (opcional): `faltan`, `hoy` [en negrita, el resto], `despues`, `intro` [en negrita, el resto, la nota], `terminado`, `atraso`, `lecFin`, `solo`, `ajustes` e `interruptor`; `{ella}` es el nombre de tu chica.
 - `ultimo` (opcional): `{ sin: [ratos que no hay el último día], que: { <rato>: lo que toca }, nota: { <rato>: lo que se dice en Hoy } }`.
 - `nivelIA` (opcional): lo que se le dice a Claude en la conversación, con `{dia}`.
-- `responder` (opcional): «Responder a la familia», `{ titulo, intro, preguntas: [{ dia, de, q: [texto, es], r: [[texto, es], …], nota? }] }`: lo que te dicen (`q`, y quién, `de`), las respuestas que valen (`r`; «…» es tu nombre) y un apunte (`nota`). Sale desde la lección del día `dia`, y sus frases también llevan palabra a palabra.
+- `responder` (opcional): «Responder a la familia», `{ titulo, intro, preguntas: [{ dia, de, q: [texto, es], r: [[texto, es], …], nota? }] }`: lo que te dicen (`q`, y quién, `de`), las respuestas que valen (`r`; «…» es tu nombre) y un apunte (`nota`). Sale desde la lección del día `dia`, y sus frases también llevan palabra a palabra. Cada una va en dos pasos: lo oyes (el texto, plegado) y eliges qué te han dicho entre lo que te dicen en otras; después eliges en español qué contestar (entre las `r`) y lo dices o lo escribes, con la corrección palabra a palabra.
 
 `tools/test-content.js` lo comprueba todo, también que `index.html` lo cargue.
 

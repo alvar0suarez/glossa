@@ -337,6 +337,27 @@ tr.cur td { background: var(--accent-soft); font-weight: 600; }
 .mini-cards { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
 .mini-cards li { display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
 .mini-cards .muted { font-size: .88rem; }
+/* Lo que sabes y el resumen de Consolidar: con su audio a la izquierda */
+.sabes-l li { grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; }
+.sabes-l li .say { grid-row: span 2; }
+.sabes-l li .muted { grid-column: 2; }
+.sabes-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--line); margin: 6px 0 16px; }
+.sabes-bar i { display: block; height: 100%; }
+.sabes-bar .mal, .dot.mal { background: var(--bad); }
+.sabes-bar .casi, .dot.casi { background: var(--mid); }
+.sabes-bar .bien, .dot.bien { background: var(--good); }
+.sabes-g h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 1.1rem; }
+.sabes-g > summary { list-style: none; cursor: pointer; }
+.sabes-g > summary::-webkit-details-marker { display: none; }
+.sabes-g .btn.wide { margin: 8px 0 12px; }
+.okc { color: var(--good); font-weight: 600; }
+.escalon { margin: -4px 0 6px; }
+.ver-texto { margin: 6px 0 10px; }
+.ver-texto > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--accent); font-size: .92rem; font-weight: 600; padding: 4px 0; }
+.ver-texto .ver-t { font-family: var(--font-t, inherit); font-size: 1.2rem; margin: 6px 0 2px; }
+.ct-q .listen, .player .item > .listen { margin: 6px 0 2px; }
+.fb-frase { border-left: 3px solid var(--line); padding-left: 10px; margin: 8px 0; }
+.fb-frase .fb-ans { font-size: 1rem; }
 .next-up { display: grid; gap: 2px; background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; }
 
 /* ---------- Lectura ---------- */
@@ -358,6 +379,16 @@ tr.cur td { background: var(--accent-soft); font-weight: 600; }
 .sheet-in { max-width: 640px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 14px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(10, 20, 40, .2); max-height: calc(75vh / var(--z, 1)); overflow-y: auto; }
 .sheet-top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .sheet-top strong { font-size: 1.2rem; flex: 1; }
+/* Tocar una palabra: qué significa, cómo se forma y su frase */
+.wpop .sheet-top .pron { margin: 0; }
+.wpop .wp-w { font-family: var(--font-t, inherit); font-size: 1.35rem; }
+.wpop .wp-m { font-size: 1.15rem; font-weight: 600; margin: 0 0 4px; }
+.wpop .wp-pz { margin: 4px 0 0; }
+.wpop .wp-pz b { color: var(--accent); }
+.wpop .wp-n { margin: 2px 0 0; }
+.wpop .wp-f { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.wpop .wp-ap { margin: 8px 0 0; }
+[lang]:not(html):not(input) { -webkit-tap-highlight-color: transparent; }
 .x { border: 0; background: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); flex: none; }
 .x svg { width: 22px; height: 22px; }
 .ai { color: var(--muted); }
@@ -526,6 +557,7 @@ html.wide .two.lesson .col-side, html.wide .two.reading-two .col-side { position
 html.wide .two.lesson .col-side > h2:first-child { margin-top: 0; }
 html.wide .gloss-panel { display: block; margin-top: 0; border-top: 4px solid var(--accent); }
 html.wide .word-sheet { display: none; }
+html.wide .word-sheet.wpop { display: block; bottom: 18px; }
 html.wide body.sheet-open .content { padding-bottom: 40px; }
 html.wide .chat-two .col-side { position: sticky; top: 16px; }
 html.wide .chatlog { max-height: calc(62vh / var(--z, 1)); }
@@ -599,6 +631,17 @@ html.zoomed body { overflow-x: clip; }
 .porque .pz-n { display: block; font-size: .86rem; color: var(--ink); }
 .review .porque { max-width: 560px; margin: 10px auto 0; }
 .fb-nota { margin: 0 0 6px; font-size: .95rem; }
+/* La corrección palabra a palabra: verde, bien; naranja, casi (debajo, lo que pusiste); rojo, falla o falta */
+.correccion { margin: 2px 0 8px; }
+.correccion .small { margin: 0 0 4px; }
+.cws { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; font-family: var(--font-t, inherit); }
+.cw { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
+.cw .t { font-size: 1.08rem; font-weight: 600; }
+.cw.ok .t { color: var(--good); }
+.cw.casi .t { color: var(--mid); }
+.cw.mal .t, .cw.falta .t { color: var(--bad); text-decoration: underline wavy; text-underline-offset: 3px; }
+.cw .cwd { font-size: .78rem; color: var(--muted); font-family: var(--font-ui); font-weight: 400; }
+.cw.falta .cwd { font-style: italic; }
 .pz-top .btn { margin-top: 6px; }
 .ficha > summary { cursor: pointer; font-weight: 600; font-size: 1.02rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ficha[open] > summary { margin-bottom: 6px; }

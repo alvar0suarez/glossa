@@ -613,7 +613,7 @@ async def main():
             hub = await xtext()
             check(0 <= hub.find('Hablar a tu ritmo') < hub.find('Responder a la familia') < hub.find('Audio para hablar'), 'plan: Hablar empieza por lo que va a tu ritmo (Hablar a tu ritmo, Responder a la familia)')
             await xclick('[data-go="ritmo"]', 400)
-            pal, rp_ok = [], False
+            pal, rp_ok, dud_r = [], False, []
             for n in range(3):
                 await xclick('[data-act="ex-pista"]', 150)
                 pista = (await xtext('.pista')) if await xp.locator('.pista').count() else ''
@@ -621,7 +621,10 @@ async def main():
                 if n == 1:
                     await xclick('[data-act="ex-skip"]', 250)
                 else:
+                    # el micro no le ha entendido: no decide él; ve lo que oyó y la respuesta, y dice si le ha salido
                     await xp.evaluate("window.__stt = 'zzz'"); await xclick('#main-act', 420)
+                    dud_r.append('No te he entendido del todo' in await xtext() and await xp.locator('[data-act="ex-yo"][data-ok="0"]').count() == 1)
+                    await xclick('[data-act="ex-yo"][data-ok="0"]', 300)
                 ans = (await xtext('.fb-ans .t')).strip() if await xp.locator('.fb-ans .t').count() else ''
                 check(pista and '_' in pista and ans and pista[0] == ans[0] and len(pista.split()) == len(ans.split()), f'Hablar a tu ritmo: la pista son las primeras letras ({pista} → {ans})')
                 if n == 0:
@@ -630,41 +633,64 @@ async def main():
                     await xp.screenshot(path=f'{SHOTS}/63e_plan_hablar_ritmo_movil.png')
                 await xclick('#main-act[data-act="ex-next"]', 200)
             check(pal == sorted(pal), f'Hablar a tu ritmo: de lo corto a lo largo ({pal} palabras)')
+            check(dud_r == [True, True], 'Hablar a tu ritmo: si el micro no te entiende, ves lo que oyó y dices tú si te ha salido («No me salía»)')
             hh = (await xdoc('pl')).get('hist', [])
             hr = [h for h in hh if h.get('s') == 'hablar']
             check(rp_ok and any(h.get('ty') == 'pron' for h in hr) and sum(1 for h in hr if h.get('ty') == 'decir' and h.get('pi') == 1) == 3 and any(h.get('ns') for h in hr),
                   'Hablar a tu ritmo: «Repetirla» y la pista se apuntan (%d intentos)' % len(hr))
+            # Responder a la familia, guiado: de oído (el texto, plegado) eliges qué te dicen; después eliges qué contestar y
+            # lo dices o lo escribes, con la corrección palabra a palabra
             await xp.goto(URL + '?prueba#responder'); await xp.wait_for_timeout(500)
-            q0 = await xtext('.resp-q .t')
-            check(await xp.locator('.item .hint').count() == 1 and re.search(r'te (pregunta|dice)$', (await xtext('.item .itype')).strip().lower()) and q0 and await xp.locator('.resp-es').count() == 0,
-                  'Responder a la familia: quién te lo dice y qué, sin la traducción (%s)' % q0)
-            await xclick('[data-act="resp-es"]', 150)
-            check(await xp.locator('.resp-es .glosas .gl').count() >= 2 and '«' in await xtext('.resp-es'), 'Responder a la familia: «¿Qué significa?» enseña la traducción y palabra a palabra')
+            q0 = await xp.locator('.player .item .listen .say').first.get_attribute('data-say') if await xp.locator('.player .item .listen .say').count() else ''
+            check(await xp.locator('.ct-intro').count() == 1 and re.search(r'te (pregunta|dice)$', (await xtext('.item .itype')).strip().lower()) and q0 and not await xp.locator('.item .ver-t').is_visible(),
+                  'Responder a la familia: quién te lo dice, de oído y sin el texto a la vista (%s)' % q0)
+            await xclick('.item .ver-texto > summary', 150)
+            check(await xp.locator('.item .ver-t').is_visible() and await xp.locator('.item .ver-texto .glosas .gl').count() >= 2, 'Responder a la familia: «Ver el texto» lo despliega, con palabra a palabra')
+            async def resp_de(q): return await xp.evaluate("t => CONTENT.pl.express.responder.preguntas.find(p => p.q[0] === t)", q)
+            pq = await resp_de(q0)
+            await xp.locator('.player .opt', has_text=pq['q'][1]).first.click(); await xp.wait_for_timeout(250)
+            check(await xp.locator('.actbar.ok').count() == 1, 'Responder a la familia: eliges qué te han dicho')
+            await xclick('#main-act[data-act="ex-next"]', 300)
+            check((await xtext('.item .itype')).strip().lower() == 'contesta' and not await xp.locator('.item .ver-t').is_visible(), 'Responder a la familia: después, contestar (lo que te dicen, plegado)')
+            if await xp.locator('[data-act="ct-elige"]').count():
+                check(await xp.locator('#main-act[aria-disabled="true"]').count() == 1, 'Responder a la familia: primero eliges en español qué contestar')
+                await xclick('[data-act="ct-elige"][data-j="0"]', 250)
             await xp.evaluate("window.__stt = 'Dziękuję bardzo'"); await xclick('#main-act', 450)
-            r0 = await xp.locator('.resp-r li .t').first.inner_text() if await xp.locator('.resp-r li').count() else ''
-            check('Te he oído: «Dziękuję bardzo»' in await xtext('.item') and r0, 'Responder a la familia: lo que te oyó y respuestas que valen (%s)' % r0)
-            await xp.evaluate(f'window.__stt = {json.dumps(r0)}'); await xclick('[data-act="resp-rep"][data-j="0"]', 450)
-            check('¡Bien dicho!' in await xtext('.resp-r li'), 'Responder a la familia: «Repetirla» dice cómo te ha salido')
+            dud = await xtext('.actbar') if await xp.locator('.actbar').count() else ''
+            check('Lo he dicho bien' in dud and 'Te he oído: «Dziękuję bardzo»' in dud and await xp.locator('.actbar .cws .cw').count() >= 1,
+                  'Responder a la familia: si el micro no te entiende, ves lo que oyó palabra a palabra y decides tú (%s)' % dud[:120])
+            r0 = (await xtext('.actbar .fb-ans .t')).strip()
+            await xp.evaluate(f'window.__stt = {json.dumps(r0)}'); await xclick('.actbar [data-act="ex-say"]', 450)
+            check(await xp.locator('.actbar.ok').count() == 1, 'Responder a la familia: «Otra vez» y te sale (%s)' % r0)
+            await xclick('[data-act="ex-rep"]', 450)
+            check('¡Bien dicho!' in (await xtext('.heard.rp') if await xp.locator('.heard.rp').count() else ''), 'Responder a la familia: «Repetirla» dice cómo te ha salido')
             await xp.screenshot(path=f'{SHOTS}/63f_plan_responder_movil.png', full_page=True)
-            await xclick('#main-act[data-act="resp-next"]', 300)
-            await xclick('[data-act="resp-nolose"]', 250)
-            check(await xp.locator('.resp-r li').count() >= 1 and await xp.locator('.heard').count() == 0, 'Responder a la familia: «No lo sé» enseña cómo contestar')
-            await xclick('#main-act[data-act="resp-next"]', 300)
-            await xclick('[data-act="ex-mode"]', 200)
-            await xp.fill('input[data-rtyped]', 'Dziękuję'); await xclick('#main-act[data-act="resp-write"]', 300)
-            check('Has escrito: «Dziękuję»' in await xtext('.item'), 'Responder a la familia: también por escrito')
-            await xclick('#main-act[data-act="resp-next"]', 300); await xclick('[data-act="ex-mode"]', 200)
-            for _ in range(10):
+            await xclick('#main-act[data-act="ex-next"]', 300)
+            # la siguiente: «No lo sé»; la otra, por escrito
+            hecho_ns = hecho_esc = volver = False
+            for _ in range(30):
                 if await xp.locator('.resumen').count(): break
-                if await xp.locator('[data-act="resp-nolose"]').count(): await xclick('[data-act="resp-nolose"]', 150)
-                await xclick('#main-act[data-act="resp-next"]', 250)
-            check(await xp.locator('.resumen').count() == 1 and await xp.locator('.resumen .costo li').count() == 8 and '2 de 8' in await xtext('.resumen .score'),
+                if await xp.locator('[data-act="ct-elige"]').count(): await xclick('[data-act="ct-elige"][data-j="0"]', 200); continue
+                if await xp.locator('.player .opt').count(): await xclick('.player .opt >> nth=0', 200)
+                elif volver and await xp.locator('[data-act="ex-mode"]').count():
+                    await xclick('[data-act="ex-mode"]', 200); volver = False; continue   # otra vez a hablar
+                elif not hecho_ns:
+                    await xclick('[data-act="ex-skip"]', 250); hecho_ns = True
+                    check('Así se dice' in await xtext('.actbar') and 'al final' in await xtext('.actbar'), 'Responder a la familia: «No lo sé» enseña cómo contestar y vuelve al final')
+                elif not hecho_esc:
+                    await xclick('[data-act="ex-mode"]', 200)
+                    await xp.fill('input[data-typed]', 'Dziękuję'); await xclick('#main-act[data-act="ex-write"]', 300)
+                    check('Has escrito: «Dziękuję»' in await xtext('.actbar'), 'Responder a la familia: también por escrito, con la corrección')
+                    await xclick('#main-act[data-act="ex-next"]', 250); hecho_esc = volver = True; continue
+                else: await xclick('[data-act="ex-skip"]', 200)
+                await xclick('#main-act[data-act="ex-next"]', 220)
+            check(await xp.locator('.resumen').count() == 1 and 'Tu chuleta' in await xtext('.resumen') and await xp.locator('.resumen .costo li').count() >= 4 and re.search(r'^\d+ de \d+$', (await xtext('.resumen .score')).strip()),
                   'Responder a la familia: al acabar, tu chuleta (%s)' % (await xtext('.resumen .done-card') if await xp.locator('.resumen').count() else ''))
             await xp.screenshot(path=f'{SHOTS}/63g_plan_responder_chuleta_movil.png', full_page=True)
-            hf = [h for h in (await xdoc('pl')).get('hist', []) if h.get('s') == 'familia']
-            check(sum(1 for h in hf if h.get('ty') == 'resp') >= 8 and any(h.get('ty') == 'resp' and h.get('m') == 'escrito' and 'p' not in h for h in hf) and any(h.get('ty') == 'resp' and h.get('m') == 'voz' and isinstance(h.get('p'), int) for h in hf) and any(h.get('ty') == 'pron' for h in hf)
-                  and any(h.get('ty') == 'resp' and h.get('x') == 'Dziękuję bardzo' and isinstance(h.get('p'), int) for h in hf) and (await xdoc('perfil'))['ajustes'].get('escribir') is False,
-                  'Responder a la familia: lo que contestas y lo que repites se apuntan (%d)' % len(hf))
+            hf = [h for h in (await xdoc('pl')).get('hist', []) if h.get('s') == 'contesta']
+            check(any(h.get('ty') == 'entender' for h in hf) and any(h.get('ty') == 'resp' and h.get('m') == 'escrito' and 'p' not in h for h in hf) and any(h.get('ty') == 'resp' and h.get('m') == 'voz' and isinstance(h.get('p'), int) for h in hf)
+                  and any(h.get('ty') == 'pron' for h in hf) and any(h.get('ty') == 'resp' and h.get('ns') for h in hf) and (await xdoc('perfil'))['ajustes'].get('escribir') is False,
+                  'Responder a la familia: lo que entiendes, lo que contestas y lo que repites se apuntan (%d)' % len(hf))
             # ---------- Leer: las lecturas del plan, desde Practicar y desde Hoy (con los días 1 a 9 hechos: 8 por delante) ----------
             await xp.goto(URL + '?prueba#practicar'); await xp.wait_for_timeout(300)
             leer = await xtext('.leer-card') if await xp.locator('.leer-card').count() else ''
@@ -780,13 +806,17 @@ async def main():
                 its, prs = pl.get('intentos', []), pl.get('pronunciacion', [])
                 check(any(i.get('segundos') for i in its if i.get('donde') == 'leccion') and any(i.get('segundos') for i in its if i.get('tipo') == 'tarjeta')
                       and any(isinstance(i.get('parecido'), int) for i in its if i.get('tipo') == 'dilo' and i.get('como') == 'voz')
-                      and {'dilo de oído', 'pronuncia', 'responde'} <= {i.get('tipo') for i in its} and all(i.get('pregunta') for i in its if i.get('donde') == 'leccion')
-                      and any(i.get('pista') is True and i.get('donde') == 'hablar' for i in its) and any(i.get('tipo') == 'responde' and i.get('donde') == 'familia' for i in its),
+                      and {'dilo de oído', 'pronuncia', 'responde', 'entender'} <= {i.get('tipo') for i in its} and all(i.get('pregunta') for i in its if i.get('donde') == 'leccion')
+                      and any(i.get('pista') is True and i.get('donde') == 'hablar' for i in its) and any(i.get('tipo') == 'responde' and i.get('donde') == 'contesta' for i in its),
                       'aprendizaje.json: intentos con su pregunta, lo que tardaste y lo que oyó el micro')
                 check(len(prs) >= 3 and all(isinstance(x.get('media'), int) and x.get('frase') for x in prs) and prs == sorted(prs, key=lambda x: x['media']),
                       'aprendizaje.json: la pronunciación de cada frase, de la peor a la mejor (%s)' % ' · '.join(f"{x['frase'][:24]} {x['media']}" for x in prs[:4]))
                 check(any(i.get('noLoSe') is True and i.get('ok') is False and not i.get('dijiste') for i in its) and (j.get('ajustes') or {}).get('palabraAPalabra') is True,
                       'aprendizaje.json: «No lo sé» queda en los intentos, y dice si va el palabra a palabra')
+                tj = pl.get('tarjetas') or {}
+                lq = tj.get('loQueSabes') or {}
+                check(set(lq) == {'salen', 'casi', 'cuestan', 'sinDecir'} and lq['salen'] + lq['casi'] + lq['cuestan'] == tj.get('vistas') and all(t.get('grupo') in ('sale', 'casi', 'cuesta') for t in tj.get('lista', [])),
+                      'aprendizaje.json: Lo que sabes, con el grupo de cada tarjeta (%s)' % json.dumps(lq))
                 bad = [w for w in ('ghp_prueba', 'sk-ant', 'Álvaro', 'Ania', 'Ewa', 'Marek') if w in raw]
                 check(not bad, 'aprendizaje.json: sin claves, sin token y con los nombres tachados' + (' (se cuela: ' + ', '.join(bad) + ')' if bad else ''))
             ex = next((x for x in reversed(puts) if x['url'].endswith('expediente.json')), None)
