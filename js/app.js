@@ -658,7 +658,7 @@
       ST.mark(c);
       return;
     }
-    if (first && (mode === 'mezcla' || mode === 'errores' || mode === 'hablar' || mode === 'piezas' || mode === 'consolidar' || mode === 'contesta')) {
+    if (first && (mode === 'mezcla' || mode === 'errores' || mode === 'hablar' || mode === 'piezas' || mode === 'consolidar' || mode === 'contesta' || mode === 'ensayo')) {
       if (f[it.k]) { delete f[it.k]; ST.mark(c); }
       if (it.tipo === 'corr') { const e = L(c).err.find(x => errOf(x) === it.k); if (e) { e.dom = 1; ST.mark(c); } }
     }
@@ -932,9 +932,9 @@
     gen: { busy: false, err: '' }, texto: { busy: false, err: '', progress: '' }, rec: {}, showDrill: false, showTr: {}, iaTest: '',
     nivel: {}, open: {}, persist: ''
   };
-  // rit: Hablar a tu ritmo; res: Responder a la familia (por la noche, como hablar)
-  const ACT_OF = { repasar: 'rep', practicar: 'rep', ejercicios: 'rep', errores: 'rep', leccion: 'lec', lectura: 'lee', drill: 'aud', grabar: 'hab', chat: 'con', texto: 'lee', ritmo: 'rit', responder: 'res', piezas: 'rep', piezasej: 'rep', consolidar: 'rit', sabes: 'rep' };
-  const VIEWS = ['hoy', 'aprender', 'leccion', 'lectura', 'texto', 'repasar', 'practicar', 'ejercicios', 'errores', 'hablar', 'drill', 'grabar', 'chat', 'escucha', 'pareja', 'ritmo', 'responder', 'piezas', 'piezasej', 'consolidar', 'sabes', 'progreso', 'ajustes'];
+  // rit: Hablar a tu ritmo (y el ensayo de la cena); res: Responder a la familia (por la noche, como hablar)
+  const ACT_OF = { repasar: 'rep', practicar: 'rep', ejercicios: 'rep', errores: 'rep', leccion: 'lec', lectura: 'lee', drill: 'aud', grabar: 'hab', chat: 'con', texto: 'lee', ritmo: 'rit', responder: 'res', ensayo: 'rit', piezas: 'rep', piezasej: 'rep', consolidar: 'rit', sabes: 'rep' };
+  const VIEWS = ['hoy', 'aprender', 'leccion', 'lectura', 'texto', 'repasar', 'practicar', 'ejercicios', 'errores', 'hablar', 'drill', 'grabar', 'chat', 'escucha', 'pareja', 'ritmo', 'responder', 'ensayo', 'piezas', 'piezasej', 'consolidar', 'sabes', 'progreso', 'ajustes'];
   const splitParam = p => { const s = String(p || ''), i = s.indexOf('/'); return i < 0 ? [s, ''] : [s.slice(0, i), s.slice(i + 1)]; };
 
   function setCourse(c) {
@@ -1062,7 +1062,7 @@
 
   // ---------------- Marco ----------------
   const NAV = [['hoy', I.home, 'Hoy'], ['aprender', I.book, 'Aprender'], ['practicar', I.cards, 'Practicar'], ['hablar', I.talk, 'Hablar'], ['progreso', I.chart, 'Progreso']];
-  const TAB_OF = { leccion: 'aprender', lectura: 'aprender', texto: 'aprender', repasar: 'practicar', ejercicios: 'practicar', errores: 'practicar', drill: 'hablar', grabar: 'hablar', chat: 'hablar', escucha: 'hablar', pareja: 'hablar', ritmo: 'hablar', responder: 'hablar', ajustes: 'progreso' };
+  const TAB_OF = { leccion: 'aprender', lectura: 'aprender', texto: 'aprender', repasar: 'practicar', ejercicios: 'practicar', errores: 'practicar', drill: 'hablar', grabar: 'hablar', chat: 'hablar', escucha: 'hablar', pareja: 'hablar', ritmo: 'hablar', responder: 'hablar', ensayo: 'hablar', ajustes: 'progreso' };
   function navItem(n, rail) {
     const on = ui.view === n[0] || ((!rail || n[0] !== 'progreso') && TAB_OF[ui.view] === n[0]);
     let extra = '';
@@ -1104,6 +1104,7 @@
       case 'consolidar': return vSesion('consolidar');
       case 'sabes': return vSabes();
       case 'responder': return vSesion('contesta');
+      case 'ensayo': return vSesion('ensayo');
       case 'hablar': return vHablar();
       case 'drill': return vDrill();
       case 'grabar': return vGrabar();
@@ -1187,21 +1188,25 @@
       h += `<div class="card xp-intro"><p><strong>${esc(it[0])}</strong> ${esc(it[1] || '')}</p>${it[2] ? `<p class="muted small">${esc(it[2])}</p>` : ''}<div class="row-btns"><button class="btn primary" data-act="plan-ok" data-c="${c}"${pe.sig ? ` data-id="${esc(pe.sig.id)}"` : ''}>Empezar el día ${pe.sig ? pe.sig.dia : pe.dia}${I.next}</button><button class="btn ghost" data-act="plan-ok" data-c="${c}" data-quedar="1">Entendido</button></div></div>`;
     }
     const conso = canWrite(c) ? `<div class="xp-mas"><p class="hint">Lo que más te ayuda ahora: <strong>Consolidar</strong>. Rondas de 10, del español al ${esc(lower(c))}, con lo que fallas y lo que buscas, hasta que te salga.</p><div class="row-btns"><button class="btn small primary" data-act="ses-new" data-kind="consolidar" data-course-go="${c}">${I.mic}Consolidar</button><button class="btn small" data-go="sabes" data-course-go="${c}">Lo que sabes</button></div></div>` : '';
-    if (pe.done >= pe.total) h += `<p class="banner">${esc(planTexto(c, 'terminado'))}</p>` + conso;
-    else if (pe.atraso >= 2) h += `<p class="banner">Vas ${pe.atraso} lecciones por detrás. ${esc(planTexto(c, 'atraso'))}</p>`;
-    else if (pe.atraso === 1) h += `<p class="hint">Te quedó una lección pendiente: hoy haz dos si puedes.</p>`;
+    // Los últimos días (o con las lecciones hechas): decirlo en voz alta, con el ensayo de la noche y lo que te dicen
+    const en = ensayoAhora(c) ? ensayoDe(c) : null, rpT = x.responder && x.responder.titulo;
+    const ens = en ? `<div class="xp-mas ensayo-hoy"><p class="hint">${esc(en.hoy || 'Estos días, lo que más te ayuda es decirlo en voz alta.')}${pe.done >= pe.total ? ' Las lecciones del plan ya están hechas: lecciones nuevas, ya no te hacen falta.' : ''}</p><div class="row-btns"><button class="btn small primary" data-go="ensayo" data-course-go="${c}">${I.mic}${esc(en.titulo)}</button>${rpT ? `<button class="btn small" data-go="responder" data-course-go="${c}">${esc(rpT)}</button>` : ''}<button class="btn small" data-act="ses-new" data-kind="consolidar" data-course-go="${c}">Consolidar</button></div></div>` : '';
+    if (pe.done >= pe.total) h += en ? ens : `<p class="banner">${esc(planTexto(c, 'terminado'))}</p>` + conso;
+    else if (pe.atraso >= 2) h += `<p class="banner">Vas ${pe.atraso} lecciones por detrás. ${esc(planTexto(c, 'atraso'))}</p>` + ens;
+    else if (pe.atraso === 1) h += `<p class="hint">Te quedó una lección pendiente: hoy haz dos si puedes.</p>` + ens;
+    else if (en) h += ens;
     else if (pe.adelanto > 0) {
       // el tiempo de más, a usar lo que ya has visto: hablar a tu ritmo y la lectura que toca
       const nr = nextReading(c);
       h += `<div class="xp-mas"><p class="hint">Vas ${pe.adelanto} ${pe.adelanto === 1 ? 'lección' : 'lecciones'} por delante: el tiempo de más, mejor en consolidar, en hablar y en leer que en adelantar.</p><div class="row-btns">${canWrite(c) ? `<button class="btn small" data-act="ses-new" data-kind="consolidar" data-course-go="${c}">${I.mic}Consolidar</button><button class="btn small" data-go="ritmo" data-course-go="${c}">Hablar a tu ritmo</button>` : ''}${nr ? `<button class="btn small" data-go="lectura" data-param="${esc(nr.id)}" data-course-go="${c}">${I.book}Leer: <span class="t" lang="${c}">${esc(clip(nr.titulo.replace(/\s*\(.*\)$/, ''), 28))}</span></button>` : ''}${pzFichas(c).length ? `<button class="btn small" data-go="piezas" data-course-go="${c}">${I.spark}Piezas</button>` : ''}</div></div>`;
     }
-    const sig = pe.sig, lecHoy = pe.hoyHechas > 0, ia = aiReady();
+    const sig = pe.sig, lecHoy = pe.hoyHechas > 0, ia = aiReady(), finL = sig ? null : allLessons(c).filter(l => l.nv === 0).slice(-1)[0];
     // el reto de la semana es de la sesión con ella (el polaco); la conversación, de los minutos de su tarea
     const reto = wk.pareja && wk.pareja.reto ? ' y el reto de la semana' : '', conT = x.bloques.map(b => b.tareas.find(t => t[0] === 'con')).find(Boolean);
     const sub = {
       lec: !sig ? planTexto(c, 'lecFin') : lecHoy && !pe.atraso ? (pe.adelanto >= 2 ? `Hecha. Vas ${pe.adelanto} por delante: mejor repasar, hablar y leer que adelantar` : `Hecha. Si te sobra tiempo, adelanta el día ${sig.dia}: ${sig.titulo}`) : `Día ${sig.dia}: ${sig.titulo} · ${sig.vocab.length ? sig.vocab.length + (sig.vocab.length === 1 ? ' frase' : ' frases') : 'repaso'}`,
       rep: cc.due + cc.fresh ? `${cc.due + cc.fresh} para hoy` : (cc.total ? 'Al día. Si te sobra tiempo, ejercicios variados' : 'Las frases de cada lección pasan aquí'),
-      aud: silent() ? 'Necesita sonido: déjalo para cuando puedas' : 'Las frases del plan: las oyes y las dices, sin mirar. Vale andando o en el coche',
+      aud: silent() ? 'Necesita sonido: déjalo para cuando puedas' : en ? 'Primero, la noche en orden (la del ensayo): las oyes y las dices, sin mirar. Vale en el viaje' : 'Las frases del plan: las oyes y las dices, sin mirar. Vale andando o en el coche',
       esc: 'Vídeos o pódcast de nativos; al volver, apunta el tiempo',
       con: escenaDe(c, wk.escena) ? `${escenaDe(c, wk.escena)}, con Claude y por voz; al final te corrige` : 'Con Claude y por voz; al final te corrige',
       hab: ia || !conT ? `Las frases de estos días${reto}: dilas, grábate y compara` : `Las frases de estos días${reto}. Con tu clave de Claude (Ajustes), ${conT[2]} de estos minutos serán una conversación`,
@@ -1214,10 +1219,11 @@
       if (dd === 0 && (ult.sin || []).indexOf(b.id) >= 0) { h += `<h3 class="xp-bh">${esc(b.titulo)}</h3>${ult.nota && ult.nota[b.id] ? `<p class="hint">${esc(ult.nota[b.id])}</p>` : ''}`; continue; }
       const gotB = minutes(c, b.act), okB = gotB >= b.listo;
       h += `<h3 class="xp-bh${okB ? ' done' : ''}"><span>${esc(b.titulo)} · ${esc(b.que)}</span><span class="num">${okB ? I.check : ''}${gotB}/${b.min} min</span></h3><ol class="tasks">`;
-      for (const [k, name, m, view] of xTareas(b)) {
+      for (const [k, name0, m, view0] of xTareas(b)) {
+        const ensT = en && k === 'rit', name = ensT ? en.titulo : name0, view = ensT ? 'ensayo' : view0;
         const got = minutes(c, k), p = k === 'lec' && lecHoy && !pe.atraso ? 100 : Math.min(100, pct(got, m));
-        const goView = view === 'leccion' && !sig ? 'aprender' : view, param = goView === 'leccion' && sig ? sig.id : goView === 'chat' ? wk.escena : '';
-        h += `<li class="task${p >= 100 ? ' done' : ''}"><button class="task-go" data-go="${goView}" data-param="${esc(param || '')}" data-course-go="${c}"${k === 'lec' ? ' id="main-act"' : ''}><span class="task-main"><strong>${esc(name)}</strong><span class="muted">${esc(sub[k])}</span></span><span class="task-min num">${p >= 100 ? I.check : ''}${got}/${m} min</span></button><div class="bar thin"><i style="width:${p}%"></i></div></li>`;
+        const goView = view === 'leccion' && !sig && !finL ? 'aprender' : view, param = goView === 'leccion' ? (sig || finL).id : goView === 'chat' ? wk.escena : '';
+        h += `<li class="task${p >= 100 ? ' done' : ''}"><button class="task-go" data-go="${goView}" data-param="${esc(param || '')}" data-course-go="${c}"${k === 'lec' ? ' id="main-act"' : ''}><span class="task-main"><strong>${esc(name)}</strong><span class="muted">${esc(ensT ? 'La noche en orden, momento a momento: te digo qué quieres decir y lo dices en voz alta' : sub[k])}</span></span><span class="task-min num">${p >= 100 ? I.check : ''}${got}/${m} min</span></button><div class="bar thin"><i style="width:${p}%"></i></div></li>`;
       }
       if (b.act.indexOf('par') >= 0 && (par.hoy || par.due)) h += `<li class="task par${par.hoy ? ' done' : ''}"><button class="task-go" data-go="pareja" data-course-go="pl"><span class="task-main"><strong>Con ${esc(ella())}</strong><span class="muted">${par.hoy ? 'Hecha hoy' : 'Si podéis: 15 minutos con ella cuentan como hablar'}</span></span><span class="task-min num">${par.hoy ? I.check : ''}${gotP}/15 min</span></button></li>`;
       h += '</ol>';
@@ -1576,6 +1582,8 @@
     for (const k of Object.keys(s.r)) { if (s.items[k] && s.items[k].escalon) continue; if (s.r[k] >= 0) n++; if (s.r[k] === 1) ok++; else if (s.r[k] === 0) mal.push(Number(k)); }
     return { n, ok, mal: mal.sort((a, b) => a - b) };
   }
+  // En Consolidar y en el ensayo, lo que no sale vuelve a los pocos ejercicios; en lo demás, al final.
+  const vuelvePronto = s => !!s && (s.mode === 'consolidar' || s.mode === 'ensayo');
   function plyAnswered(s, ok, pista) {
     const idx = s.q[s.i], first = s.r[idx] == null;
     if (first) s.r[idx] = ok ? 1 : 0;
@@ -1590,13 +1598,13 @@
     const pv = s.pv || (s.pv = {});
     if (pv[idx]) return false;
     pv[idx] = 1;
-    if (s.mode === 'consolidar') s.q.splice(Math.min(s.i + 4, s.q.length), 0, idx); else s.q.push(idx);
+    if (vuelvePronto(s)) s.q.splice(Math.min(s.i + 4, s.q.length), 0, idx); else s.q.push(idx);
     return true;
   }
   // Lo que no sale vuelve: al final de la sesión; en Consolidar, a los pocos ejercicios. Si era una frase de tres
   // palabras o más que no te salía, primero la ordenas con sus palabras y después la vuelves a decir.
   function plyVuelve(s, idx) {
-    if (s.mode !== 'consolidar') { s.q.push(idx); return; }
+    if (!vuelvePronto(s)) { s.q.push(idx); return; }
     const it = s.items[idx];
     if (it && it.t === 'decir' && !it.ctx && K.words(it.x).length >= 3) {
       s.items.push({ t: 'orden', k: '', es: it.es, x: String(it.x).replace(/\s+/g, ' ').trim(), escalon: true, seed: (it.seed || 7) + 3 });
@@ -1738,6 +1746,8 @@
         const hueco = it.ctx ? `<p class="cloze t" ${lg}>${esc(it.ctx).replace('___', '<span class="blank" aria-label="hueco">&nbsp;</span>')}</p>${it.ctxEs ? `<p class="muted cloze-es">«${esc(it.ctxEs)}»</p>` : ''}` : '';
         return `<p class="itype">Palabra que buscaste</p><p class="q">${it.ctx ? `¿Qué palabra falta?${it.es ? ` Significa «${esc(it.es)}».` : ''}` : `${writeMode(c) ? 'Escríbela' : 'Dila'} en ${esc(lower(c))}: «${esc(it.es)}»`}</p>${hueco}` + pista + w;
       }
+      // del ensayo de la cena: el momento de la noche y lo que quieres decir
+      if (it.ensayo) return `<p class="itype">${esc(it.ensayo)}</p>${it.momento ? `<p class="momento">${esc(it.momento)}</p>` : ''}<p class="q">${writeMode(c) ? 'Escríbelo' : 'Dilo'} en ${esc(lower(c))}:</p><p class="show-es big-es">«${esc(it.es)}»</p>` + pista + w;
       return `<p class="itype">Dilo</p><p class="q">${writeMode(c) ? 'Escríbelo' : 'Dilo'} en ${esc(lower(c))}:</p><p class="show-es big-es">«${esc(it.es)}»</p>` + pista + w;
     }
     return '';
@@ -1767,9 +1777,9 @@
     const pzNota = it.tipo === 'piezas' && it.nota ? `<p class="fb-nota">${fmt(it.nota)}</p>` : '';
     const enFrase = it.tipo === 'bus' && it.ff ? `<div class="fb-frase"><p class="fb-ans"><span class="t" lang="${c}">${esc(it.ff)}</span>${sayBtn(c, it.ff, 'Escuchar la frase')}</p>${it.ctxEs ? `<p class="fb-es">«${esc(it.ctxEs)}»</p>` : ''}${glosasHtml(c, it.ff)}</div>` : '';
     const line = (txt, isT) => (isT ? frase(txt) + (enFrase && txt === it.x ? enFrase : '') : `<p class="fb-ans"><span>${esc(txt)}</span></p>` + (au && K.normSentence(au) !== K.normSentence(txt) ? frase(au) : ''));
-    const otraVez = inPlayer ? `<p class="small muted">${ui.ply && ui.ply.mode === 'consolidar' ? 'Te lo vuelvo a poner enseguida.' : 'Te lo vuelvo a poner al final.'}</p>` : '';
+    const otraVez = inPlayer ? `<p class="small muted">${vuelvePronto(ui.ply) ? 'Te lo vuelvo a poner enseguida.' : 'Te lo vuelvo a poner al final.'}</p>` : '';
     // bien, pero con pista: no cuenta como sabido; vuelve sin pista (una vez) y queda en Tus errores
-    const conPista = st.res === 'ok' && st.pista ? `<p class="small pista-nota">Con pista no cuenta como sabido: ${inPlayer && st.vuelvePista ? (ui.ply && ui.ply.mode === 'consolidar' ? 'te lo vuelvo a poner enseguida, sin pista.' : 'te lo vuelvo a poner al final, sin pista.') : 'queda en Tus errores hasta que te salga sin ella.'}</p>` : '';
+    const conPista = st.res === 'ok' && st.pista ? `<p class="small pista-nota">Con pista no cuenta como sabido: ${inPlayer && st.vuelvePista ? (vuelvePronto(ui.ply) ? 'te lo vuelvo a poner enseguida, sin pista.' : 'te lo vuelvo a poner al final, sin pista.') : 'queda en Tus errores hasta que te salga sin ella.'}</p>` : '';
     // «Dilo» sin decidir aún: el micro no lo ha pillado bien (dudoso) o has mirado la respuesta (auto); decides tú
     if (it.t === 'decir' && !st.res && st.dudoso) return `<p class="fb-msg midmsg">No te he entendido del todo. ¿Lo has dicho bien?</p>` + correccionHtml(c, st.heard, it.x, 'voz') + line(it.x, true);
     if (it.t === 'decir' && !st.res && st.auto) return `<p class="fb-msg">Así se dice. ¿Te ha salido?</p>` + line(it.x, true);
@@ -1795,7 +1805,7 @@
     if (st.res) {
       fb = feedbackHtml(c, it, st, s.i, true);
       // en Hablar a tu ritmo, decirla otra vez, ya oída, hasta que salga
-      const rp = st.rp, rep = (s.mode === 'hablar' || s.mode === 'contesta' || s.mode === 'consolidar') && it.t === 'decir' && micOk(c) && !writeMode(c);
+      const rp = st.rp, rep = (s.mode === 'hablar' || s.mode === 'contesta' || s.mode === 'consolidar' || s.mode === 'ensayo') && it.t === 'decir' && micOk(c) && !writeMode(c);
       if (rp && rp.listening) fb += oyendoHtml(rp);
       if (rp && rp.err) fb += `<p class="fb-msg err">${esc(rp.err)}</p>`;
       else if (rp && rp.heard != null) { const v = verdict(rp.score); fb += `<p class="small heard rp">Al repetirla: «<span class="t">${esc(rp.heard)}</span>» · <span class="${v[0]}">${esc(v[1])}</span></p>`; }
@@ -2068,6 +2078,7 @@
     if ((m = /^ex:(.+)#(\d+)$/.exec(k))) { const l = lessonById(c, m[1]), e = l && (l.ejercicios || [])[+m[2]]; if (!e) return false; const it = lessonItem(l, e, +m[2], c); it.seed += Math.floor(R() * 50); return it; }
     // una pregunta de comprensión fuera de su lectura lleva la lectura (lect), para enseñar el texto con ella
     if ((m = /^rq:(.+)#(\d+)$/.exec(k))) { const r = readingById(c, m[1]), q = r && (r.preguntas || [])[+m[2]]; return q ? { t: 'mc', k, q: q.q, ops: q.ops, ok: q.ok, lect: r.id, seed: Math.floor(R() * 9000) + 1 } : false; }
+    if ((m = /^ens:(.+)$/.exec(k))) { const f = ensayoFrases(c).find(x => K.normSentence(x.x) === m[1]); return !f ? false : canWrite(c) ? { t: 'decir', k, es: f.es, x: f.x } : null; }
     if ((m = /^card:(.+):(\w+)$/.exec(k))) {
       const d = bank.cards.find(x => x.id === m[1]); if (!d) return false;
       // Si ya no se puede construir (p. ej. era un ejercicio mal hecho que se ha retirado), se olvida; si solo falta la voz, espera.
@@ -2173,6 +2184,45 @@
     const largo = it => K.words(it.x).length * 1000 + it.x.length;
     return out.sort((a, b) => largo(a) - largo(b));
   }
+  // ---------- Ensayo de la cena ----------
+  // La noche en orden (CONTENT.<c>.express.ensayo): lo que dices tú en cada momento. Te digo el momento y lo que quieres
+  // decir en español, y lo dices (o lo escribes); lo que no sale vuelve a las pocas frases, como en Consolidar (una frase
+  // larga, antes ordenándola). Si la frase es una de tus tarjetas, va con su clave: lo que digas aquí cuenta en Lo que
+  // sabes y en Tus errores. Si no, con «ens:<la frase>».
+  const ensayoDe = c => { const x = XP(c), e = x && x.ensayo; return e && (e.momentos || []).length ? e : null; };
+  function ensayoFrases(c) {
+    const e = ensayoDe(c), out = [];
+    for (const m of (e && e.momentos) || []) for (const f of m.frases || []) out.push({ x: f[0], es: f[1], que: m.que, cuando: f[2] || '' });
+    return out;
+  }
+  // Los últimos días del plan (los `dias` del ensayo, contando el último) o con sus lecciones ya hechas, hasta el último
+  // día: el ensayo va primero en Hoy, y Audio para hablar empieza por sus frases.
+  function ensayoAhora(c) {
+    const e = ensayoDe(c);
+    if (!e || !planOn(c) || !canWrite(c)) return false;
+    const dd = K.dayNum(XP(c).hasta) - today();
+    if (dd < 0) return false;
+    if (dd < (e.dias || 4)) return true;
+    const pe = planEstado(c);
+    return pe.done >= pe.total;
+  }
+  function buildEnsayo(c) {
+    if (!canWrite(c)) return [];
+    const R = rng(Date.now() % 2147483647), bank = practiceBank(c), porTexto = new Map();
+    bank.cards.forEach(d => { if (d.plain && !d.rec) porTexto.set(K.normSentence(d.plain), d); });
+    return ensayoFrases(c).map(f => {
+      const k = K.normSentence(f.x), d = porTexto.get(k), it = d ? makeItem(c, 'decir', d, bank, R) : null;
+      return Object.assign(it || { t: 'decir', k: 'ens:' + k, x: f.x }, { es: f.es, ensayo: f.que, momento: f.cuando, seed: Math.floor(R() * 9000) + 1 });
+    });
+  }
+  // Al acabar: cuántas a la primera y, como chuleta, lo que aún no sale (con cómo suena y palabra a palabra).
+  function ensayoResumen(s, sc, mins) {
+    const c = s.c, mal = s.items.filter((it, i) => s.r[i] === 0 && !it.escalon);
+    let h = `<section class="paso resumen" data-key="ses-fin-${esc(s.key)}-${s.t0}"><div class="card center done-card"><span class="done-badge">${I.check}</span><h2>Ensayo terminado</h2><p class="score num">${sc.ok} de ${sc.n}</p><p class="muted">a la primera · ${mins} min de hablar</p></div>`;
+    h += mal.length ? `<h2>Aún no te sale</h2><p class="muted small">Tu chuleta: dilas en voz alta un par de veces más. Vuelven en Consolidar y quedan en Tus errores hasta que te salgan.</p>${costoHtml(c, mal)}` : `<p class="hint center">Te ha salido toda la noche a la primera. Así, en la cena.</p>`;
+    h += '</section>';
+    return h + actbar(`<div class="actbar-btns"><button class="btn" data-act="close" data-to="hablar">Terminar</button><button class="btn primary big" id="main-act" data-act="ses-new" data-kind="ensayo">Otra vez${I.next}</button></div>`);
+  }
   // Piezas: las preguntas de sus fichas (CONTENT.<c>.piezas.fichas). Con el plan, las de lo que ya has visto; primero lo
   // que fallaste. Con una ficha (Practicar esta), todas las suyas.
   const pzFichas = c => (pzDe(c) && pzDe(c).fichas) || [];
@@ -2189,13 +2239,13 @@
     const mal = its.filter(it => f[it.k]), resto = shuf(its.filter(it => !f[it.k]), R);
     return shuf(mal, R).concat(resto).slice(0, fid ? its.length : n);
   }
-  const SES_KEY = { errores: 'E:', hablar: 'H:', piezas: 'Z:', consolidar: 'C:', contesta: 'R:' };
-  const SES_VISTA = { errores: 'errores', hablar: 'ritmo', mezcla: 'ejercicios', piezas: 'piezasej', consolidar: 'consolidar', contesta: 'responder' };
+  const SES_KEY = { errores: 'E:', hablar: 'H:', piezas: 'Z:', consolidar: 'C:', contesta: 'R:', ensayo: 'N:' };
+  const SES_VISTA = { errores: 'errores', hablar: 'ritmo', mezcla: 'ejercicios', piezas: 'piezasej', consolidar: 'consolidar', contesta: 'responder', ensayo: 'ensayo' };
   function sessionFor(kind, c, fresh, fid) {
     const key = (SES_KEY[kind] || 'M:') + c;
     if (fresh || !PLY[key]) {
       const prev = PLY[key];
-      const items = kind === 'errores' ? buildErrores(c) : kind === 'hablar' ? buildHablar(c, 12) : kind === 'piezas' ? buildPiezas(c, 10, fid) : kind === 'consolidar' ? buildConsolidar(c, 10, fid) : kind === 'contesta' ? buildContesta(c, 6) : buildMix(c, 15);
+      const items = kind === 'errores' ? buildErrores(c) : kind === 'hablar' ? buildHablar(c, 12) : kind === 'piezas' ? buildPiezas(c, 10, fid) : kind === 'consolidar' ? buildConsolidar(c, 10, fid) : kind === 'contesta' ? buildContesta(c, 6) : kind === 'ensayo' ? buildEnsayo(c) : buildMix(c, 15);
       PLY[key] = items.length ? plyNew(key, c, items, { mode: kind }) : null;
       if (!PLY[key]) delete PLY[key];
       else if (kind === 'consolidar') { const s = PLY[key]; s.foco = fid || ''; s.ronda = prev && prev.ronda && prev.dia === todayStr() ? prev.ronda + 1 : 1; s.dia = todayStr(); }
@@ -2368,22 +2418,23 @@
     h += `<p class="hint center">${acc.n ? `Últimos 7 días: <strong>${pct(acc.ok, acc.n)} %</strong> de aciertos en ${acc.n} ejercicios.` : 'Tus aciertos de la semana aparecerán aquí y en Progreso.'}</p>`;
     return h;
   }
-  const SES_HUB = { hablar: 'hablar', piezas: 'piezas', consolidar: 'practicar', contesta: 'hablar' };
+  const SES_HUB = { hablar: 'hablar', piezas: 'piezas', consolidar: 'practicar', contesta: 'hablar', ensayo: 'hablar' };
   function vSesion(kind) {
-    const c = ui.course, s = sessionFor(kind, c, false), title = kind === 'errores' ? 'Tus errores' : kind === 'hablar' ? 'Hablar a tu ritmo' : kind === 'piezas' ? 'Piezas' : kind === 'consolidar' ? 'Consolidar' + (s && s.ronda > 1 ? ' · ronda ' + s.ronda : '') : kind === 'contesta' ? ((XP(c) || {}).responder || {}).titulo || 'Responder' : 'Ejercicios variados';
+    const c = ui.course, s = sessionFor(kind, c, false), title = kind === 'errores' ? 'Tus errores' : kind === 'hablar' ? 'Hablar a tu ritmo' : kind === 'piezas' ? 'Piezas' : kind === 'consolidar' ? 'Consolidar' + (s && s.ronda > 1 ? ' · ronda ' + s.ronda : '') : kind === 'contesta' ? ((XP(c) || {}).responder || {}).titulo || 'Responder' : kind === 'ensayo' ? (ensayoDe(c) || {}).titulo || 'Ensayo' : 'Ejercicios variados';
     const hub = SES_HUB[kind] || 'practicar';
-    if (!s) return backBtn(hub, kind === 'hablar' || kind === 'contesta' ? 'Hablar' : kind === 'piezas' ? 'Piezas' : 'Practicar') + `<h1 class="page">${title}</h1><div class="card center empty"><p class="big">${kind === 'errores' ? 'No tienes errores pendientes.' : kind === 'hablar' && !canWrite(c) ? `En ${esc(lower(c))} no hay frases que decir.` : 'Aún no hay nada que practicar.'}</p><p class="muted">${kind === 'errores' ? 'Lo que falles en los ejercicios aparecerá aquí.' : 'Termina tu primera lección y vuelve.'}</p><button class="btn primary" data-go="${kind === 'errores' ? 'practicar' : 'leccion'}">${kind === 'errores' ? 'Volver a Practicar' : 'Ir a la lección'}</button></div>`;
+    if (!s) return backBtn(hub, kind === 'hablar' || kind === 'contesta' || kind === 'ensayo' ? 'Hablar' : kind === 'piezas' ? 'Piezas' : 'Practicar') + `<h1 class="page">${title}</h1><div class="card center empty"><p class="big">${kind === 'errores' ? 'No tienes errores pendientes.' : kind === 'hablar' && !canWrite(c) ? `En ${esc(lower(c))} no hay frases que decir.` : 'Aún no hay nada que practicar.'}</p><p class="muted">${kind === 'errores' ? 'Lo que falles en los ejercicios aparecerá aquí.' : 'Termina tu primera lección y vuelve.'}</p><button class="btn primary" data-go="${kind === 'errores' ? 'practicar' : 'leccion'}">${kind === 'errores' ? 'Volver a Practicar' : 'Ir a la lección'}</button></div>`;
     ui.flow = true;
     const head = flowBar(`${title} · ${esc(lower(c))}`, hub);
     if (s.done) return head + sesionResumen(s, kind);
     ui.ply = s;
-    const p = playerParts(s), rp = kind === 'contesta' ? (XP(c) || {}).responder : null;
+    const p = playerParts(s), rp = kind === 'contesta' ? (XP(c) || {}).responder : kind === 'ensayo' ? ensayoDe(c) : null;
     return head + (rp && rp.intro && s.i === 0 && !s.st.res ? `<p class="hint ct-intro">${esc(rp.intro)}</p>` : '') + p.body + p.bar;
   }
   function sesionResumen(s, kind) {
     const sc = plyScore(s), mins = Math.max(1, Math.round((Date.now() - s.t0) / 60000));
     if (kind === 'consolidar') return rondaResumen(s, sc, mins);
     if (kind === 'contesta') return chuletaResumen(s, sc, mins);
+    if (kind === 'ensayo') return ensayoResumen(s, sc, mins);
     const wrong = s.items.filter((it, i) => s.r[i] === 0);
     let h = `<section class="paso resumen" data-key="ses-fin-${esc(s.key)}-${s.t0}"><div class="card center done-card"><span class="done-badge">${I.check}</span><h2>Sesión terminada</h2><p class="score num">${sc.ok} de ${sc.n}</p><p class="muted">bien a la primera · ${mins} min</p></div>`;
     if (wrong.length) h += `<h2>Lo que más te ha costado</h2>${costoHtml(s.c, wrong)}<p class="hint">Lo que fallaste queda en Tus errores hasta que lo aciertes en otra sesión.</p>`;
@@ -2595,7 +2646,9 @@
   function vHablar() {
     const c = ui.course, hear = canHear(c), x = XP(c), rp = x && x.responder, hs = PLY['H:' + c];
     let h = `<h1 class="page">Hablar ${esc(lower(c))}</h1><div class="menu">`;
-    // lo que va a tu ritmo, primero: nada pasa solo
+    // lo que va a tu ritmo, primero: nada pasa solo. Mientras va el plan, el ensayo de la noche, lo primero
+    const en = ensayoDe(c), ns = PLY['N:' + c];
+    if (en && planOn(c) && canWrite(c)) h += `<button class="card menu-item ensayo-item" data-go="ensayo"><strong>${I.mic}${esc(en.titulo)}${ns && !ns.done ? ` <span class="pill num">${Object.keys(ns.fin).length}/${ns.items.length}</span>` : ''}</strong><span class="muted">${esc(en.intro || '')}</span></button>`;
     if (canWrite(c)) h += `<button class="card menu-item" data-act="ses-new" data-kind="consolidar"><strong>Consolidar</strong><span class="muted">Rondas de 10: te digo algo en español y lo dices en ${esc(lower(c))}. Te corrijo palabra a palabra; lo que falla vuelve enseguida.</span></button>`;
     if (canWrite(c)) h += `<button class="card menu-item" data-go="ritmo"><strong>Hablar a tu ritmo${hs && !hs.done ? ` <span class="pill num">${Object.keys(hs.fin).length}/${hs.items.length}</span>` : ''}</strong><span class="muted">Lo que ya has aprendido, de una frase en una y de lo corto a lo largo: ves el español y la dices cuando estés listo${hear ? '; el micro te dice qué ha oído' : ''}. Si no te sale, una pista o «No lo sé»; después, la repites.</span></button>`;
     const rs = PLY['R:' + c];
@@ -2625,11 +2678,14 @@
     const out = [], xp = planOn(c), seen = new Set();
     const push = v => { const t = v[0].replace(/\s*\([^)]*\)/g, '').replace(/…/g, '').trim(), k = K.normSentence(t); if (t && !seen.has(k)) { seen.add(k); out.push({ t, es: v[1] }); } };
     // Con el plan express, solo sus frases: lo de los últimos días primero, y la lección siguiente si aún hay pocas.
+    // En los últimos días del plan, primero el ensayo de la noche, en su orden: para el viaje.
+    if (xp && ensayoAhora(c)) ensayoFrases(c).forEach(f => push([f.x, f.es]));
+    const nEns = out.length;
     const ls = allLessons(c).filter(l => L(c).lec[l.id] && (!xp || l.nv === 0));
     if (xp) ls.sort((a, b) => (L(c).lec[a.id] < L(c).lec[b.id] ? 1 : -1));
     ls.forEach(l => l.vocab.forEach(push));
     if (out.length < 8) { const nl = nextLesson(c) || allLessons(c)[0]; if (nl) nl.vocab.forEach(push); }
-    if (xp) { const recent = out.slice(0, 24), rest = out.slice(24); return K.shuffle(recent, (Date.now() % 9973) + 1).concat(K.shuffle(rest, (Date.now() % 7919) + 1)); }
+    if (xp) { const head = out.slice(0, nEns), recent = out.slice(nEns, nEns + 24), rest = out.slice(nEns + 24); return head.concat(K.shuffle(recent, (Date.now() % 9973) + 1), K.shuffle(rest, (Date.now() % 7919) + 1)); }
     return K.shuffle(out, (Date.now() % 9973) + 1);
   }
   function vDrill() {
@@ -3578,7 +3634,7 @@
     if (act) onAct(act, el);
   });
   // Cambiar de idioma desde una lección, una lectura o una sesión lleva a la portada de esa sección
-  const HUB_OF = { leccion: 'aprender', lectura: 'aprender', repasar: 'practicar', ejercicios: 'practicar', errores: 'practicar', piezas: 'practicar', piezasej: 'practicar', consolidar: 'practicar', sabes: 'practicar', pareja: 'hablar', ritmo: 'hablar', responder: 'hablar' };
+  const HUB_OF = { leccion: 'aprender', lectura: 'aprender', repasar: 'practicar', ejercicios: 'practicar', errores: 'practicar', piezas: 'practicar', piezasej: 'practicar', consolidar: 'practicar', sabes: 'practicar', pareja: 'hablar', ritmo: 'hablar', responder: 'hablar', ensayo: 'hablar' };
   function switchCourse(c) {
     const was = ui.course;
     setCourse(c); ui.sheet = null;
@@ -3694,7 +3750,7 @@
         const kind = SES_VISTA[el.dataset.kind] ? el.dataset.kind : 'mezcla', s = sessionFor(kind, c, true, el.dataset.ficha || '');
         const view = SES_VISTA[kind];
         if (ui.view === view) { render({ top: true }); autoPlay(s); }
-        else go(view, null, { replace: ui.view === 'repasar' || ui.view === 'ejercicios' || ui.view === 'errores' || ui.view === 'ritmo' || ui.view === 'piezasej' || ui.view === 'consolidar' || ui.view === 'responder' });
+        else go(view, null, { replace: ui.view === 'repasar' || ui.view === 'ejercicios' || ui.view === 'errores' || ui.view === 'ritmo' || ui.view === 'piezasej' || ui.view === 'consolidar' || ui.view === 'responder' || ui.view === 'ensayo' });
         break;
       }
       case 'ex-pista': { const e = exRef(el.dataset.k); if (e) darPista(e); break; }
@@ -3861,7 +3917,7 @@
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloaded) return; reloaded = true; location.reload(); });
   }
   // Pruebas (tools/auditar.py): con ?prueba en la dirección, expone los generadores de ejercicios.
-  if (/[?&]prueba\b/.test(location.search)) window.GlossaPrueba = { practiceBank, makeItem, mkHueco, mkOrden, lessonItem, allLessons, allReadings, rng, dictHead, canWrite, payloadAprendizaje, planEstado, planInfo, sabesGrupos, plyActual: () => (ui.ply && !ui.ply.done ? curItem(ui.ply) : null) };
+  if (/[?&]prueba\b/.test(location.search)) window.GlossaPrueba = { practiceBank, makeItem, mkHueco, mkOrden, lessonItem, allLessons, allReadings, rng, dictHead, canWrite, payloadAprendizaje, planEstado, planInfo, sabesGrupos, buildEnsayo, plyActual: () => (ui.ply && !ui.ply.done ? curItem(ui.ply) : null) };
   async function boot() {
     VO.TTS.load();
     VO.TTS.onvoices = () => { if (ui.view === 'ajustes') render(); };

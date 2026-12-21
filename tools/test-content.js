@@ -184,6 +184,34 @@ function checkPropio(f, x) {
   }
   if (x.nivelIA !== undefined && (!str(x.nivelIA) || x.nivelIA.indexOf('{dia}') < 0)) bad(f, 'nivelIA: lo que se le dice a Claude, con {dia}');
   if (x.responder !== undefined) checkResponder(f, x);
+  if (x.ensayo !== undefined) checkEnsayo(f, x);
+}
+// El ensayo de la noche (Hablar › Ensayo de la cena): momentos en orden, cada uno con sus frases [en el idioma, en
+// español, cuándo]. Son frases que ya ha visto: del plan o del curso, tal cual; y sin repetir ninguna.
+function checkEnsayo(f, x) {
+  const e = x.ensayo, at = `${f} ensayo`, cid = (/courses\/([a-z]+)-express\.js$/.exec(f) || [])[1];
+  if (!e || !str(e.titulo) || !Array.isArray(e.momentos) || !e.momentos.length) { bad(at, 'falta titulo o momentos'); return; }
+  if (e.intro !== undefined && !str(e.intro)) bad(at, 'intro: una frase');
+  if (e.hoy !== undefined && !str(e.hoy)) bad(at, 'hoy: lo que dice Hoy en los últimos días');
+  if (e.dias !== undefined && !(Number.isInteger(e.dias) && e.dias >= 1 && e.dias <= x.dias)) bad(at, `dias: cuántos días antes del último sale primero en Hoy (1-${x.dias})`, JSON.stringify(e.dias));
+  const conocidas = new Set(C.frasesDelPlan(Object.assign({}, x, { ensayo: null })).map(C.normSentence));
+  for (const s of (window.CONTENT[cid] || {}).semanas || []) for (const l of s.lecciones || []) {
+    (l.vocab || []).forEach(v => conocidas.add(C.normSentence(v[0])));
+    (l.bloques || []).forEach(b => { if (b.t === 'ej') (b.items || []).forEach(it => conocidas.add(C.normSentence(it[0]))); });
+    (l.ejercicios || []).forEach(ej => { if (ej.x) conocidas.add(C.normSentence(ej.x)); });
+  }
+  const vistas = new Set();
+  e.momentos.forEach((m, i) => {
+    const w = `${at} momento ${i + 1}`;
+    if (!m || !str(m.que) || !Array.isArray(m.frases) || !m.frases.length) { bad(w, 'falta que o frases'); return; }
+    m.frases.forEach((fr, j) => {
+      if (!Array.isArray(fr) || fr.length !== 3 || fr.some(v => !str(v))) { bad(`${w} #${j + 1}`, 'frase: [en el idioma, en español, cuándo]', JSON.stringify(fr)); return; }
+      const k = C.normSentence(fr[0]);
+      if (vistas.has(k)) bad(`${w} #${j + 1}`, 'repetida:', fr[0]); vistas.add(k);
+      if (!conocidas.has(k)) bad(`${w} #${j + 1}`, 'no está en el plan ni en el curso (tiene que ser una frase que ya ha visto):', fr[0]);
+      if (/[\/…+=]|\.\.\.|[()]/.test(fr[0])) bad(`${w} #${j + 1}`, 'tiene que poder decirse tal cual (sin «/», «…», «+» ni paréntesis):', fr[0]);
+    });
+  });
 }
 // Responder a la familia (vResponder en js/app.js): lo que te dicen, quién y desde qué día del plan, y respuestas que
 // valen, [en el idioma, en español]; sin repetir lo que te dicen.
@@ -296,6 +324,8 @@ for (const co of ACTIVE) {
   }
   // Responder a la familia: lo que te dicen y las respuestas
   for (const p of (x && x.responder && x.responder.preguntas) || []) { deben.push([p.q[0], 'responder']); (p.r || []).forEach(r => deben.push([r[0], 'responder (respuesta)'])); }
+  // El ensayo de la noche
+  for (const m of (x && x.ensayo && x.ensayo.momentos) || []) (m.frases || []).forEach(fr => deben.push([fr[0], 'ensayo']));
   let nf = 0;
   const faltan = new Map();
   for (const [t, at] of deben) {
