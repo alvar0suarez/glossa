@@ -18,7 +18,7 @@ window.CONTENT.pl.express = {
     despues: 'Pasada la Nochebuena: repasa lo que usaste y, cuando quieras, vuelve al curso.',
     intro: ['Tu plan hasta Nochebuena.', '20 días, una hora y cuarto al día en tres ratos, solo polaco. Por la mañana, una lección de 15 minutos con 5 a 10 frases que vas a decir u oír de verdad, con cómo suenan escritas a la española (la sílaba en MAYÚSCULAS es la fuerte), y 10 de tarjetas. Durante el día, 20 minutos de escuchar. Por la noche, 30 de hablar.',
       'Mientras dure, Hoy solo te pone polaco; latín, griego e italiano siguen donde los dejaste. Se apaga en Ajustes.'],
-    terminado: '¡Plan terminado! Sigue con las tarjetas y el audio para que no se te olvide, y repasa la chuleta del día 20 antes de la cena.',
+    terminado: '¡Plan terminado! Sigue con las tarjetas y el audio para que no se te olvide.',
     atraso: 'Haz dos al día (son de 15 minutos) hasta ponerte al día; si vas justo, las de repaso (días 7 y 14) se pueden saltar.',
     lecFin: 'Plan terminado: repasa la chuleta del día 20',
     solo: 'Hasta Nochebuena, solo polaco',
@@ -100,6 +100,56 @@ window.CONTENT.pl.express = {
       { dia: 17, de: 'su padre', q: ['Podoba ci się w Polsce?', '¿Te gusta Polonia?'], r: [['Bardzo mi się tu podoba. Pierwszy raz spędzam święta w Polsce.', 'Me gusta mucho estar aquí. Es la primera vez que paso la Navidad en Polonia.'], ['Bardzo mi się tu podoba.', 'Me gusta mucho estar aquí.']] },
       { dia: 19, de: 'su madre', q: ['To dla ciebie.', 'Esto es para ti.'], r: [['Dziękuję za prezent! Czy mogę otworzyć?', '¡Gracias por el regalo! ¿Puedo abrirlo?'], ['Bardzo mi się podoba!', '¡Me gusta mucho!']] },
       { dia: 20, de: 'su padre', q: ['Do widzenia!', '¡Adiós!'], r: [['Dziękuję za gościnę, było wspaniale. Do zobaczenia!', 'Gracias por la hospitalidad, ha sido estupendo. ¡Nos vemos!'], ['Dziękuję za wszystko. Zapraszam do Madrytu!', 'Gracias por todo. ¡Os invito a Madrid!']] }
+    ]
+  },
+  // Ensayo de la cena (Hablar › Ensayo de la cena; en los últimos días, lo primero de Hoy): la noche en orden, lo que
+  // dices tú en cada momento. `momentos`: {que, frases: [[polaco, español, cuándo], …]}. Te digo el momento y lo que
+  // quieres decir en español, y lo dices en polaco; lo que no sale vuelve a las pocas frases. Son frases del plan o del
+  // curso (con su misma tarjeta, si la tienen), y salen palabra a palabra (courses/pl-palabras.js). En los últimos días
+  // (`dias`: los que faltan para el último, contando este), Hoy lo pone primero y Audio para hablar empieza por ellas,
+  // en este orden: para el viaje.
+  ensayo: {
+    titulo: 'Ensayo de la cena',
+    intro: 'La noche en orden: llegar, el opłatek, la mesa, el brindis, los regalos y despedirte. Te digo el momento y lo que quieres decir; dilo en polaco, sin prisa. Lo que no sale vuelve a las pocas frases.',
+    hoy: 'Estos días, lo que más te ayuda es decirlo en voz alta: el ensayo de la cena, la noche en orden (unos 10 minutos), y responder a la familia.',
+    dias: 4,
+    momentos: [
+      { que: 'Al llegar', frases: [
+        ['Dobry wieczór! Dziękuję za zaproszenie.', '¡Buenas noches! Gracias por la invitación.', 'En la puerta'],
+        ['Miło mi Panią poznać.', 'Encantado de conocerla.', 'A su madre'],
+        ['Proszę, to dla Pani.', 'Tome, es para usted.', 'Con las flores, a su madre'],
+        ['Przyniosłem butelkę wina.', 'He traído una botella de vino.', 'Con el vino, a su padre'],
+        ['Jak tu pięknie!', '¡Qué bonito está todo!', 'Al entrar en la casa'],
+        ['Dobrze, dziękuję. Jestem trochę zmęczony.', 'Bien, gracias. Estoy un poco cansado.', 'Cuando te preguntan qué tal el viaje']] },
+      { que: 'Presentarte', frases: [
+        ['Jestem z Hiszpanii.', 'Soy de España.', 'Cuando te preguntan de dónde eres'],
+        ['Uczę się polskiego.', 'Estoy aprendiendo polaco.', 'Para que te hablen despacio'],
+        ['Bardzo mi się tu podoba.', 'Me gusta mucho estar aquí.', 'Cuando te preguntan si te gusta Polonia']] },
+      { que: 'El opłatek', frases: [
+        ['Wesołych Świąt! Życzę Pani zdrowia i szczęścia.', '¡Feliz Navidad! Le deseo salud y felicidad.', 'A su madre (a su padre, «Panu»)'],
+        ['Zdrowia, szczęścia, pomyślności!', '¡Salud, felicidad y prosperidad!', 'A los demás'],
+        ['Wzajemnie! Wszystkiego najlepszego!', '¡Igualmente! ¡Todo lo mejor!', 'Cuando te desean algo'],
+        ['Żebyśmy za rok znowu byli razem!', '¡Que el año que viene volvamos a estar juntos!', 'A ella, o a todos']] },
+      { que: 'En la mesa', frases: [
+        ['Smacznego!', '¡Que aproveche!', 'Antes de empezar a cenar'],
+        ['Dziękuję, wzajemnie!', '¡Gracias, igualmente!', 'Cuando te dicen «Smacznego!»'],
+        ['Kto to przygotował?', '¿Quién lo ha preparado?', 'Con el primer plato'],
+        ['Bardzo mi smakuje. Przepyszne!', 'Me gusta mucho. ¡Riquísimo!', 'Cuando te preguntan si te gusta'],
+        ['Podaj mi, proszę, sól.', 'Pásame la sal, por favor.', 'A ella, o a sus hermanos'],
+        ['Tak, poproszę. Tylko troszeczkę.', 'Sí, por favor. Solo un poquito.', 'Cuando te ofrecen más'],
+        ['Dziękuję, już nie mogę.', 'Gracias, ya no puedo más.', 'Cuando insisten y ya no puedes'],
+        ['Wszystko było pyszne!', '¡Estaba todo buenísimo!', 'Al acabar, a su madre'],
+        ['Na zdrowie! Zdrowie gospodarzy!', '¡Salud! ¡Por los anfitriones!', 'Si se brinda']] },
+      { que: 'Si te pierdes', frases: [
+        ['Przepraszam, nie rozumiem. Wolniej, proszę.', 'Perdón, no entiendo. Más despacio, por favor.', 'Cuando no entiendes lo que te dicen'],
+        ['Może Pani powtórzyć?', '¿Puede repetirlo?', 'A su madre (a su padre, «Pan»)']] },
+      { que: 'Los regalos', frases: [
+        ['To tylko drobiazg.', 'Es solo un detalle.', 'Al dar los tuyos'],
+        ['Dziękuję za prezent! Bardzo mi się podoba!', '¡Gracias por el regalo! ¡Me gusta mucho!', 'Al abrir el tuyo, delante de todos']] },
+      { que: 'Al final', frases: [
+        ['Czy mogę pomóc?', '¿Puedo ayudar?', 'Al recoger la mesa'],
+        ['Dziękuję za wszystko.', 'Gracias por todo.', 'Al final de la noche'],
+        ['Dobranoc.', 'Buenas noches.', 'Al irte a dormir']] }
     ]
   },
   semanas: [

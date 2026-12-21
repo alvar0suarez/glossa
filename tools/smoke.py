@@ -709,7 +709,7 @@ async def main():
             await xclick('#main-act[data-act="ex-next"]', 300)
             # la siguiente: «No lo sé»; la otra, por escrito
             hecho_ns = hecho_esc = volver = False
-            for _ in range(30):
+            for _ in range(60):   # una ronda son 6 preguntas, con lo que vuelve: según cuáles salgan, más de 30 pasos
                 if await xp.locator('.resumen').count(): break
                 if await xp.locator('[data-act="ct-elige"]').count(): await xclick('[data-act="ct-elige"][data-j="0"]', 200); continue
                 if await xp.locator('.player .opt').count(): await xclick('.player .opt >> nth=0', 200)
@@ -910,6 +910,43 @@ async def main():
             await xp.screenshot(path=f'{SHOTS}/67_plan_hoy_fold.png')
             await xp.goto(URL + '?prueba#leccion/plx-2/vocab'); await xp.wait_for_timeout(400); await xp.screenshot(path=f'{SHOTS}/68_plan_vocab_fold.png')
             await xp.set_viewport_size({'width': 412, 'height': 915})
+            # ---------- Los últimos días (el 21, con las lecciones del plan hechas): el ensayo de la cena, lo primero ----------
+            await xc.clock.set_system_time(datetime.datetime(2026, 12, 21, 10, 0, 0))
+            await xp.evaluate("async () => { const l = Store.doc('pl').lec; for (let d = 1; d <= 20; d++) l['plx-' + d] = '2026-12-20'; Store.mark('pl'); await Store.flush(); }")
+            await xp.goto(URL + '?prueba#hoy'); await xp.wait_for_timeout(300); await xp.reload(); await xp.wait_for_timeout(800)
+            eh = re.sub(r'\s*\|\s*', ' ', await xtext('.ensayo-hoy')) if await xp.locator('.ensayo-hoy').count() else ''
+            tk = [await t.get_attribute('data-go') for t in await xp.locator('.task-go').all()]
+            check('Ensayo de la cena' in eh and 'Responder a la familia' in eh and 'ya no te hacen falta' in eh, 'Hoy, los últimos días: primero el ensayo de la cena y responder (%s)' % eh[:160])
+            check('ensayo' in tk and 'ritmo' not in tk and await xp.locator('.task-go[data-go="leccion"][data-param="plx-20"]').count() == 1,
+                  'Hoy, los últimos días: por la noche, el ensayo; «Lección del día», la chuleta (%s)' % tk)
+            await xp.screenshot(path=f'{SHOTS}/66b_plan_hoy_ultimos_dias_movil.png', full_page=True)
+            await xp.goto(URL + '?prueba#hablar'); await xp.wait_for_timeout(300)
+            check(await xp.locator('.menu .menu-item').first.get_attribute('data-go') == 'ensayo', 'Hablar: el ensayo de la cena, lo primero mientras va el plan')
+            await xclick('[data-go="ensayo"]', 450)
+            it5 = await xp.evaluate("() => GlossaPrueba.plyActual()")
+            e0 = await xp.evaluate("() => CONTENT.pl.express.ensayo.momentos[0]")
+            check(it5 and it5.get('x') == e0['frases'][0][0] and (await xtext('.item .itype')).strip().lower() == e0['que'].lower() and (await xtext('.item .momento')).strip() == e0['frases'][0][2] and e0['frases'][0][1] in await xtext('.item'),
+                  'Ensayo: la noche en orden, con el momento y lo que quieres decir (%s)' % json.dumps(it5, ensure_ascii=False)[:160])
+            await xp.screenshot(path=f'{SHOTS}/63j_ensayo_movil.png')
+            await xp.evaluate(f"window.__stt = {json.dumps(it5['x'])}"); await xclick('#main-act', 500)
+            check('¡Bien dicho!' in await xtext('.actbar'), 'Ensayo: lo dices y te corrige')
+            await xclick('#main-act[data-act="ex-next"]', 250)
+            it6 = await xp.evaluate("() => GlossaPrueba.plyActual()")
+            await xclick('[data-act="ex-skip"]', 250)
+            check('enseguida' in await xtext('.actbar'), 'Ensayo: lo que no sale te lo vuelve a poner enseguida')
+            await xclick('#main-act[data-act="ex-next"]', 250)
+            vuelve = False
+            for n in range(5):
+                itn = await xp.evaluate("() => GlossaPrueba.plyActual()")
+                if not itn: break
+                if itn.get('x') == it6.get('x'): vuelve = True; break
+                await xp.evaluate(f"window.__stt = {json.dumps(itn.get('x'))}"); await xclick('#main-act', 450)
+                if await xp.locator('#main-act[data-act="ex-next"]').count(): await xclick('#main-act[data-act="ex-next"]', 220)
+            hn = [h for h in (await xdoc('pl')).get('hist', []) if h.get('s') == 'ensayo']
+            check(vuelve and len(hn) >= 3 and any(h.get('ns') for h in hn) and ((await xdoc('pl')).get('fallos', {}).get(it6['k']) or {}).get('ns') == 1,
+                  'Ensayo: lo que no sale vuelve a las pocas frases, y todo se apunta (%d intentos)' % len(hn))
+            await xp.goto(URL + '?prueba#drill'); await xp.wait_for_timeout(400)
+            check((await xp.locator('#dt').inner_text()).strip() == e0['frases'][0][0], 'Audio para hablar, los últimos días: empieza por la noche en orden')
             await xp.goto(URL + '?prueba#ajustes'); await xp.wait_for_timeout(300)
             await xp.locator('[data-set="plan.on"]').uncheck(); await xp.wait_for_timeout(200)
             await xp.goto(URL + '?prueba#hoy'); await xp.wait_for_timeout(400)

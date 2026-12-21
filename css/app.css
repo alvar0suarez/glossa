@@ -277,6 +277,8 @@ tr.cur td { background: var(--accent-soft); font-weight: 600; }
 .show-t { font-size: 1.95rem; line-height: 1.2; }
 .show-es { font-size: 1.35rem; font-weight: 600; }
 .big-es { font-size: 1.45rem; margin-bottom: 8px; }
+/* el ensayo de la cena: el momento de la noche, encima de lo que quieres decir */
+.momento { margin: -2px 0 12px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 10px 10px 0; font-weight: 600; }
 .q { font-weight: 600; font-size: 1.04rem; }
 .opts { display: grid; gap: 10px; }
 .opt { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; min-height: 58px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font-size: 1.04rem; line-height: 1.3; }
@@ -435,6 +437,7 @@ p.t.big { font-size: 1.5rem; font-weight: 400; }
 .menu-item { text-align: left; display: grid; gap: 4px; margin: 0; width: 100%; color: var(--ink); }
 .menu-item strong { font-size: 1.08rem; display: inline-flex; align-items: center; gap: 6px; }
 .menu-item strong svg { width: 20px; height: 20px; color: var(--accent); }
+.menu-item.ensayo-item { border: 2px solid var(--accent); }
 .drillcard { min-height: 210px; display: grid; align-content: center; }
 .phase { font-weight: 700; color: var(--accent); min-height: 1.5em; }
 /* Audio para hablar: cómo va y en qué paso de la frase estás */

@@ -811,6 +811,8 @@
     }
     // Responder a la familia: lo que te dicen y lo que puedes contestar
     for (const p of (x && x.responder && x.responder.preguntas) || []) { add(p.q && p.q[0]); (p.r || []).forEach(r => add(r && r[0])); }
+    // El ensayo de la noche: lo que dices tú en cada momento
+    for (const m of (x && x.ensayo && x.ensayo.momentos) || []) (m.frases || []).forEach(f => add(f && f[0]));
     return out;
   }
 

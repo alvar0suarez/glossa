@@ -30,6 +30,8 @@ async c => {
     for (let r = 0; r < 2; r++) { const h = G.mkHueco(c, s, s.key + ':hueco', bank, R); if (h) items.push(Object.assign({ src: 'frase' }, h)); }
   }
   for (const e of bank.exs) items.push(Object.assign({ src: 'lección' }, e));
+  // el ensayo de la noche (Hablar › Ensayo de la cena), si el idioma tiene plan con ensayo
+  for (const e of G.buildEnsayo(c)) items.push(Object.assign({ src: 'ensayo' }, e));
   for (const r of G.allReadings(c)) (r.preguntas || []).forEach((q, i) => items.push({ src: 'lectura', t: 'mc', k: 'rq:' + r.id + '#' + i, q: q.q, ops: q.ops, ok: q.ok }));
 
   // --- cómo suena cada cosa (lo que de verdad llega al altavoz) ---
