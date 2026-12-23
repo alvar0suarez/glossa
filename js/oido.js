@@ -3,6 +3,33 @@
   'use strict';
   const banco = [
     // Palabra, significado, dos alternativas, dos situaciones con preguntas de comprensión.
+    ['rodzice', 'padres', 'abuelos', 'hermanos',
+      ['Kto przyjedzie jutro? Moi rodzice.', '¿Quién viene mañana?', 'Sus padres', 'Sus abuelos', 'Sus vecinos', '¿Quién viene mañana? Mis padres.'],
+      ['Rodzice są już w domu, a my jeszcze w sklepie.', '¿Quién está ya en casa?', 'Los padres', 'Los que hablan', 'Todos', 'Los padres ya están en casa y nosotros todavía en la tienda.']],
+    ['woda', 'agua', 'leche', 'zumo',
+      ['Czy jest jeszcze woda? Tak, na stole.', '¿Qué queda en la mesa?', 'Agua', 'Pan', 'Café', '¿Queda agua? Sí, en la mesa.'],
+      ['To nie jest sok, to woda z cytryną.', '¿Qué bebida es?', 'Agua con limón', 'Zumo de limón', 'Té con limón', 'No es zumo, es agua con limón.']],
+    ['wolniej', 'más despacio', 'más alto', 'más rápido',
+      ['Nie rozumiem. Możesz mówić trochę wolniej?', '¿Qué le pide a la otra persona?', 'Que hable más despacio', 'Que suba la voz', 'Que cambie de idioma', 'No entiendo. ¿Puedes hablar un poco más despacio?'],
+      ['Idźcie wolniej, babcia jest jeszcze daleko.', '¿Qué tienen que cambiar?', 'El ritmo al caminar', 'El destino', 'La hora de salida', 'Andad más despacio, la abuela todavía está lejos.']],
+    ['jutro', 'mañana (el día siguiente)', 'hoy', 'ayer',
+      ['Kiedy wracasz? Jutro po obiedzie.', '¿Cuándo vuelve?', 'Mañana después de comer', 'Hoy antes de comer', 'Esta noche', '¿Cuándo vuelves? Mañana después de comer.'],
+      ['Dzisiaj nie mam czasu. Może jutro?', '¿Para cuándo lo propone?', 'Para mañana', 'Para hoy', 'Para el fin de semana', 'Hoy no tengo tiempo. ¿Quizá mañana?']],
+    ['prezent', 'regalo', 'recuerdo', 'paquete',
+      ['To prezent dla babci. Schowaj go, proszę.', '¿Qué hay que esconder?', 'El regalo de la abuela', 'Las llaves de casa', 'La compra', 'Es un regalo para la abuela. Escóndelo, por favor.'],
+      ['Masz już prezent dla Kasi? Tak, książkę.', '¿Para qué es el libro?', 'Es un regalo para Kasia', 'Es de la biblioteca', 'Es para leer en casa', '¿Ya tienes regalo para Kasia? Sí, un libro.']],
+    ['pociąg', 'tren', 'avión', 'autobús',
+      ['O której mamy pociąg? O ósmej.', '¿Qué sale a las ocho?', 'El tren', 'El autobús', 'El avión', '¿A qué hora tenemos el tren? A las ocho.'],
+      ['Pociąg się spóźni. Poczekamy na dworcu.', '¿Por qué van a esperar?', 'El tren se retrasa', 'Han perdido el tren', 'Se han equivocado de estación', 'El tren se retrasará. Esperaremos en la estación.']],
+    ['naprawdę', 'de verdad', 'a lo mejor', 'por supuesto',
+      ['Przyjeżdżam w sobotę. Naprawdę? Ale fajnie!', '¿Cómo recibe la noticia?', 'Con sorpresa y alegría', 'Con enfado', 'Con indiferencia', 'Llego el sábado. ¿De verdad? ¡Qué bien!'],
+      ['Naprawdę nie chcesz kawy? Nie, dziękuję.', '¿Qué está confirmando?', 'Que de verdad no quiere café', 'Que prefiere café con leche', 'Que quiere otra taza', '¿De verdad no quieres café? No, gracias.']],
+    ['łazienka', 'baño', 'cocina', 'habitación',
+      ['Gdzie jest łazienka? Tam, po prawej.', '¿Qué hay a la derecha?', 'El baño', 'La cocina', 'La salida', '¿Dónde está el baño? Allí, a la derecha.'],
+      ['Łazienka jest zajęta. Zaczekaj chwilę.', '¿Por qué tiene que esperar?', 'El baño está ocupado', 'No encuentran la llave', 'La habitación está cerrada', 'El baño está ocupado. Espera un momento.']],
+    ['smacznego', 'que aproveche', 'muchas gracias', 'felices fiestas',
+      ['Zupa jest gotowa. Smacznego!', '¿Qué le desean al servir la sopa?', 'Que disfrute de la comida', 'Que tenga buen viaje', 'Que se mejore', 'La sopa está lista. ¡Que aproveche!'],
+      ['Smacznego! Dziękuję, nawzajem!', '¿Cuándo encaja este intercambio?', 'Al empezar a comer', 'Al despedirse', 'Al abrir un regalo', '¡Que aproveche! Gracias, ¡igualmente!']],
     ['samochód', 'coche', 'tren', 'autobús',
       ['Gdzie jest samochód? Tata zostawił go przed domem.', '¿Qué dejó papá delante de casa?', 'El coche', 'La bici', 'Las llaves', '¿Dónde está el coche? Papá lo dejó delante de casa.'],
       ['Jedziemy autobusem? Nie, mamy samochód.', '¿Qué tienen para ir?', 'Un coche', 'Un billete de autobús', 'Una bicicleta', '¿Vamos en autobús? No, tenemos coche.']],
@@ -62,19 +89,45 @@
     x.dia = dia;
     return x;
   }
-  function ronda(datos, dia) {
-    // Deja descansar lo que ya salió hoy. Primero lo pendiente, luego tres palabras como máximo.
-    const pendientes = banco.map(w => {
+  // Un solo catálogo por ronda. Nunca se genera polaco recombinando trozos de frases.
+  const tiposDe = w => w.escenas.length ? tipos : ['oido', 'voz'];
+  function mezclar(datos, dia, curso) {
+    const lista = curso.concat(banco.filter(w => !curso.some(c => c.pl === w.pl)));
+    const pendientes = lista.map(w => {
       const d = datos[w.pl] || {};
-      const tareas = tipos.filter(t => !d[t] || d[t].vence <= dia);
+      const tareas = tiposDe(w).filter(t => !d[t] || d[t].vence <= dia);
       const previas = tareas.filter(t => d[t]);
-      const prioridad = previas.length ? Math.min(...previas.map(t => d[t].vence)) : tareas.length < tipos.length ? dia : Infinity;
       const ayuda = previas.some(t => d[t].estado !== 'bien');
+      const vence = previas.length ? Math.min(...previas.map(t => d[t].vence)) : Infinity;
       const primero = !d.contexto || d.contexto.dia === dia ? '' :
         (d.contexto.dias % 2 === 0 && !ayuda && d.voz ? 'voz' : 'contexto');
-      return { w, tareas, prioridad, ayuda, primero, variante: (d.contexto?.intentos || 0) % w.escenas.length };
-    }).filter(b => b.tareas.length).sort((a, b) => a.prioridad - b.prioridad || Number(b.ayuda) - Number(a.ayuda));
-    const grupo = pendientes.slice(0, 3);
+      const variante = (d.contexto?.intentos || 0) % (w.escenas.length || 1);
+      return { w, tareas, ayuda, vence, primero, variante };
+    }).filter(b => b.tareas.length).sort((a, b) => a.vence - b.vence || Number(b.ayuda) - Number(a.ayuda) ||
+      (b.w.peso || 0) - (a.w.peso || 0));
+    // Reservar hueco para temas del curso aunque coincidan muchos repasos del banco inicial.
+    const grupo = [], temas = new Set();
+    function tomar(condicion) {
+      const x = pendientes.find(b => !grupo.includes(b) && condicion(b));
+      if (x && grupo.length < 3) { grupo.push(x); temas.add(x.w.tema || 'inicial'); }
+    }
+    const distinta = x => !temas.has(x.w.tema || 'inicial');
+    const escena = x => x.w.escenas.length > 0;
+    tomar(x => x.vence <= dia);
+    // Si lo difícil no tiene diálogo, darle igualmente un hueco de oído y voz.
+    tomar(x => x.w.peso >= 8 && distinta(x) && x.vence === Infinity);
+    tomar(x => x.w.tema && distinta(x) && escena(x) && x.vence === Infinity);
+    if (grupo.length < 2) tomar(x => x.w.peso >= 6 && distinta(x));
+    tomar(x => x.w.tema && distinta(x) && escena(x));
+    for (const filtro of [x => x.w.tema && distinta(x), x => x.w.tema && escena(x), x => x.w.tema, distinta, () => true]) {
+      for (let n = 0; n < 3 && grupo.length < 3; n++) tomar(filtro);
+    }
+    return grupo;
+  }
+  function ronda(datos, dia, curso = []) {
+    const grupo = mezclar(datos, dia, curso);
+    // Guardar únicamente las tres fichas elegidas. Una sincronización o lección nueva no cambia las opciones al volver.
+    const fichas = grupo.map(b => b.w);
     const q = [];
     // Al volver, primero una escena distinta sin pistas. Alternar con recuperación oral en repasos posteriores.
     for (const t of ['primero', ...tipos]) {
@@ -84,7 +137,7 @@
         q.push({ pl: b.w.pl, tipo, v: b.variante });
       }
     }
-    return { dia, q, i: 0, resultados: [], palabras: grupo.map(x => x.w.pl) };
+    return { dia, q, fichas, i: 0, resultados: [], palabras: grupo.map(x => x.w.pl) };
   }
   function terminarPaso(datos, s, ok, ayuda) {
     const it = s.q[s.i];
@@ -93,14 +146,16 @@
     const x = anotar(datos, it.pl, tipo, s.dia, ok, !!(ayuda || it.reintento));
     s.resultados.push({ pl: it.pl, tipo, estado: x.estado, dias: x.dias });
     if ((!ok || ayuda || it.leer) && !it.reintento) {
-      const otra = { pl: it.pl, tipo: it.tipo, v: 1 - it.v, reintento: true };
+      const ficha = s.fichas?.find(w => w.pl === it.pl) || porPalabra.get(it.pl);
+      const v = it.tipo === 'contexto' ? (it.v + 1) % ficha.escenas.length : it.v;
+      const otra = { pl: it.pl, tipo: it.tipo, v, reintento: true };
       let pos = Math.min(s.i + 3, s.q.length);
       while (pos < s.q.length && (s.q[pos - 1].pl === it.pl || s.q[pos].pl === it.pl)) pos++;
       s.q.splice(pos, 0, otra);
     }
     return x;
   }
-  const api = { banco, porPalabra, tipos, etiquetas, ronda, anotar, terminarPaso };
+  const api = { banco, porPalabra, tipos, tiposDe, etiquetas, ronda, anotar, terminarPaso };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OidoPl = api;
 })(typeof window !== 'undefined' ? window : globalThis);

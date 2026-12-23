@@ -16,7 +16,9 @@ Todo vive en una sola app con un único estado: lecciones, tarjetas con repetici
 
 ## Consolidar de oído en polaco
 
-Desde **Hoy** o **Practicar → Consolidar de oído** puedes trabajar hasta tres palabras por ronda sin escribir. Hay 12 palabras y expresiones con dos situaciones cada una. Escucha, elige el significado o la idea de una conversación y di la palabra en voz alta. Compara tu respuesta con el audio o usa el micro opcional. El reconocimiento comprueba si ha entendido la expresión. No evalúa la pronunciación.
+Desde **Hoy** o **Practicar → Consolidar de oído** puedes trabajar hasta tres palabras por ronda sin escribir. Glossa combina las lecciones terminadas del curso y del plan, lecturas ya hechas, tarjetas propias y palabras que has buscado o fallado. Alterna temas y da prioridad a los repasos pendientes. También incluye 21 palabras y expresiones con dos situaciones preparadas para cada una. Si falta un ejemplo traducido, se practican oído y voz y la columna de frase queda pendiente.
+
+La voz polaca de estas rondas suena de forma predeterminada a 0,72 en vez de 0,9. «Más despacio» reduce otro 20 % el ritmo. Los demás ejercicios conservan su velocidad. Escucha, elige el significado o la idea de una conversación y di la palabra en voz alta. Compara tu respuesta con el audio o usa el micro opcional. El reconocimiento comprueba si ha entendido la expresión. No evalúa la pronunciación.
 
 En **Progreso**, cada palabra tiene columnas de lectura, oído, comprensión en una frase y producción oral. La lectura solo se mide si pulsas **Ver palabra**. Un guion indica que falta comprobarlo. Si pides ayuda o fallas, hay un reintento y el repaso vuelve al día siguiente. Al acertar en días diferentes los intervalos aumentan a 3, 7, 14 y 30 días. Las tarjetas anteriores conservan sus resultados por separado.
 
@@ -129,7 +131,7 @@ Para un idioma nuevo: añadirlo en `courses/index.js` con `estado:'activo'`, cre
 ## Publicar una versión
 
 ```
-node tools/test-core.js && node tools/test-oido.js && node tools/test-content.js
+node tools/test-core.js && node tools/test-oido.js && node tools/test-oido-curso.js && node tools/test-content.js
 node tools/release.js        # recalcula la versión y la lista de archivos de sw.js
 git commit -am "..." && git push
 ```
