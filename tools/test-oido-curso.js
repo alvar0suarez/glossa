@@ -1,11 +1,11 @@
 const vm = require('node:vm'), fs = require('node:fs'), assert = require('node:assert/strict');
 const noop = () => {}, state = {}, ctx = vm.createContext({
-  navigator:{}, location:{search:''}, addEventListener:noop, setInterval:noop, setTimeout:noop, clearTimeout:noop,
+  AI:{message:()=>"Revisión no disponible"}, AbortController, navigator:{}, location:{search:''}, addEventListener:noop, setInterval:noop, setTimeout:noop, clearTimeout:noop,
   document: { documentElement: {classList:{toggle:noop},style:{setProperty:noop}}, addEventListener:noop, querySelector:()=>null, querySelectorAll:()=>[] },
   Voice:{TTS:{ok:false},STT:{ok:false}}, Store: {doc:k=>state[k]||(state[k]=ctx.test.defaultFor(k)),mark:noop}, console
 });
 ctx.window=ctx;
-for(const [,f] of fs.readFileSync('index.html','utf8').matchAll(/src="(js\/core.js|js\/oido.js|courses\/[^"]+.js|js\/app.js)"/g)){
+for(const [,f] of fs.readFileSync('index.html','utf8').matchAll(/src="(js\/core.js|js\/oido.js|js\/dialogo.js|courses\/[^"]+.js|js\/app.js)"/g)){
  let code=fs.readFileSync(f,'utf8');
  if(f==='js/app.js')code=code.replace('  boot();', '  render = focusMain = () => {}; window.test = {ui, ACT, reproducirTurnoOral, say, allLessons, cursoOral, nuevaRondaOral, defaultFor, viewHtml, vProgreso, onAct, memoriaOral};');
  vm.runInContext(code,ctx,{filename:f});
@@ -142,3 +142,112 @@ stt.call.onresult(['juz nie moge sie doczekac']); stt.call.onend();
 assert.ok(view().includes('okmsg'));
 assert.ok(view().includes('Ver mis palabras'));
 console.log('Menús, elección, corrección, micro opcional, diálogo y tiempo OK');
+
+// Diálogo dentro de una ronda corregida. Los intentos nunca cambian sus notas.
+const D = ctx.DialogoPl, hablarDe = act => press('charla-' + act);
+const rondaOriginal = JSON.stringify([m.sesion,m.datos]);
+const prueba = {value:''};
+ctx.document.querySelector = sel => sel === '#dialogo-pl' ? prueba : null;
+hablarDe('abrir');
+assert.match(view(), /turno 1 de 2/);
+assert.doesNotMatch(view(), /Jutro wreszcie|<textarea|oral-elegir/);
+hablarDe('oir');
+assert.match(audio.at(-1).t,/wreszcie/);
+hablarDe('micro');
+assert.equal(stt.lang,'pl-PL');
+stt.call.onerror('not-allowed'); stt.call.onend();
+assert.match(view(),/Sin permiso/);
+hablarDe('micro');
+stt.call.onresult(['dictado privado']); stt.call.onend();
+assert.match(view(),/dialogo-pl/);
+assert.doesNotMatch(view(),/dictado privado/);
+hablarDe('revisar');
+assert.match(view(),/al menos una palabra/);
+prueba.value = 'Ja tez sie ciesze';
+hablarDe('revisar');
+assert.match(view(),/dictado privado/);
+assert.match(view(),/compartir la ilusión/);
+assert.doesNotMatch(view(), /dziś wieczorem/);
+hablarDe('seguir');
+assert.match(audio.at(-1).t, /dziś wieczorem/);
+assert.match(view(),/turno 2 de 2/);
+assert.doesNotMatch(view(),/dziś wieczorem|dictado privado/);
+hablarDe('escribir'); prueba.value = 'wole jutro'; hablarDe('revisar');
+assert.match(view(), /mantener el plan/);
+hablarDe('volver');
+assert.match(view(),/Ver mis palabras/);
+assert.equal(JSON.stringify([m.sesion,m.datos]), rondaOriginal);
+assert.ok(!JSON.stringify(m).includes('dictado privado'));
+const viaje = D.elegir(['pociąg'],[]).inicio;
+assert.match(D.revisar(viaje,'Taksówką!').sigue.pl,/korek/);
+assert.match(D.revisar(viaje,'poczekamy na nastepny').sigue.pl,/godzinę/);
+assert.ok(D.revisar(viaje,'nie chcę taksówki').aclarar);
+assert.ok(D.revisar(viaje,'Nie rozumiem').repetir);
+const vistas = [];
+for (let i=0;i<6;i++) {
+  const e = D.elegir([],vistas);
+  assert.ok(!vistas.includes(e.id));
+  vistas.push(e.id);
+  for (const o of e.inicio.opciones) {
+    const r = D.revisar(e.inicio,o.ejemplo);
+    assert.ok(!r.aclarar && r.sigue === o.sigue,o.ejemplo);
+    for (const fin of o.sigue.opciones) {
+      const rep = D.revisar(o.sigue,fin.ejemplo);
+      assert.ok(rep.ejemplo===fin.ejemplo && !rep.aclarar, fin.ejemplo);
+    }
+  }
+}
+hablarDe('abrir'); hablarDe('micro');
+const pendiente = stt.call;
+hablarDe('volver'); pendiente.onresult(['texto']); pendiente.onend();
+assert.match(view(), /Ver mis palabras/);
+press('sigue');
+assert.match(view(),/Otra ronda/);
+ctx.Voice.STT.ok = false;
+hablarDe('abrir'); hablarDe('pista');
+assert.doesNotMatch(view(), /Responder con micro/);
+hablarDe('escribir'); prueba.value = '<script>alert(1)</script>'; hablarDe('revisar');
+assert.doesNotMatch(view(), /<script>/);
+assert.match(view(), /otras palabras/);
+hablarDe('reintentar'); hablarDe('escribir'); prueba.value = 'powtorz prosze'; hablarDe('revisar');
+assert.match(view(), /Repetir más despacio/);
+hablarDe('reintentar'); cerca(audio.at(-1).rate,0.576);
+hablarDe('ayuda'); hablarDe('seguir'); hablarDe('volver');
+assert.match(view(),/Otra ronda/);
+console.log('Seis escenas, cambios de intención, escritura, voz, privacidad y vuelta a la ronda OK');
+
+async function comprobarTutor() {
+  const espera = () => new Promise(resolve => setImmediate(resolve));
+  let solicitudes = [];
+  ctx.AI.json = async o => {
+    solicitudes.push(o.messages[0].content);
+    return {nota:'Bien razonado',ejemplo:'Już idę.',pl:'A co robimy teraz?',es:'¿Y qué hacemos ahora?',pista:'Escucha el final.',clave:'Teraz significa ahora.'};
+  };
+  ctx.Store.doc('perfil').ajustes.ia.key = 'simulada';
+  ctx.Voice.STT.ok = true;
+  hablarDe('abrir'); hablarDe('micro'); stt.call.onresult(['dictado nunca enviado']); stt.call.onend();
+  prueba.value = 'juz ide';
+  assert.equal(solicitudes.length,0);
+  hablarDe('ia'); await espera();
+  assert.match(view(),/Bien razonado/);
+  assert.ok(!solicitudes[0].includes('dictado'));
+  hablarDe('seguir');
+  assert.match(audio.at(-1).t,/co robimy teraz/);
+  hablarDe('escribir'); prueba.value = 'idziemy';
+  hablarDe('ia'); await espera();
+  assert.equal(JSON.parse(solicitudes[1]).historia[0].respuesta,'juz ide');
+  assert.ok(!solicitudes[1].includes('dictado'));
+  assert.match(view(),/Otra conversación/);
+  hablarDe('otra'); hablarDe('escribir');
+  ctx.AI.json = async () => ({});
+  hablarDe('ia'); await espera();
+  assert.match(view(),/Revisión no disponible/);
+  assert.match(view(),/idziemy/);
+  ctx.AI.json = async () => ({nota:'Respuesta tardía'});
+  hablarDe('ia'); hablarDe('cancelar-ia'); await espera();
+  assert.match(view(),/dialogo-pl/);
+  hablarDe('revisar'); hablarDe('volver');
+  assert.match(view(),/Otra ronda/);
+  console.log('Tutor de texto simulado, consentimiento, contexto y cancelación OK');
+}
+comprobarTutor().catch(e=>{ console.error(e); process.exitCode = 1; });

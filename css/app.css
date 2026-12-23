@@ -725,3 +725,9 @@ html.zoomed body { overflow-x: clip; }
 @media (max-width: 680px) {
   .oral-inicio { grid-template-columns: 1fr; gap: 10px; }
 }
+
+.oral-fase { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.oral-fase .itype, .charla .row-btns, .charla > p, .charla h2 { margin: 0; }
+.charla { display: grid; gap: 14px; }
+.charla .card > .small { margin: 10px 0; }
+.charla .field textarea { min-width: 0; width: 100%; }

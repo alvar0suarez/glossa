@@ -980,7 +980,7 @@
   function closeFlow(to) { if (navState().d > 0) history.back(); else go(to, null, { replace: true }); }
   function route(pop) {
     lastHash = location.hash;
-    cancelarMicroOral(); avisoOral = '';
+    cancelarMicroOral(); cerrarCharla(); avisoOral = '';
     const r = parseHash();
     VO.TTS.stop(); drillStop(); DR.paso = -1; VO.STT.stop(); stopRec(); vocStop(); hfStop();
     ui.view = VIEWS.indexOf(r.view) >= 0 ? r.view : 'hoy';
@@ -2493,7 +2493,7 @@
     g.salen.sort((a, b) => b.ivl - a.ivl);
     return g;
   }
-  // Una misma ronda de polaco, sin teclado. Las tarjetas anteriores no acreditan comprensión oral.
+  // Ronda de polaco con escritura opcional. Las tarjetas anteriores no acreditan comprensión oral.
   const oral = window.OidoPl;
   let microOral = null, avisoOral = '';
   function memoriaOral() {
@@ -2645,7 +2645,7 @@
     const enCurso = s && s.dia === today() && s.i < s.q.length;
     const label = enCurso ? `Seguir escuchando · ${s.i + 1} de ${s.q.length}` : 'Empezar a escuchar';
     return `<section class="card oral-inicio"><div><h2>Polaco · Consolidar de oído</h2>
-      <p class="muted">Escucha y elige el significado. Después, dilo en voz alta.</p></div>
+      <p class="muted">Escucha y repasa tus palabras o pulsa «Conversar» para responder a una situación.</p></div>
       <div>${botonOral(label)}<button class="btn ghost wide" data-go="sabes" data-course-go="pl">Mis palabras</button></div></section>`;
   }
   function progresoOral(grupo, abierto) {
@@ -2682,7 +2682,7 @@
     VO.STT.stop();
   }
   function reproducirTurnoOral() {
-    if (!esOral() || !P().ajustes.autoAudio || silent() || microOral) return;
+    if (charla || !esOral() || !P().ajustes.autoAudio || silent() || microOral) return;
     const s = memoriaOral().sesion, it = s?.q[s.i];
     if (!it || s.resultados[s.i] || it.comparar || (!VO.TTS.ok && !window.VozPro?.enabledFor?.('pl-PL'))) return;
     if (it.tipo === 'voz') sayEs(fichaOral(s, it.pl).es);
@@ -2716,22 +2716,178 @@
       w.es = w.opciones[0] = '¡Qué ganas tengo!';
     }
   }
+  // La conversación vive solo durante esta visita. El historial de palabras y
+  // el punto de la ronda no cambian aunque el alumno se quede sin respuesta.
+  let charla = null;
+  function cerrarCharla() {
+    charla?.peticion?.abort();
+    charla = null;
+  }
+  function hablarCharla(lento) {
+    if (charla && !silent() && !microOral) say('pl', charla.turno.pl, { masDespacio: lento });
+  }
+  function abrirCharla(m) {
+    const s = m.sesion, recientes = m.escenas || [];
+    const e = window.DialogoPl.elegir(s.palabras.concat((s.fichas || []).map(w => w.tema || '')), recientes);
+    m.escenas = recientes.concat(e.id).slice(-5);
+    ST.mark('pl');
+    charla = { sesion:s, historia:[], turno:e.inicio, fase:'decir' };
+    render({top:true});
+    if (P().ajustes.autoAudio) hablarCharla();
+  }
+  function vistaCharla(d) {
+    const t = d.turno, r = d.revision, primero = !d.historia.length, mic = micOk('pl');
+    setAct(d.fase === 'decir' && !microOral ? 'aud' : 'rit');
+    const btn = (act, label, cls = '') => `<button type="button" class="btn ${cls}" data-act="oral-charla-${act}">${label}</button>`;
+    const linea = (pl, es) => `<div class="oral-modelo"><p class="big"><span class="t" lang="pl">${esc(pl)}</span> ${sayBtn('pl', pl)}</p>${es ? `<p>${esc(es)}</p>` : ''}</div>`;
+    const audio = `<div class="row-btns">${btn('oir', I.play + ' Escuchar', 'primary')}${btn('lento', 'Más despacio')}</div>`;
+    let h = `<div class="player oral-turno charla" data-key="dialogo-${d.historia.length}-${d.fase}">
+      <div class="itype">Conversación · turno ${primero ? 1 : 2} de 2</div>`;
+    if (d.aviso) h += `<p class="oral-nota" role="status">${esc(d.aviso)}</p>`;
+    if (d.peticion) {
+      h += `<p role="status">Claude está revisando tu respuesta…</p>${btn('cancelar-ia','Cancelar')}</div>`;
+      return h;
+    }
+    if (microOral) {
+      h += `<div class="oral-grabando" role="status"><p>Te escucho en polaco…</p>
+        <div class="row-btns">${btn('parar','Terminar','primary')}${btn('cancelar','Cancelar')}</div></div>`;
+    } else if (d.fase === 'decir') {
+      h += `<h2>${primero ? '¿Qué pasa y qué le dirías?' : '¿Qué te ha contestado?'}</h2>
+        ${audio}<p>Piensa qué has entendido y contesta en voz alta en polaco. Con dos palabras vale.</p>
+        <div class="card">${mic ? btn('micro', I.mic + ' Responder con micro', 'primary wide') +
+          '<p class="small muted">Es opcional. El navegador puede enviar tu voz a su proveedor.</p>' : ''}
+          ${btn('escribir', 'Ya lo he dicho · Escribir', mic ? 'wide' : 'primary wide')}</div>
+        ${d.pista ? `<p class="oral-nota">${esc(t.pista)}</p>` : ''}
+        ${d.leer ? linea(t.pl, d.traducir && t.es) : ''}
+        <div class="row-btns">${d.pista ? '' : btn('pista','Dame una pista','ghost')}
+        ${!d.leer ? btn('leer','Ver lo que dijo','ghost') : !d.traducir ? btn('traducir','Traducir','ghost') : ''}
+        ${btn('ayuda','No me sale','ghost')}</div>`;
+    } else if (d.fase === 'escribir') {
+      h += `<h2>¿Qué le has dicho?</h2>
+        <p>Escríbelo de memoria. Puedes usar el teclado español.${d.voz ? ' Después verás qué captó el micro.' : ''}</p>
+        <label class="field"><span>Tu respuesta en polaco</span>
+        <textarea id="dialogo-pl" lang="pl" maxlength="300" rows="2" data-keep autocomplete="off" spellcheck="false">${esc(d.borrador || '')}</textarea></label>
+        <p class="muted small">Antes de revisar, piensa qué palabra te hizo responder así.</p>
+        ${btn('revisar','Revisar juntos','primary wide')}
+        ${d.voz ? btn('voz','Usar solo mi voz','wide') : ''}
+        ${aiReady() ? `<div>${btn('ia','Revisar con Claude','wide')}<p class="small muted">Solo al pulsar aquí se envía el diálogo escrito a Claude con tu clave. Tiene coste de API.</p></div>` : ''}
+        <div class="row-btns">${btn('reintentar','Volver a decirlo','ghost')}${btn('ayuda','No me sale','ghost')}</div>`;
+    } else {
+      h += `<h2>${r.repetir ? 'Vamos más despacio' : '¿Qué pista te ayudó?'}</h2>
+        ${d.voz ? `<p>El micro captó «${esc(d.voz)}».</p>` : ''}
+        ${d.escrito ? `<p>Escribiste «${esc(d.escrito)}».</p>` : ''}
+        <p role="status">${r.ia ? 'Claude · ' : ''}${esc(r.nota)}</p>`;
+      if (!r.repetir) {
+        h += `<section class="card oral-modelos">${linea(t.pl, t.es)}<p class="oral-nota">${esc(t.clave)}</p></section>`;
+        if (r.ejemplo && d.escrito && K.typedMatch(d.escrito, r.ejemplo).folded) {
+          h += correccionHtml('pl', d.escrito, r.ejemplo, 'escrito');
+        }
+        if (r.ejemplo) h += `<section class="card"><p class="small muted">${r.ia ? 'Tu idea en polaco' : 'Una respuesta posible'}</p>${linea(r.ejemplo)}</section>`;
+      }
+      const repetir = r.repetir || r.aclarar;
+      if (repetir) h += btn('reintentar', r.repetir ? 'Repetir más despacio' : 'Intentarlo otra vez', 'primary wide');
+      if (r.sigue) h += btn('seguir', r.aclarar ? 'Seguir con el ejemplo' : 'Escuchar qué responde ' + I.next, repetir ? 'wide' : 'primary wide');
+      else if (!primero) h += btn('otra','Otra conversación', repetir ? 'wide' : 'primary wide');
+      if (!repetir) h += btn('reintentar','Volver a intentarlo','ghost wide');
+    }
+    return h + btn('volver', 'Volver a la ronda', 'ghost wide') + '</div>';
+  }
+
+  async function revisarCharlaIA(d) {
+    const ctl = d.peticion = new AbortController();
+    const reloj = setTimeout(() => ctl.abort(), 25000);
+    render();
+    try {
+      const r = await window.DialogoPl.tutor(AI, P().ajustes.ia, d.historia, d.turno, d.escrito, ctl.signal);
+      if (charla !== d || d.peticion !== ctl || ctl.signal.aborted) return;
+      d.revision = r; d.fase = 'revisar';
+    } catch (e) {
+      if (charla !== d || d.peticion !== ctl) return;
+      d.aviso = AI.message(e) || 'La revisión tardó demasiado. Puedes revisar sin Claude.';
+    } finally {
+      clearTimeout(reloj);
+      if (charla === d && d.peticion === ctl) { d.peticion = null; render({top:true}); }
+    }
+  }
+
+  function accionCharla(act, m) {
+    if (act === 'abrir' && !charla && !microOral) {
+      VO.TTS.stop(); avisoOral = ''; abrirCharla(m); return;
+    }
+    const d = charla;
+    if (!d || d.sesion !== m.sesion) return;
+    d.aviso = '';
+    if (act === 'volver') {
+      cancelarMicroOral(); VO.TTS.stop(); cerrarCharla(); render({top:true}); return;
+    }
+    if (d.peticion) {
+      if (act === 'cancelar-ia') { d.peticion.abort(); d.peticion = null; render(); }
+      return;
+    }
+    if (microOral) {
+      if (act === 'parar') VO.STT.stop();
+      if (act === 'cancelar') { cancelarMicroOral(); render(); }
+      return;
+    }
+    if (act === 'oir' || act === 'lento') return hablarCharla(act === 'lento');
+    VO.TTS.stop();
+    if (act === 'otra' && d.historia.length && d.revision) return abrirCharla(m);
+    if (act === 'reintentar' || (act === 'seguir' && d.revision?.sigue)) {
+      const avanza = act === 'seguir', lento = !!d.revision?.repetir;
+      // Nunca incorporar dictados al contexto que podría pedir el tutor.
+      const historia = avanza ? [{ pregunta:d.turno.pl, respuesta:d.revision.aclarar ? d.revision.ejemplo : d.escrito || '' }] : d.historia;
+      charla = { sesion:d.sesion, historia, turno:avanza ? d.revision.sigue : d.turno, fase:'decir' };
+      render({top:true}); hablarCharla(lento); return;
+    }
+    if (act === 'micro' && micOk('pl') && d.fase === 'decir') {
+      return escucharOral(courseOf('pl').oido, (oidas, error) => {
+        if (charla !== d || d.sesion !== m.sesion || !esOral()) return;
+        d.voz = oidas[0]?.trim().slice(0,300);
+        if (d.voz) d.fase = 'escribir';
+        else d.aviso = (error || 'No he podido oírte.') + ' Puedes decirlo sin micro y escribirlo.';
+        render({top:true});
+      });
+    }
+    if (['pista','leer','traducir'].includes(act)) d[act] = true;
+    if (act === 'escribir') d.fase = 'escribir';
+    if (act === 'ayuda') {
+      d.revision = { nota:'Escucha de nuevo y prueba a decirlo con tus palabras.', aclarar:true,
+        ejemplo:d.turno.opciones[0]?.ejemplo, sigue:d.turno.opciones[0]?.sigue };
+      d.fase = 'revisar';
+    }
+    if (['revisar','voz','ia'].includes(act) && d.fase === 'escribir') {
+      d.escrito = act === 'voz' ? '' : ($('#dialogo-pl')?.value || '').trim().slice(0,300);
+      d.borrador = d.escrito;
+      const texto = act === 'voz' ? d.voz : d.escrito;
+      if (!texto) { d.aviso = 'Escribe al menos una palabra o pulsa «No me sale».'; render(); return; }
+      if (act === 'ia' && aiReady()) return revisarCharlaIA(d);
+      d.revision = window.DialogoPl.revisar(d.turno, texto);
+      d.fase = 'revisar';
+    }
+    render({top:true});
+  }
+
   function vOral() {
     ui.flow = true;
     const m = memoriaOral(), dia = today();
+    const head = flowBar('Consolidar de oído · polaco', 'practicar');
+    if (charla && charla.sesion === m.sesion && charla.sesion.dia === dia) return head + vistaCharla(charla);
+    if (charla) { cancelarMicroOral(); cerrarCharla(); }
     if (!m.sesion || m.sesion.dia !== dia || !m.sesion.q.length || (!m.sesion.fichas && !m.sesion.resultados.length)) {
       m.sesion = nuevaRondaOral(m.datos, dia);
       ST.mark('pl');
     }
     const s = m.sesion, it = s.q[s.i], res = s.resultados[s.i];
     if (esOral() && it) setAct(it.tipo === 'voz' ? 'rit' : 'aud');
-    const head = flowBar('Consolidar de oído · polaco', 'practicar');
+    const conversar = silent() || microOral ? '' :
+      `<button type="button" class="btn ${it ? 'small' : 'primary wide'}" data-act="oral-charla-abrir">Conversar</button>`;
     if (!it) {
       const hayMas = s.i > 0 && oral.ronda(m.datos, dia, cursoOral(dia)).q.length > 0;
       return head + `<div class="player"><h2>${s.i ? 'Ronda terminada' : 'Al día'}</h2>
         <p>${hayMas ? 'Puedes dejarlo aquí. Al volver, lo pendiente va primero.' : 'Ya has hecho lo de hoy. Vuelve el día que indica cada palabra para probar sin pistas.'}</p>
+        ${conversar}
         ${progresoOral(s.palabras.length ? s.palabras : Object.keys(m.datos))}
-        ${hayMas ? '<button class="btn primary wide" data-act="oral-nueva">Otra ronda</button>' : ''}
+        ${hayMas ? '<button class="btn wide" data-act="oral-nueva">Otra ronda</button>' : ''}
         <button class="btn ghost wide" data-go="progreso">Ver todo mi progreso</button></div>`;
     }
     if (silent()) return head + '<div class="card"><p>Para practicar de oído necesitas sonido.</p><button class="btn primary" data-act="silencio">Quitar silencio</button></div>';
@@ -2747,7 +2903,7 @@
     const fase = it.leer ? 'Lectura' : voz ? 'Habla en polaco' : frase ? 'Escucha una frase' : 'De oído';
     let h = head + `<div class="player oral-turno" data-key="oral-${s.i}">
       <div class="ply-top"><div class="bar" role="progressbar" aria-label="Ejercicios hechos" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="${total}"><i style="width:${pct(n, total)}%"></i></div><span class="muted num">${s.i + 1} / ${total}</span></div>
-      <div class="itype">${fase}${it.reintento ? ' · otra oportunidad' : ''}</div>`;
+      <div class="oral-fase"><div class="itype">${fase}${it.reintento ? ' · otra oportunidad' : ''}</div>${conversar}</div>`;
     const titulo = voz ? `¿Cómo dices «${esc(w.es)}» en polaco?` : frase ? esc(pregunta) : '¿Qué significa?';
     let barra = '';
     if (res) {
@@ -2803,6 +2959,8 @@
     if (!s || s.dia !== today()) { cancelarMicroOral(); avisoOral = ''; render(); return; }
     const it = s.q[s.i], res = s.resultados[s.i];
     const guardar = () => { ST.mark('pl'); render({ top: true }); };
+    if (act.startsWith('oral-charla-')) return accionCharla(act.slice('oral-charla-'.length), m);
+    if (charla) return;
     if ((!it && act === 'oral-nueva') || (!s.fichas && act === 'oral-mezclar' && !microOral)) {
       VO.TTS.stop(); avisoOral = ''; m.sesion = null; guardar(); reproducirTurnoOral(); return;
     }
@@ -2862,32 +3020,38 @@
       }
     }
     if (act !== 'oral-micro' || !micOk('pl') || microOral) return;
+    avisoOral = '';
+    escucharOral(voz ? courseOf('pl').oido : 'es-ES', (oidas, error) => {
+      if (!esOral() || s !== m.sesion || it !== s.q[s.i] || today() !== s.dia) { render(); return; }
+      if (voz && oidas.some(t => K.plFold(t) === K.plFold(it.pl) || K.typedMatch(t, it.pl).folded)) return completar(true);
+      if (!voz && oidas.length) {
+        const j = oral.opcionDicha(oidas[0], it.orden, opcionesOrales(it, w));
+        if (j != null) return completar(j === 0, j);
+      }
+      avisoOral = (oidas.length ? `El micro entendió «${oidas[0]}».` : error || 'No he podido oírte.') +
+        (voz ? ' Prueba otra vez o compara con el audio.' : ' Puedes tocar una opción.') + ' No cuenta como fallo.';
+      render();
+    });
+  }
+
+  function escucharOral(idioma, fin) {
     VO.TTS.stop();
     const token = microOral = {};
     let oidas = [], error = '';
-    avisoOral = '';
     render({ top: true });
     // Incluso si el navegador omite onend, siempre quedan disponibles el toque y la comparación.
     token.timer = setTimeout(() => {
       if (microOral !== token) return;
-      cancelarMicroOral(); avisoOral = 'No se recibió audio. Puedes volver a intentarlo sin perder el turno.'; render();
+      cancelarMicroOral(); fin([], 'No se recibió audio.');
     }, 17000);
-    VO.STT.listen(voz ? courseOf('pl').oido : 'es-ES', {
+    VO.STT.listen(idioma, {
       maxMs: 12000,
       onresult: alts => { oidas = alts; },
       onerror: err => { error = sttError(err); },
       onend: () => {
         if (microOral !== token) return;
         clearTimeout(token.timer); microOral = null;
-        if (!esOral() || s !== m.sesion || it !== s.q[s.i] || today() !== s.dia) { render(); return; }
-        if (voz && oidas.some(t => K.plFold(t) === K.plFold(it.pl) || K.typedMatch(t, it.pl).folded)) return completar(true);
-        if (!voz && oidas.length) {
-          const j = oral.opcionDicha(oidas[0], it.orden, opcionesOrales(it, w));
-          if (j != null) return completar(j === 0, j);
-        }
-        avisoOral = (oidas.length ? `El micro entendió «${oidas[0]}».` : error || 'No he podido oírte.') +
-          (voz ? ' Prueba otra vez o compara con el audio.' : ' Puedes tocar una opción.') + ' No cuenta como fallo.';
-        render();
+        fin(oidas, error);
       }
     });
   }
@@ -4099,6 +4263,7 @@
   document.addEventListener('input', e => {
     const el = e.target;
     if (el.dataset && (el.dataset.set === 'pausa' || el.dataset.set === 'rate')) setSetting(el.dataset.set, el);
+    if (charla && el.id === 'dialogo-pl') charla.borrador = el.value.slice(0,300);
     if (el.dataset && el.dataset.typed) { const ex = exRef(el.dataset.typed); if (ex && !ex.st.res) { ex.st.typed = el.value.slice(0, 300); if (ex.st.err) { ex.st.err = ''; render(); } } }
   });
   document.addEventListener('submit', e => {
@@ -4192,7 +4357,7 @@
   function setSilencio(on) {
     P().ajustes.silencio = !!on; ST.mark('perfil');
     VO.TTS.muted = !!on;
-    if (on) { cancelarMicroOral(); avisoOral = ''; }
+    if (on) { cancelarMicroOral(); cerrarCharla(); avisoOral = ''; }
     if (on) { VO.TTS.stop(); VO.STT.stop(); vocStop(); drillStop(); hfStop(); }
     toast(on ? 'Modo silencio: no suena nada, «Dilo» se escribe y los ejercicios de oído se saltan.' : 'Sonido activado.');
   }

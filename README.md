@@ -18,6 +18,10 @@ Todo vive en una sola app con un único estado: lecciones, tarjetas con repetici
 
 En **Hoy**, **Practicar** y **Hablar**, pulsa **Empezar a escuchar** o **Seguir escuchando**. Con el audio automático activo, se oye la primera pregunta al entrar. El micro solo se activa cuando lo pulsas. El repaso clásico de diez frases sigue en **Practicar → Consolidar**.
 
+Dentro de la ronda, **Conversar** abre una escena de dos turnos sin respuestas a elegir. Escucha, deduce qué pasa, responde en voz alta y escribe lo que acabas de decir. Puedes usar el micro, saltarte la escritura si has dictado o pedir una pista. El navegador puede procesar la voz con su proveedor. **Volver a la ronda** conserva el ejercicio en curso.
+
+Hay seis escenas guiadas. La réplica se elige por palabras clave y la revisión ofrece una interpretación y un ejemplo. Si la intención queda abierta, puedes reformularla. La conversación guarda solo los identificadores de las últimas escenas para rotarlas y no puntúa el vocabulario. Con una clave configurada, **Revisar con Claude** envía el diálogo escrito a la API de pago para recibir una corrección y una réplica libre. Glossa excluye del envío el audio y el dictado.
+
 Puedes tocar una opción o pulsar **Responder por voz** y decir su número en español. Al contestar se ve la correcta en verde y, si fallaste, tu elección en rojo. En el turno de producción habla en polaco o compara tu respuesta sin micro. Los minutos se suman a escucha o a habla según el turno.
 
 Cada ronda incluye hasta tres palabras o expresiones. Glossa combina las lecciones terminadas del curso y del plan, lecturas ya hechas, tarjetas propias y palabras que has buscado o fallado. Alterna temas y da prioridad a los repasos pendientes. También incluye 21 palabras y expresiones con dos situaciones preparadas para cada una. Si falta un ejemplo traducido, se practican oído y voz y la columna de frase queda pendiente.
