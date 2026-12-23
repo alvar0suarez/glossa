@@ -709,7 +709,7 @@ window.CONTENT.pl.semanas.push({
         ["lądować (ląduję, lądujesz)", "aterrizar"],
         ["Samolot ląduje o trzynastej.", "El avión aterriza a la una."],
         ["Przyjadę po ciebie.", "Iré a buscarte."],
-        ["Już nie mogę się doczekać!", "¡Estoy deseando que llegue!"],
+        ["Już nie mogę się doczekać!", "¡Qué ganas tengo!"],
         ["Do zobaczenia w Krakowie!", "¡Nos vemos en Cracovia!"],
         ["urlop", "vacaciones (del trabajo)"],
         ["Jestem na urlopie.", "Estoy de vacaciones."],
@@ -725,7 +725,7 @@ window.CONTENT.pl.semanas.push({
         { t: "mc", q: "Completa: «Czekam na ciebie na ___.» (la estación)", ops: ["dworcu", "dworzec", "dworca"], ok: 0 },
         { t: "mc", q: "Completa: «Jutro lecę ___ Polski.»", ops: ["do", "w", "na"], ok: 0 },
         { t: "oir", x: "O której przylecisz?", ops: ["O której przylecisz?", "Kiedy przyjedziesz?", "Dokąd lecisz?"], ok: 0 },
-        { t: "orden", es: "¡Estoy deseando que llegue!", x: "Już nie mogę się doczekać!" },
+        { t: "orden", es: "¡Qué ganas tengo!", x: "Już nie mogę się doczekać!" },
         { t: "decir", es: "Todavía estoy en el trabajo.", x: "Jestem jeszcze w pracy." },
         { t: "decir", es: "¡Nos vemos en Cracovia!", x: "Do zobaczenia w Krakowie!" }
       ]

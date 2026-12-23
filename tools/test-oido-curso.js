@@ -7,7 +7,7 @@ const noop = () => {}, state = {}, ctx = vm.createContext({
 ctx.window=ctx;
 for(const [,f] of fs.readFileSync('index.html','utf8').matchAll(/src="(js\/core.js|js\/oido.js|courses\/[^"]+.js|js\/app.js)"/g)){
  let code=fs.readFileSync(f,'utf8');
- if(f==='js/app.js')code=code.replace('  boot();', '  render = focusMain = () => {}; window.test = {ui, say, allLessons, cursoOral, nuevaRondaOral, defaultFor, viewHtml, vProgreso, onAct, memoriaOral};');
+ if(f==='js/app.js')code=code.replace('  boot();', '  render = focusMain = () => {}; window.test = {ui, ACT, reproducirTurnoOral, say, allLessons, cursoOral, nuevaRondaOral, defaultFor, viewHtml, vProgreso, onAct, memoriaOral};');
  vm.runInContext(code,ctx,{filename:f});
 }
 const a=ctx.test, k=ctx.Core;
@@ -80,3 +80,65 @@ for (let ronda = 0; ronda < 6; ronda++) {
 }
 assert.match(a.vProgreso(), /rodzice/);
 console.log('Curso oral: migración, velocidad, temas, prioridad, reintentos y progreso OK');
+
+// Menús anteriores y acceso directo sin sustituir el repaso clásico.
+const pagina = (view, param = null) => {
+  Object.assign(a.ui, {view, param});
+  return a.viewHtml();
+};
+const hub = pagina('practicar');
+for (const parte of ['Consolidar de oído', 'data-kind="consolidar"', 'Tarjetas', 'Ejercicios variados', 'Ver las piezas', 'Tus errores', 'Leer', 'Lo que sabes']) assert.ok(hub.includes(parte), parte);
+assert.ok(!hub.includes('otras-rondas'));
+const hablar = pagina('hablar');
+for (const parte of ['Ensayo de la cena', 'Responder a la familia', 'Hablar a tu ritmo', 'Audio para hablar', 'Escucha nativa', 'Repite y grábate', 'Conversación con Claude', 'Consolidar de oído']) assert.ok(hablar.includes(parte), parte);
+assert.ok(pagina('hoy').includes('Seguir escuchando'));
+assert.ok(pagina('consolidar').includes('Consolidar · polaco'));
+assert.ok(!a.ui.param);
+assert.ok(pagina('consolidar', 'oido').includes('Consolidar de oído'));
+const s = m.sesion;
+press('oir');
+const it = s.q[0];
+let stt;
+Object.assign(ctx.Voice.STT,{ok:true, listen:(lang, call)=>{stt = {lang,call};},stop:noop});
+press('micro');
+assert.equal(stt.lang, 'es-ES');
+stt.call.onerror('not-allowed'); stt.call.onend();
+assert.ok(view().includes('Sin permiso'));
+assert.equal(s.resultados.length, 0);
+press('micro');
+const tardia = stt.call;
+press('elegir', '2');
+tardia.onresult(['uno']); tardia.onend();
+assert.equal(s.resultados.length, 1);
+assert.ok(view().includes('class="opt ok"'));
+assert.ok(view().includes('class="opt bad"'));
+assert.ok(view().includes('Tu elección'));
+assert.ok(view().includes('Continuar'));
+press('sigue');
+const segundo = s.q[s.i];
+press('micro');
+stt.call.onresult(['opción ' + (segundo.orden.indexOf(0) + 1)]); stt.call.onend();
+assert.equal(s.resultados[1].pick, 0);
+assert.ok(view().includes('¡Correcto!'));
+assert.ok(!view().includes('opt bad'));
+assert.equal(a.ACT.kind, 'aud');
+assert.equal(O.opcionDicha('no lo sé', [1,2,0], ['a','b','c']), null);
+assert.equal(O.opcionDicha('la segunda', [1,2,0], ['a','b','c']), 2);
+assert.equal(O.opcionDicha('uno', [1,2,0], ['uno','dos','tres']), null);
+const w = {pl:'już nie mogę się doczekać', texto:'Już nie mogę się doczekać!', es:'¡Estoy deseando que llegue!', opciones:['¡Estoy deseando que llegue!', 'Sí', 'No'], escenas:[]};
+m.sesion = {dia,i:0,q:[{pl:w.pl,tipo:'oido',v:0},{pl:w.pl,tipo:'voz',v:0}],resultados:[],fichas:[w],palabras:[w.pl]};
+view(); a.reproducirTurnoOral();
+assert.ok(view().includes('¡Qué ganas tengo!'));
+assert.ok(!view().includes('¡Estoy deseando que llegue!'));
+press('elegir','0');
+assert.ok(view().includes('¡Ya no puedo esperar más!'));
+assert.ok(view().includes('Palabra a palabra'));
+assert.ok(view().includes('Cómo se forma'));
+press('sigue'); view();
+assert.equal(a.ACT.kind, 'rit');
+press('micro');
+assert.equal(stt.lang, 'pl-PL');
+stt.call.onresult(['juz nie moge sie doczekac']); stt.call.onend();
+assert.ok(view().includes('okmsg'));
+assert.ok(view().includes('Ver mis palabras'));
+console.log('Menús, elección, corrección, micro opcional, diálogo y tiempo OK');

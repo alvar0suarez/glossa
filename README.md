@@ -16,7 +16,11 @@ Todo vive en una sola app con un único estado: lecciones, tarjetas con repetici
 
 ## Consolidar de oído en polaco
 
-Desde **Hoy** o **Practicar → Consolidar de oído** puedes trabajar hasta tres palabras por ronda sin escribir. Glossa combina las lecciones terminadas del curso y del plan, lecturas ya hechas, tarjetas propias y palabras que has buscado o fallado. Alterna temas y da prioridad a los repasos pendientes. También incluye 21 palabras y expresiones con dos situaciones preparadas para cada una. Si falta un ejemplo traducido, se practican oído y voz y la columna de frase queda pendiente.
+En **Hoy**, **Practicar** y **Hablar**, pulsa **Empezar a escuchar** o **Seguir escuchando**. Con el audio automático activo, se oye la primera pregunta al entrar. El micro solo se activa cuando lo pulsas. El repaso clásico de diez frases sigue en **Practicar → Consolidar**.
+
+Puedes tocar una opción o pulsar **Responder por voz** y decir su número en español. Al contestar se ve la correcta en verde y, si fallaste, tu elección en rojo. En el turno de producción habla en polaco o compara tu respuesta sin micro. Los minutos se suman a escucha o a habla según el turno.
+
+Cada ronda incluye hasta tres palabras o expresiones. Glossa combina las lecciones terminadas del curso y del plan, lecturas ya hechas, tarjetas propias y palabras que has buscado o fallado. Alterna temas y da prioridad a los repasos pendientes. También incluye 21 palabras y expresiones con dos situaciones preparadas para cada una. Si falta un ejemplo traducido, se practican oído y voz y la columna de frase queda pendiente.
 
 La voz polaca de estas rondas suena de forma predeterminada a 0,72 en vez de 0,9. «Más despacio» reduce otro 20 % el ritmo. Los demás ejercicios conservan su velocidad. Escucha, elige el significado o la idea de una conversación y di la palabra en voz alta. Compara tu respuesta con el audio o usa el micro opcional. El reconocimiento comprueba si ha entendido la expresión. No evalúa la pronunciación.
 

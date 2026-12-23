@@ -155,7 +155,21 @@
     }
     return x;
   }
-  const api = { banco, porPalabra, tipos, tiposDe, etiquetas, ronda, anotar, terminarPaso };
+  // La numeración se refiere al orden que ve el alumno. Un resultado ambiguo no puntúa.
+  function opcionDicha(texto, orden, opciones) {
+    const normal = t => String(t || '').toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').trim();
+    const voz = normal(texto);
+    if (!voz) return null;
+    const nombre = voz.replace(/^(?:(?:la )?opci[oó]n |la |n[uú]mero )+/u, '');
+    const n = [['1', 'uno', 'una', 'primera'], ['2', 'dos', 'segunda'], ['3', 'tres', 'tercera']].findIndex(x => x.includes(nombre));
+    const coincide = opciones.map(normal).reduce((a, x, i) => x === voz ? a.concat(i) : a, []);
+    if (n >= 0) {
+      if (voz === nombre && coincide.some(i => i !== orden[n])) return null;
+      return orden[n];
+    }
+    return coincide.length === 1 ? coincide[0] : null;
+  }
+  const api = { opcionDicha, banco, porPalabra, tipos, tiposDe, etiquetas, ronda, anotar, terminarPaso };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OidoPl = api;
 })(typeof window !== 'undefined' ? window : globalThis);
