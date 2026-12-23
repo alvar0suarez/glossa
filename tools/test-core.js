@@ -52,7 +52,21 @@ eq(C.plVariantes('sin cifras').length, 1, 'plVariantes: sin cifras, tal cual');
 // palabra a palabra, lo que dijiste frente a la frase
 {
   const A = (d, o, como) => C.alinear(d, o, 'pl', como).palabras.map(x => x.w + ':' + x.est + (x.est !== 'ok' && x.dijo ? '(' + x.dijo + ')' : '')).join(' ');
-  eq(A('Ide na Krakow', 'Idę do Krakowa.', 'escrito'), 'Idę:casi(Ide) do:mal(na) Krakowa:casi(Krakow)', 'alinear: escrito');
+  eq(A('Ide na Krakow', 'Idę do Krakowa.', 'escrito'), 'Idę:ok do:mal(na) Krakowa:casi(Krakow)', 'escrito: se admite e por ę, no se ignora la terminación');
+  const escrito = (d, o) => C.alinear(d, o, 'pl', 'escrito');
+  const viaje = 'Dobrze, dziękuję. Jestem trochę zmęczony.';
+  const parcial = escrito('dobrze dziekuje jestem troche smeczony', viaje);
+  eq(parcial.palabras.filter(p => p.est === 'ok').length, 4, 'cuatro palabras acertadas aunque falten signos');
+  eq(C.porPracticar(parcial).join(), 'zmęczony', 'repasar solo la palabra que cuesta');
+  eq(C.porPracticar(escrito('Dobrze dziekuje jestem troche zmeczony', viaje)).length, 0, 'sin repaso por diacríticos');
+  eq(C.porPracticar(escrito('Dobrze jestem zmeczony', viaje)).join(), 'dziękuję,trochę', 'dos omisiones');
+  eq(C.porPracticar(escrito('Kawa', 'Kawa i herbata i sok')).join(), 'i,herbata,sok', 'sin duplicados');
+  eq(C.porPracticar(escrito('Nie wiem', viaje)).length, 0, 'sin coincidencias, se repite la frase');
+  eq(C.porPracticar(escrito('Ania przyjedzie mnie na po lotnisko', 'Ania przyjedzie po mnie na lotnisko.')).length, 0, 'el orden no es vocabulario');
+  eq(A('zolty lodz', 'Żółty Łódź', 'escrito'), 'Żółty:ok Łódź:ok', 'teclado español');
+  eq(A('idę', 'Idę', 'escrito'), 'Idę:ok', 'Unicode descompuesto');
+  eq(escrito('może', 'morze').palabras[0].est === 'ok', false, 'rz y ż no son intercambiables al escribir');
+  eq(C.alinear('citta', 'città', 'it', 'escrito').palabras[0].est, 'casi', 'el criterio italiano no cambia');
   eq(A('lece do krakowa', 'Lecę do Krakowa.', 'voz'), 'Lecę:ok do:ok Krakowa:ok', 'alinear: al hablar, las tildes las pone el micro');
   eq(A('pierwszy raz jem kapustę', 'Pierwszy raz jem karpia.', 'voz'), 'Pierwszy:ok raz:ok jem:ok karpia:mal(kapustę)', 'alinear: la palabra que falla');
   eq(A('', 'Gdzie jest przystanek?', 'voz'), 'Gdzie:falta jest:falta przystanek:falta', 'alinear: nada dicho');

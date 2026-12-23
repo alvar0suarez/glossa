@@ -400,7 +400,8 @@
     return best;
   }
   // Palabra a palabra, lo que dijiste o escribiste frente a la frase: por cada palabra de la frase, si está (ok), casi
-  // (otra letra, una tilde: «lece» por «lecę»), mal (otra palabra en su sitio) o falta; y lo que pusiste en su lugar.
+  // (otra letra), mal (otra palabra en su sitio) o falta; y lo que pusiste en su lugar.
+  // En polaco escrito se admite el teclado sin diacríticos. Las equivalencias fonéticas son solo para la voz.
   // Al hablar, lo que solo cambia en la forma del micro (tildes, rz/ż) cuenta como bien: eso lo decide el reconocedor.
   // Devuelve { palabras: [{w, est, dijo}], sobran: [...] }.
   function alinear(dicho, objetivo, lang, como) {
@@ -408,8 +409,8 @@
     let dic = String(dicho == null ? '' : dicho), repes = [];
     if (voz) { const mo = mejorOido(dic, objetivo, lang); dic = mo.texto; repes = mo.quitadas; }
     if (pl) dic = plVariantes(dic).reduce((m, v) => (similarity(plFold(v), plFold(objetivo)) > similarity(plFold(m), plFold(objetivo)) ? v : m), dic);
-    const A = words(String(objetivo).replace(/\s*\([^)]*\)/g, '')), B = words(dic);
-    const low = w => w.toLowerCase().normalize('NFC'), fold = w => (pl ? plFold(w) : foldPlain(w));
+    const A = words(String(objetivo).normalize('NFC').replace(/\s*\([^)]*\)/g, '')), B = words(dic.normalize('NFC'));
+    const low = w => w.toLowerCase().normalize('NFC'), fold = w => (pl && voz ? plFold(w) : foldPlain(w));
     const fa = A.map(fold), fb = B.map(fold), m = A.length, n = B.length;
     const sim = (i, j) => similarity(fa[i], fb[j]);
     const D = [], W = [];
@@ -427,12 +428,23 @@
       if (p === 0) {
         const a = A[i - 1], b = B[j - 1], s = sim(i - 1, j - 1);
         out[i - 1].dijo = b;
-        out[i - 1].est = low(a) === low(b) || (voz && fa[i - 1] === fb[j - 1]) ? 'ok' : fa[i - 1] === fb[j - 1] || s >= 0.6 ? 'casi' : 'mal';
+        out[i - 1].est = low(a) === low(b) || ((voz || pl) && fa[i - 1] === fb[j - 1]) ? 'ok' : fa[i - 1] === fb[j - 1] || s >= 0.6 ? 'casi' : 'mal';
         i--; j--;
       } else if (p === 1) i--;
       else { sobran.unshift(B[j - 1]); j--; }
     }
     return { palabras: out, sobran, repes };
+  }
+  // Una palabra que sí apareció, pero en otro sitio, es un problema de orden. Tampoco
+  // se apuntan todas las palabras de una frase que el alumno no ha intentado construir.
+  function porPracticar(r) {
+    if (!r.palabras.some(p => p.est === 'ok')) return [];
+    const dichas = new Set(r.sobran.concat(r.palabras.map(p => p.dijo)).map(foldPlain));
+    const faltan = new Set();
+    r.palabras.forEach(p => {
+      if (p.est !== 'ok' && !dichas.has(foldPlain(p.w))) faltan.add(p.w.toLowerCase());
+    });
+    return Array.from(faltan);
   }
   // ¿Has llegado al final de la frase? Al hablar sin prisa: si te paras a pensar a medias, el micro te sigue escuchando.
   function llegaAlFinal(dicho, objetivo, lang) {
@@ -964,7 +976,7 @@
 
   const api = { DAY_MS, localDateStr, dayNum, dayStr, todayNum, weekOf, weekRange, dayLabel, schedule, intervalLabel,
     tokenizeLatin, latinWordToSpanish, latinToSpanish, greekToSpanish, modernizeLatin, stripMacrons, normKey, foldKey, words, normSentence,
-    shuffle, hash, wordCount, lev, similarity, ordenVale, bestMatch, typedMatch, plFold, plVariantes, simOido, mejorOido, sinIntentos, llegaAlFinal, notasPl, alinear, dictForm, spokenText, soundKey, sameSound, senses, shareSense, extractJSON,
+    shuffle, hash, wordCount, lev, similarity, ordenVale, bestMatch, typedMatch, plFold, plVariantes, simOido, mejorOido, sinIntentos, llegaAlFinal, notasPl, alinear, porPracticar, dictForm, spokenText, soundKey, sameSound, senses, shareSense, extractJSON,
     addTramo, kairosPayload, base64Utf8, plPron, glosas, frasesDelPlan, aprendizajePayload, tacharNombres };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);

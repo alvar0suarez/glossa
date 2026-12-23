@@ -642,7 +642,7 @@
   // ns: no lo sabía («No lo sé»), sin contestar nada. pi: te salió, pero con pista: queda en Tus errores (y vuelve en
   // Consolidar) hasta que te salga sin ella; si ya estaba por un fallo, sigue como estaba.
   function noteFallo(c, it, ok, mode, first, given, ns, pi) {
-    if (!it || !it.k) return;
+    if (!it || !it.k || it.tipo === 'ref') return;
     const f = L(c).fallos;
     if (pi) {
       const x = f[it.k];
@@ -919,9 +919,9 @@
   const verdict = s => s >= 0.85 ? ['okmsg', '¡Bien dicho!'] : s >= 0.6 ? ['midmsg', 'Casi. Escucha el modelo y repite.'] : ['badmsg', 'Otra vez: escucha el modelo.'];
   // Lo que dijiste o escribiste, palabra a palabra frente a la frase (Core.alinear): en verde lo que está, en naranja lo
   // que casi (debajo, lo que pusiste) y en rojo lo que falla o falta. Al hablar, lo que oyó el micro.
-  function correccionHtml(c, dicho, obj, como) {
+  function correccionHtml(c, dicho, obj, como, alineacion) {
     if (dicho == null) return '';
-    const r = K.alinear(dicho, obj, c, como), esc2 = x => esc(x), notas = c === 'pl' ? K.notasPl(dicho, obj, como) : [];
+    const r = alineacion || K.alinear(dicho, obj, c, como), esc2 = x => esc(x), notas = c === 'pl' ? K.notasPl(dicho, obj, como) : [];
     const ws = r.palabras.map(x => `<span class="cw ${x.est}" title="${x.est === 'ok' ? 'Bien' : x.est === 'casi' ? 'Casi' : x.est === 'falta' ? 'Falta' : 'No es esta'}"><span class="t" lang="${c}">${esc2(x.w)}</span>${x.est !== 'ok' ? `<span class="cwd">${x.dijo ? esc2(x.dijo) : x.est === 'falta' ? 'falta' : '—'}</span>` : ''}</span>`).join('');
     return `<div class="correccion"><p class="small muted">${como === 'escrito' ? 'Has escrito' : 'Te he oído'}: «<span class="t" lang="${c}">${esc2(dicho) || '…'}</span>»</p><p class="cws" aria-label="Palabra a palabra: verde, bien; naranja, casi; rojo, falla">${ws}</p>${r.sobran.length ? `<p class="small muted">Sobra: <span class="t" lang="${c}">${esc2(r.sobran.join(' '))}</span></p>` : ''}${r.repes && r.repes.length ? `<p class="small muted repes">No cuenta lo que repetiste o corregiste: «<span class="t" lang="${c}">${esc2(r.repes.join(' '))}</span>»</p>` : ''}${notas.map(t => `<p class="fb-nota nota-pl">${esc2(t)}</p>`).join('')}</div>`;
   }
@@ -1587,6 +1587,8 @@
   function plyAnswered(s, ok, pista) {
     const idx = s.q[s.i], first = s.r[idx] == null;
     if (first) s.r[idx] = ok ? 1 : 0;
+    // Si solo faltan palabras, ya tienen su propio hueco. Evita repetir la frase entera.
+    if (s.st.soloPalabras) { s.fin[idx] = 1; return first; }
     if (ok && pista) s.st.vuelvePista = plyVuelvePista(s, idx);
     if (ok && !s.st.vuelvePista) s.fin[idx] = 1; else if (!ok) plyVuelve(s, idx);
     plySave(s);
@@ -1624,6 +1626,7 @@
     st.res = 'skip'; st.nolose = true; st.vuelve = sk[idx] === 1;
     if (st.vuelve) plyVuelve(s, idx); else s.fin[idx] = 1;
     if (it.tipo === 'bus') notaBuscada(s.c, it, false);
+    if (it.tipo === 'ref') notaRefuerzo(it, false);
     plySave(s);
     const c = s.c, tipo = tipoOf(it);
     logEx(c, false, tipo);
@@ -1675,6 +1678,7 @@
   const answerIsTarget = it => it.t !== 'mc' || !!it.opsT;
   function audioOf(it) { if (it.t === 'mc') return it.say || (it.opsT ? it.ops[it.ok] : ''); return it.x || ''; }
   function questionText(it) {
+    if (it.tipo === 'ref') return it.ctx;
     if (it.tipo === 'contesta') return it.cq ? it.cq[0] : '';
     if (it.t === 'mc') return it.show != null ? (it.showEs ? '«' + it.show + '»' : it.show) : String(it.q || '').replace(/\*/g, '');
     if (it.t === 'oir') return 'Escucha: ' + it.x;
@@ -1741,10 +1745,9 @@
         if (!it.x) return `<p class="itype">Contesta</p>${ctx}<p class="q">¿Qué le contestas?</p><div class="opts">${it.r.map((r, j) => `<button class="opt" data-act="ct-elige" data-k="${ke}" data-j="${j}" data-n="${j + 1}"><span class="key" aria-hidden="true">${j + 1}</span><span class="ol">${esc(r.es)}</span></button>`).join('')}</div>`;
         return `<p class="itype">Contesta</p>${ctx}<p class="q">${writeMode(c) ? 'Escríbelo' : 'Dilo'} en ${esc(lower(c))}:</p><p class="show-es big-es">«${esc(it.es)}»</p>` + pista + w;
       }
-      if (it.tipo === 'bus') {
-        // una palabra que buscaste: en su frase, en blanco, con lo que significa
-        const hueco = it.ctx ? `<p class="cloze t" ${lg}>${esc(it.ctx).replace('___', '<span class="blank" aria-label="hueco">&nbsp;</span>')}</p>${it.ctxEs ? `<p class="muted cloze-es">«${esc(it.ctxEs)}»</p>` : ''}` : '';
-        return `<p class="itype">Palabra que buscaste</p><p class="q">${it.ctx ? `¿Qué palabra falta?${it.es ? ` Significa «${esc(it.es)}».` : ''}` : `${writeMode(c) ? 'Escríbela' : 'Dila'} en ${esc(lower(c))}: «${esc(it.es)}»`}</p>${hueco}` + pista + w;
+      if (it.tipo === 'bus' || it.tipo === 'ref') {
+        const hueco = it.ctx ? `<p class="cloze t" ${lg}>${esc(it.ctx).replace(/___/g, '<span class="blank" aria-label="hueco">&nbsp;</span>')}</p>${it.ctxEs ? `<p class="muted cloze-es">«${esc(it.ctxEs)}»</p>` : ''}` : '';
+        return `<p class="itype">${it.tipo === 'ref' ? 'Solo una palabra' : 'Palabra que buscaste'}</p><p class="q">${it.ctx ? `¿Qué palabra falta?${it.es ? ` Significa «${esc(it.es)}».` : ''}` : `${writeMode(c) ? 'Escríbela' : 'Dila'} en ${esc(lower(c))}: «${esc(it.es)}»`}</p>${hueco}` + pista + w;
       }
       // del ensayo de la cena: el momento de la noche y lo que quieres decir
       if (it.ensayo) return `<p class="itype">${esc(it.ensayo)}</p>${it.momento ? `<p class="momento">${esc(it.momento)}</p>` : ''}<p class="q">${writeMode(c) ? 'Escríbelo' : 'Dilo'} en ${esc(lower(c))}:</p><p class="show-es big-es">«${esc(it.es)}»</p>` + pista + w;
@@ -1775,11 +1778,11 @@
       return `<p class="fb-ans"><span class="t" lang="${c}">${esc(txt)}</span>${sayBtn(c, txt, 'Escuchar')}</p>` + pronHtml(c, txt, 'fb-pron') + dictHtml(c, txt) + (es && K.normSentence(es) !== K.normSentence(ans) ? `<p class="fb-es">«${esc(es)}»</p>` : '') + glosasHtml(c, txt) + porqueHtml(c, txt);
     };
     const pzNota = it.tipo === 'piezas' && it.nota ? `<p class="fb-nota">${fmt(it.nota)}</p>` : '';
-    const enFrase = it.tipo === 'bus' && it.ff ? `<div class="fb-frase"><p class="fb-ans"><span class="t" lang="${c}">${esc(it.ff)}</span>${sayBtn(c, it.ff, 'Escuchar la frase')}</p>${it.ctxEs ? `<p class="fb-es">«${esc(it.ctxEs)}»</p>` : ''}${glosasHtml(c, it.ff)}</div>` : '';
+    const enFrase = (it.tipo === 'bus' || it.tipo === 'ref') && it.ff ? `<div class="fb-frase">${it.tipo === 'ref' ? '<p class="small muted">Ahora di la frase entera en voz alta.</p>' : ''}<p class="fb-ans"><span class="t" lang="${c}">${esc(it.ff)}</span>${sayBtn(c, it.ff, 'Escuchar la frase')}</p>${it.ctxEs ? `<p class="fb-es">«${esc(it.ctxEs)}»</p>` : ''}${glosasHtml(c, it.ff)}</div>` : '';
     const line = (txt, isT) => (isT ? frase(txt) + (enFrase && txt === it.x ? enFrase : '') : `<p class="fb-ans"><span>${esc(txt)}</span></p>` + (au && K.normSentence(au) !== K.normSentence(txt) ? frase(au) : ''));
-    const otraVez = inPlayer ? `<p class="small muted">${vuelvePronto(ui.ply) ? 'Te lo vuelvo a poner enseguida.' : 'Te lo vuelvo a poner al final.'}</p>` : '';
+    const otraVez = st.soloPalabras ? '' : it.tipo === 'ref' && inPlayer ? '<p class="small muted">Volverás a practicar esta palabra.</p>' : inPlayer ? `<p class="small muted">${vuelvePronto(ui.ply) ? 'Te lo vuelvo a poner enseguida.' : 'Te lo vuelvo a poner al final.'}</p>` : '';
     // bien, pero con pista: no cuenta como sabido; vuelve sin pista (una vez) y queda en Tus errores
-    const conPista = st.res === 'ok' && st.pista ? `<p class="small pista-nota">Con pista no cuenta como sabido: ${inPlayer && st.vuelvePista ? (vuelvePronto(ui.ply) ? 'te lo vuelvo a poner enseguida, sin pista.' : 'te lo vuelvo a poner al final, sin pista.') : 'queda en Tus errores hasta que te salga sin ella.'}</p>` : '';
+    const conPista = st.res === 'ok' && st.pista ? `<p class="small pista-nota">Con pista no cuenta como sabido: ${inPlayer && st.vuelvePista ? (vuelvePronto(ui.ply) ? 'te lo vuelvo a poner enseguida, sin pista.' : 'te lo vuelvo a poner al final, sin pista.') : it.tipo === 'ref' ? 'queda pendiente para otra ronda.' : 'queda en Tus errores hasta que te salga sin ella.'}</p>` : '';
     // «Dilo» sin decidir aún: el micro no lo ha pillado bien (dudoso) o has mirado la respuesta (auto); decides tú
     if (it.t === 'decir' && !st.res && st.dudoso) return `<p class="fb-msg midmsg">No te he entendido del todo. ¿Lo has dicho bien?</p>` + correccionHtml(c, st.heard, it.x, 'voz') + line(it.x, true);
     if (it.t === 'decir' && !st.res && st.auto) return `<p class="fb-msg">Así se dice. ¿Te ha salido?</p>` + line(it.x, true);
@@ -1788,6 +1791,14 @@
       return `<p class="fb-msg ${st.res === 'ok' ? 'okmsg' : 'badmsg'}">${st.res === 'ok' ? I.check + '¡Bien!' : I.cross + 'La próxima saldrá.'}</p>` + conPista + (st.heard != null ? correccionHtml(c, st.heard, it.x, 'voz') : '') + line(it.x, true) + (st.res === 'bad' ? otraVez : '');
     }
     if (it.t === 'decir' && st.wrote) {
+      if (c === 'pl') {
+        const ps = st.alineacion.palabras, n = ps.filter(p => p.est === 'ok').length;
+        const bien = st.res === 'ok', faltas = ps.length === 1 ? 'Revisa la palabra' : n + ' de ' + ps.length + ' palabras correctas';
+        const titulo = st.exact ? '¡Perfecto!' : bien ? '¡Bien! Puedes escribir sin diacríticos.' : faltas;
+        const aviso = st.refuerzos ? `<p class="small">Para practicar en Consolidar · <strong lang="pl">${esc(st.refuerzos.join(' · '))}</strong></p>` : '';
+        return `<p class="fb-msg ${bien ? 'okmsg' : n ? 'midmsg' : 'badmsg'}">${bien ? I.check : ''}${esc(titulo)}</p>` + conPista
+          + correccionHtml(c, st.heard, it.x, 'escrito', st.alineacion) + aviso + line(it.x, true) + (bien ? '' : otraVez);
+      }
       const v = st.exact ? ['okmsg', '¡Perfecto!'] : st.res === 'ok' ? (st.score >= 1 ? ['midmsg', 'Bien, pero ojo con las tildes y letras especiales.'] : ['midmsg', 'Casi: mira lo que cambia.']) : ['badmsg', 'No es eso: mira palabra a palabra.'];
       return `<p class="fb-msg ${v[0]}">${st.res === 'ok' ? I.check : I.cross}${esc(v[1])}</p>` + conPista + (st.exact ? '' : correccionHtml(c, st.heard || '', it.x, 'escrito')) + line(it.x, true) + (st.res === 'bad' ? otraVez : '');
     }
@@ -1866,7 +1877,8 @@
     const voz = e.it.t === 'decir' && !st.wrote && st.heard != null && st.score != null, p = voz ? Math.round(clamp(st.score, 0, 1) * 100) : null;
     // con pista no cuenta como acierto (aún no te sale solo): va a tus aciertos como fallo y queda en Tus errores
     logEx(e.c, ok && !st.pista, tipo);
-    noteFallo(e.c, e.it, ok, donde, first, given, false, ok && st.pista);
+    if (!st.soloPalabras) noteFallo(e.c, e.it, ok, donde, first, given, false, ok && st.pista);
+    if (e.it.tipo === 'ref') notaRefuerzo(e.it, ok && first && !st.pista);
     if (e.it.tipo === 'bus') notaBuscada(e.c, e.it, ok && first && !st.pista);
     // La pregunta siempre (para saber qué te cuesta aunque lo aciertes, p. ej. lo que más tardas); el tiempo, solo en las
     // sesiones de uno en uno (en una lección abierta, el ejercicio está ahí desde que la abres).
@@ -1905,7 +1917,7 @@
         st.listening = false;
         if (st.heard == null || st.res) { render(); return; }
         st.err = '';
-        if (st.score >= 0.6) { resolve(e, true); return; }
+        if (st.score >= (e.it.tipo === 'ref' ? 1 : 0.6)) { resolve(e, true); return; }
         // el micro no lo ha pillado bien: no decide él. Ves lo que ha oído, palabra a palabra, y la respuesta; tú dices
         // si te ha salido («Lo he dicho bien») o no, o lo intentas otra vez.
         st.dudoso = true; render();
@@ -1954,6 +1966,17 @@
     if (e.it.tipo === 'contesta' && !m.folded) (e.it.r || []).forEach((r, j) => { if (j === e.it.j) return; const o = K.typedMatch(txt, r.t); if ((o.folded || o.score >= 0.85) && o.score > m.score) { m = o; respOtra(e.it, j); } });
     st.err = ''; st.wrote = true; st.heard = txt; st.score = m.score; st.exact = m.exact;
     const a = document.activeElement; if (a && a.blur && a.matches && a.matches('input[data-typed]')) a.blur();
+    if (e.c === 'pl') {
+      const r = st.alineacion = K.alinear(txt, e.it.x, 'pl', 'escrito');
+      if (!m.folded && !st.pista && !e.it.ctx && e.it.tipo !== 'bus' && e.it.tipo !== 'ref') {
+        apuntarRefuerzos(e, r);
+        st.soloPalabras = !!(st.refuerzos && e.s && e.s.mode === 'consolidar' && !r.sobran.length);
+      }
+      // Un error en una palabra corta puede pasar inadvertido en la puntuación de toda la frase.
+      const cifras = /\d/.test(txt) && !r.sobran.length && r.palabras.length && r.palabras.every(p => p.est === 'ok');
+      resolve(e, m.folded || !!cifras);
+      return;
+    }
     resolve(e, m.folded || m.score >= 0.85);
   }
 
@@ -2258,6 +2281,92 @@
   // después tus tarjetas, con más peso las difíciles, pero también las que ya te salen, para que no se vayan. Lo que no
   // sale vuelve a los pocos ejercicios (una frase larga, antes ordenándola: plyVuelve) y, como queda en Tus errores, sale
   // primero en la ronda siguiente. Una palabra buscada deja de salir cuando la aciertas a la primera dos veces.
+  // Repasos de polaco. Solo guardamos la palabra y su ejemplo, separados de las consultas
+  // voluntarias. Un acierto sin pista hoy y otro en un día posterior la retiran.
+  const refuerzos = () => L('pl').refuerzos || (L('pl').refuerzos = {});
+  function pendientesPl() {
+    return Object.values(refuerzos()).filter(b => !b.dia || b.dia < todayStr())
+      .sort((a, b) => (a.ultimo || 0) - (b.ultimo || 0));
+  }
+  function notaRefuerzo(it, ok) {
+    const B = refuerzos(), b = B[it.x];
+    if (!b) return;
+    b.ultima = it.ff; b.ultimo = Date.now();
+    if (!ok) b.dia = '';
+    else if (b.dia && b.dia < todayStr()) delete B[it.x];
+    else b.dia = todayStr();
+    ST.mark('pl');
+  }
+  // Ejemplos traducidos del curso. No se intercambian terminaciones ni se inventan
+  // concordancias. Se oculta la forma exacta, también si aparece varias veces.
+  let ejemplosPl;
+  function refuerzoItem(b) {
+    if (!ejemplosPl) {
+      ejemplosPl = new Map();
+      const add = (t, es) => {
+        const f = plainOf(t), ws = K.words(f.toLowerCase());
+        if (!es || ws.length < 2 || ws.length > 10 || !K.glosas(CONTENT.pl.palabras, f)) return;
+        for (const w of new Set(ws)) {
+          if (!ejemplosPl.has(w)) ejemplosPl.set(w, new Map());
+          ejemplosPl.get(w).set(K.normSentence(f), { f, es });
+        }
+      };
+      const plan = XP('pl') || {};
+      for (const p of (plan.responder || {}).preguntas || []) {
+        add(p.q[0], p.q[1]);
+        for (const [t, es] of p.r) add(t, es);
+      }
+      for (const m of (plan.ensayo || {}).momentos || []) {
+        for (const [t, es] of m.frases) add(t, es);
+      }
+      for (const s of (CONTENT.pl.semanas || []).concat(plan.semanas || [])) {
+        for (const l of s.lecciones || []) {
+          (l.vocab || []).forEach(v => add(v[0], v[1]));
+          for (const x of l.bloques || []) {
+            if (x.t === 'ej') x.items.forEach(v => add(v[0], v[1]));
+            if (x.t === 'tabla' && x.cab) {
+              const pl = x.cab.indexOf('Polaco'), es = x.cab.indexOf('Español');
+              if (pl >= 0 && es >= 0) x.filas.forEach(v => add(v[pl], v[es]));
+            }
+          }
+          for (const e of l.ejercicios || []) if (e.t === 'decir' || e.t === 'orden') add(e.x, e.es);
+        }
+      }
+    }
+    const otras = Array.from((ejemplosPl.get(b.w) || new Map()).values())
+      .filter(x => K.normSentence(x.f) !== K.normSentence(b.f))
+      .sort((a, z) => a.f.length - z.f.length);
+    const x = otras.find(o => o.f !== b.ultima) || b;
+    const ctx = x.f.replace(/\p{L}+/gu, w => w.toLowerCase() === b.w ? '___' : w);
+    const i = K.words(x.f.toLowerCase()).indexOf(b.w), g = sentidoPalabra('pl', x.f, i, b.w);
+    return { t: 'decir', tipo: 'ref', k: 'ref:' + b.w, x: b.w, es: g && !g.grupo ? g.m : '',
+      ctx, ctxEs: x.es, ff: x.f };
+  }
+  function apuntarRefuerzos(e, r) {
+    const faltan = K.porPracticar(r);
+    if (!faltan.length) return;
+    const B = refuerzos(), s = e.s, ahora = Date.now();
+    for (const w of faltan) {
+      B[w] = { w, f: sinParen(e.it.x).normalize('NFC'), es: e.it.es || '', ultimo: ahora };
+    }
+    const todas = Object.values(B).sort((a, b) => b.ultimo - a.ultimo || Number(faltan.includes(b.w)) - Number(faltan.includes(a.w)));
+    for (const b of todas.slice(BUSCADAS_MAX)) delete B[b.w];
+    ST.mark('pl');
+    e.st.refuerzos = faltan;
+    if (!s || s.mode !== 'consolidar') return;
+    // Un máximo de tres huecos extra por ronda. El resto queda para la siguiente.
+    let huecos = 3 - s.items.filter(it => it.tipo === 'ref' && it.escalon).length, posicion = s.i + 3;
+    for (const w of faltan) {
+      if (!huecos || !B[w]) break;
+      if (s.q.slice(s.i + 1).some(j => s.items[j].k === 'ref:' + w)) continue;
+      const it = refuerzoItem(B[w]);
+      it.escalon = true;
+      s.items.push(it);
+      s.q.splice(posicion++, 0, s.items.length - 1);
+      huecos--;
+    }
+  }
+
   function buscadaItem(c, b, R) {
     const w = String(b.w || ''), f = String(b.f || ''), fk = K.foldKey(w);
     let ctx = '';
@@ -2307,6 +2416,13 @@
       const gs = sabesGrupos(c)[foco], ids = new Set(gs.map(x => x.id)), nunca = new Set(gs.filter(x => x.dicha == null).map(x => x.id));
       for (const d of shuf(bank.cards.filter(d => ids.has(d.id)), R).sort((a, b) => nunca.has(b.id) - nunca.has(a.id))) { if (out.length >= n) break; add(makeItem(c, 'decir', d, bank, R) || makeItem(c, d.rec ? 'sig' : 'inv', d, bank, R)); }
       return out;
+    }
+    // Las palabras que faltaron al escribir, en otra frase y sin repetir las acertadas.
+    if (c === 'pl') {
+      for (const b of pendientesPl().slice(0, foco === 'palabras' ? n : 3)) {
+        if (add(refuerzoItem(b))) seen.add('k:bus:' + b.w);
+      }
+      if (foco === 'palabras') return out;
     }
     // 1) las palabras que has buscado y aún no te salen (hasta 3), primero las últimas
     const B = buscadas(c);
@@ -2398,9 +2514,10 @@
     if (!enCurso(c)) h += pausedBanner(c);
     h += `<div class="hub">`;
     if (canWrite(c)) {
-      const cs = PLY['C:' + c];
+      const cs = PLY['C:' + c], pendientes = c === 'pl' ? pendientesPl().length : 0;
       h += `<section class="card hub-card consolidar-card"><div class="hub-top"><span class="hub-ico">${I.mic}</span><div><h2>Consolidar</h2><p class="muted">Del español al ${esc(lower(c))}, en rondas de 10, con todo lo que has visto. Primero lo que fallas, lo que tardas en decir y las palabras que has buscado. Lo que no te sale vuelve a los pocos ejercicios y en la ronda siguiente.</p></div></div>
         ${!has ? '<p class="hint">Termina tu primera lección para tener con qué practicar.</p>' : cs && !cs.done ? `<div class="row-btns"><button class="btn primary" data-go="consolidar">Seguir (${Object.keys(cs.fin).length}/${cs.items.length})</button><button class="btn" data-act="ses-new" data-kind="consolidar">Empezar otra</button></div>` : `<button class="btn primary wide" data-act="ses-new" data-kind="consolidar">Empezar</button>`}
+        ${pendientes && !(cs && !cs.done) ? `<button class="btn wide" data-act="ses-new" data-kind="consolidar" data-ficha="palabras">Solo palabras pendientes (${pendientes})</button>` : ''}
         <button class="btn ghost wide" data-go="sabes">Lo que sabes y lo que no</button></section>`;
     }
     const pend = cc.due + cc.fresh;
@@ -2445,10 +2562,15 @@
   function rondaResumen(s, sc, mins) {
     const c = s.c, bien = s.items.filter((it, i) => s.r[i] === 1 && !it.escalon), mal = s.items.filter((it, i) => s.r[i] === 0 && !it.escalon);
     let h = `<section class="paso resumen" data-key="ses-fin-${esc(s.key)}-${s.t0}"><div class="card center done-card"><span class="done-badge">${I.check}</span><h2>Ronda ${s.ronda || 1} terminada</h2><p class="score num">${sc.ok} de ${sc.n}</p><p class="muted">a la primera · ${mins} min</p></div>`;
-    if (mal.length) h += `<h2>Aún no te sale</h2><p class="muted small">Sale primero en la ronda siguiente, y en Tus errores hasta que lo aciertes.</p>${costoHtml(c, mal)}`;
+    if (c === 'pl') {
+      const pendientes = pendientesPl().length, espera = Object.keys(refuerzos()).length - pendientes;
+      if (espera) h += `<p class="hint">Para mañana · ${espera} ${espera === 1 ? 'palabra que hoy te ha salido' : 'palabras que hoy te han salido'} sin pista.</p>`;
+      if (pendientes) h += `<button class="btn wide" data-act="ses-new" data-kind="consolidar" data-ficha="palabras">Solo palabras pendientes (${pendientes})</button>`;
+    }
+    if (mal.length) h += `<h2>${c === 'pl' ? 'Lo que te costó' : 'Aún no te sale'}</h2>${c === 'pl' ? '' : '<p class="muted small">Sale primero en la ronda siguiente, y en Tus errores hasta que lo aciertes.</p>'}${costoHtml(c, mal)}`;
     if (bien.length) h += `<h2>Te ha salido</h2><ul class="mini-cards sabes-l">${bien.map(it => { const t = it.t === 'decir' || it.t === 'orden' ? it.x : audioOf(it) || answerOf(it); return `<li>${t ? sayBtn(c, t) : ''}<span class="t" lang="${c}">${esc(t)}</span><span class="muted">${esc(it.t === 'decir' && it.tipo !== 'bus' ? it.es : '')}</span></li>`; }).join('')}</ul>`;
     h += `<p class="hint center"><button class="btn small ghost" data-go="sabes">Lo que sabes y lo que no</button></p></section>`;
-    return h + actbar(`<div class="actbar-btns"><button class="btn" data-act="close" data-to="practicar">Terminar</button><button class="btn primary big" id="main-act" data-act="ses-new" data-kind="consolidar"${s.foco ? ` data-ficha="${esc(s.foco)}"` : ''}>Otra ronda${I.next}</button></div>`);
+    return h + actbar(`<div class="actbar-btns"><button class="btn" data-act="close" data-to="practicar">Terminar</button><button class="btn primary big" id="main-act" data-act="ses-new" data-kind="consolidar"${s.foco && s.foco !== 'palabras' ? ` data-ficha="${esc(s.foco)}"` : ''}>Otra ronda${I.next}</button></div>`);
   }
   // Practicar › Piezas: las fichas (una familia de palabras o una pieza que se repite), con sus ejemplos y sus preguntas.
   // Con el plan, primero las de lo último que has visto; las que aún no han salido, al final.
