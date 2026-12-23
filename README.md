@@ -14,6 +14,12 @@ Todo vive en una sola app con un único estado: lecciones, tarjetas con repetici
 - **Voces de calidad (opcional):** Ajustes › Voces premium. Recomendado: Google Cloud Text-to-Speech (voces Chirp 3 HD, 1 millón de caracteres gratis al mes). En console.cloud.google.com: crea un proyecto, activa «Cloud Text-to-Speech API» y la facturación, y en Credenciales crea una clave de API restringida a esa API y a `alvar0suarez.github.io/*`. También admite Azure, OpenAI y ElevenLabs. El audio se guarda en el móvil: repetirlo no cuesta y suena sin conexión.
 - **Claude:** crea una clave en [platform.claude.com](https://platform.claude.com) (*API Keys*), carga saldo en *Billing* y pégala en Ajustes › Claude. La clave se guarda solo en el dispositivo y no sale en las copias de seguridad.
 
+## Consolidar de oído en polaco
+
+Desde **Hoy** o **Practicar → Consolidar de oído** puedes trabajar hasta tres palabras por ronda sin escribir. Hay 12 palabras y expresiones con dos situaciones cada una. Escucha, elige el significado o la idea de una conversación y di la palabra en voz alta. Compara tu respuesta con el audio o usa el micro opcional. El reconocimiento comprueba si ha entendido la expresión. No evalúa la pronunciación.
+
+En **Progreso**, cada palabra tiene columnas de lectura, oído, comprensión en una frase y producción oral. La lectura solo se mide si pulsas **Ver palabra**. Un guion indica que falta comprobarlo. Si pides ayuda o fallas, hay un reintento y el repaso vuelve al día siguiente. Al acertar en días diferentes los intervalos aumentan a 3, 7, 14 y 30 días. Las tarjetas anteriores conservan sus resultados por separado.
+
 ## Qué hay dentro
 
 | Parte | Qué hace |
@@ -123,7 +129,7 @@ Para un idioma nuevo: añadirlo en `courses/index.js` con `estado:'activo'`, cre
 ## Publicar una versión
 
 ```
-node tools/test-core.js && node tools/test-content.js
+node tools/test-core.js && node tools/test-oido.js && node tools/test-content.js
 node tools/release.js        # recalcula la versión y la lista de archivos de sw.js
 git commit -am "..." && git push
 ```

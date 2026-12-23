@@ -695,3 +695,15 @@ html.zoomed body { overflow-x: clip; }
 .resp-r .rr-rep { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; }
 .resp-r .rr-rep .heard { margin: 0; }
 .resp-r .glosas { margin: 4px 0 0; }
+
+/* Polaco de oído */
+.oral-turno, .oral-res { display: grid; gap: 14px; }
+.oral-turno > *, .oral-res > * { margin-block: 0; }
+.oral-res table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: .88rem; }
+.oral-res th, .oral-res td { padding: 9px 0; text-align: center; border-bottom: 1px solid var(--line); }
+.oral-res th:first-child { width: 40%; text-align: left; overflow-wrap: anywhere; }
+.oral-res thead th { font-size: clamp(.68rem, 3vw, .86rem); }
+.oral-res small { display: block; color: var(--muted); font-weight: 400; }
+.oral-pend { color: var(--accent); font-weight: 700; }
+.v-hoy > .btn[data-param="oido"] { margin-bottom: 14px; }
+.consolidar-card details .btn { margin-top: 10px; }

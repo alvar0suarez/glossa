@@ -974,11 +974,13 @@
   function closeFlow(to) { if (navState().d > 0) history.back(); else go(to, null, { replace: true }); }
   function route(pop) {
     lastHash = location.hash;
+    microOral = null; avisoOral = '';
     const r = parseHash();
     VO.TTS.stop(); drillStop(); DR.paso = -1; VO.STT.stop(); stopRec(); vocStop(); hfStop();
     ui.view = VIEWS.indexOf(r.view) >= 0 ? r.view : 'hoy';
     ui.param = r.param; ui.word = null; ui.sheet = null; ui.wpop = null;
     if ((ui.view === 'leccion' || ui.view === 'lectura') && ui.param) { const c = courseOfItem(splitParam(ui.param)[0]); if (c) setCourse(c); }
+    if (ui.view === 'consolidar' && ui.param === 'oido') setCourse('pl');
     if (ui.view === 'pareja' && ui.course !== 'pl') setCourse('pl');
     if (ui.view === 'chat' && ui.param) { const st = chatState(ui.course); if (!st.turns.length && !st.busy && (ESCENAS[ui.course] || []).some(e => e[0] === ui.param)) { st.esc = ui.param; st.review = null; st.err = ''; } }
     const a = ACT_OF[ui.view];
@@ -1101,7 +1103,7 @@
       case 'ritmo': return vSesion('hablar');
       case 'piezas': return vPiezas();
       case 'piezasej': return vSesion('piezas');
-      case 'consolidar': return vSesion('consolidar');
+      case 'consolidar': return ui.course === 'pl' && ui.param === 'oido' ? vOral() : vSesion('consolidar');
       case 'sabes': return vSabes();
       case 'responder': return vSesion('contesta');
       case 'ensayo': return vSesion('ensayo');
@@ -1187,7 +1189,7 @@
       const it = planTexto(c, 'intro');
       h += `<div class="card xp-intro"><p><strong>${esc(it[0])}</strong> ${esc(it[1] || '')}</p>${it[2] ? `<p class="muted small">${esc(it[2])}</p>` : ''}<div class="row-btns"><button class="btn primary" data-act="plan-ok" data-c="${c}"${pe.sig ? ` data-id="${esc(pe.sig.id)}"` : ''}>Empezar el día ${pe.sig ? pe.sig.dia : pe.dia}${I.next}</button><button class="btn ghost" data-act="plan-ok" data-c="${c}" data-quedar="1">Entendido</button></div></div>`;
     }
-    const conso = canWrite(c) ? `<div class="xp-mas"><p class="hint">Lo que más te ayuda ahora: <strong>Consolidar</strong>. Rondas de 10, del español al ${esc(lower(c))}, con lo que fallas y lo que buscas, hasta que te salga.</p><div class="row-btns"><button class="btn small primary" data-act="ses-new" data-kind="consolidar" data-course-go="${c}">${I.mic}Consolidar</button><button class="btn small" data-go="sabes" data-course-go="${c}">Lo que sabes</button></div></div>` : '';
+    const conso = c === 'pl' ? '<div class="xp-mas"><button class="btn small" data-go="sabes" data-course-go="pl">Ver mis palabras</button></div>' : canWrite(c) ? `<div class="xp-mas"><p class="hint">Lo que más te ayuda ahora: <strong>Consolidar</strong>. Rondas de 10, del español al ${esc(lower(c))}, con lo que fallas y lo que buscas, hasta que te salga.</p><div class="row-btns"><button class="btn small primary" data-act="ses-new" data-kind="consolidar" data-course-go="${c}">${I.mic}Consolidar</button><button class="btn small" data-go="sabes" data-course-go="${c}">Lo que sabes</button></div></div>` : '';
     // Los últimos días (o con las lecciones hechas): decirlo en voz alta, con el ensayo de la noche y lo que te dicen
     const en = ensayoAhora(c) ? ensayoDe(c) : null, rpT = x.responder && x.responder.titulo;
     const ens = en ? `<div class="xp-mas ensayo-hoy"><p class="hint">${esc(en.hoy || 'Estos días, lo que más te ayuda es decirlo en voz alta.')}${pe.done >= pe.total ? ' Las lecciones del plan ya están hechas: lecciones nuevas, ya no te hacen falta.' : ''}</p><div class="row-btns"><button class="btn small primary" data-go="ensayo" data-course-go="${c}">${I.mic}${esc(en.titulo)}</button>${rpT ? `<button class="btn small" data-go="responder" data-course-go="${c}">${esc(rpT)}</button>` : ''}<button class="btn small" data-act="ses-new" data-kind="consolidar" data-course-go="${c}">Consolidar</button></div></div>` : '';
@@ -1286,6 +1288,7 @@
       h += `<div class="card center empty"><p class="big">No tienes ningún idioma en curso.</p><p class="muted">Elige uno para empezar hoy.</p></div><ul class="course-list">${ACTIVE.map(co => courseRow(co)).join('')}</ul>`;
       return h;
     }
+    if ((xp ? xc : ui.course) === 'pl' && enCurso('pl')) h += botonOral('Polaco · consolidar de oído');
     const grid = WIDE_Q.matches && run.length > 1;
     if (grid) h += `<div class="hoy-grid">${run.map(co => hoyCol(co.id)).join('')}</div>`;
     else {
@@ -2483,11 +2486,167 @@
     g.salen.sort((a, b) => b.ivl - a.ivl);
     return g;
   }
+  // Una misma ronda de polaco, sin teclado. Las tarjetas anteriores no acreditan comprensión oral.
+  const oral = window.OidoPl;
+  let microOral = null, avisoOral = '';
+  function memoriaOral() {
+    const l = L('pl');
+    return l.oral || (l.oral = { datos: {}, sesion: null });
+  }
+  function botonOral(label) {
+    return `<button class="btn primary wide" data-go="consolidar" data-param="oido" data-course-go="pl">${I.play}${label || 'Consolidar de oído'}</button>`;
+  }
+  function progresoOral(grupo) {
+    const { datos } = memoriaOral(), dia = today();
+    const filas = oral.banco.filter(w => grupo ? grupo.includes(w.pl) : datos[w.pl]);
+    const tipos = Object.keys(oral.etiquetas);
+    const marca = x => {
+      const texto = !x ? 'Sin comprobar' : x.estado !== 'bien' ? x.estado : x.dias + ' días sin ayuda';
+      const simbolo = !x ? '—' : x.estado !== 'bien' ? '↻' : x.dias > 1 ? '✓✓' : '✓';
+      return `<td class="${!x ? 'muted' : x.estado === 'bien' ? 'okc' : 'oral-pend'}" title="${texto}"><span aria-hidden="true">${simbolo}</span><span class="sr">${texto}</span></td>`;
+    };
+    const retenidas = filas.filter(w => datos[w.pl]?.contexto?.dias >= 2).length;
+    const cuerpo = filas.map(w => {
+      const d = datos[w.pl] || {}, vence = Math.min(...oral.tipos.map(t => d[t]?.vence ?? dia));
+      return `<tr><th scope="row"><span lang="pl">${esc(w.pl)}</span><small>${esc(w.es)}</small><small>Repaso · ${vence <= dia ? 'hoy' : K.dayLabel(vence, dia)}</small></th>${tipos.map(t => marca(d[t])).join('')}</tr>`;
+    }).join('');
+    return `<section class="card oral-res"><h2>${grupo ? 'Tus palabras' : 'Polaco de oído'}</h2>
+      ${!filas.length ? '<p>Escucha sin leer, capta la idea en una conversación y prueba a decirlo. Tu progreso aparecerá aquí.</p>' : `
+      <p><strong>${retenidas} de ${filas.length}</strong> entendidas en frases sin ayuda en dos días distintos o más.</p>
+      <table><thead><tr><th>Palabra</th><th>Leer</th><th>Oído</th><th>Frase</th><th>Voz</th></tr></thead><tbody>${cuerpo}</tbody></table>
+      <p class="small muted">— Sin comprobar · ↻ Volver a probar · ✓ Sin ayuda en un día · ✓✓ En varios días.</p>
+      <p class="small muted">Leer solo cuenta si pides ver la palabra. Voz incluye tu propia valoración.</p>`}
+      ${grupo ? '' : botonOral()}</section>`;
+  }
+  function vOral() {
+    ui.flow = true;
+    const m = memoriaOral(), dia = today();
+    if (!m.sesion || m.sesion.dia !== dia) {
+      m.sesion = oral.ronda(m.datos, dia);
+      ST.mark('pl');
+    }
+    const s = m.sesion, it = s.q[s.i], res = s.resultados[s.i];
+    const head = flowBar('Consolidar de oído · polaco', 'practicar');
+    if (!it) {
+      const hayMas = oral.ronda(m.datos, dia).q.length > 0;
+      return head + `<div class="player"><h2>${s.i ? 'Ronda terminada' : 'Al día'}</h2>
+        <p>${hayMas ? 'Puedes dejarlo aquí. Al volver, lo pendiente va primero.' : 'Ya has hecho lo de hoy. Vuelve el día que indica cada palabra para probar sin pistas.'}</p>
+        ${progresoOral(s.palabras.length ? s.palabras : oral.banco.map(w => w.pl))}
+        ${hayMas ? '<button class="btn primary wide" data-act="oral-nueva">Otra ronda</button>' : ''}
+        <button class="btn ghost wide" data-go="progreso">Ver todo mi progreso</button></div>`;
+    }
+    if (silent()) return head + '<div class="card"><p>Para practicar de oído necesitas sonido.</p><button class="btn primary" data-act="silencio">Quitar silencio</button></div>';
+    if (!VO.TTS.ok) return head + '<div class="card">Este navegador no tiene síntesis de voz. Prueba con la voz polaca activada en el dispositivo.</div>';
+    const w = oral.porPalabra.get(it.pl), frase = it.tipo === 'contexto', voz = it.tipo === 'voz';
+    const [pl, pregunta, a, b, c, es] = w.escenas[it.v];
+    const modelo = `<div class="card"><p class="big" lang="pl">${esc(w.pl)} ${sayBtn('pl', w.pl)}</p><p>${esc(w.es)}</p>
+      ${frase ? `<p lang="pl">${esc(pl)} ${sayBtn('pl', pl)}</p><p class="muted">${esc(es)}</p>` : ''}</div>`;
+    let h = head + `<div class="player oral-turno"><div class="ply-top"><div class="bar"><i style="width:${pct(s.i + (res ? 1 : 0), s.q.length)}%"></i></div><span class="muted num">${s.i + 1} / ${s.q.length}</span></div>
+      <div class="itype">${oral.etiquetas[it.leer ? 'leer' : it.tipo]}${it.reintento ? ' · otra oportunidad' : ''}</div>`;
+    if (res) {
+      const mensaje = res.estado === 'bien' ? (res.dias > 1 ? 'Te ha vuelto a salir en otro día.' : 'Te ha salido sin ayuda.') :
+        res.estado === 'con ayuda' ? 'Ahora sí. Volverá otro día sin pistas.' : it.reintento ? 'La seguiremos repasando.' : 'La volverás a probar en esta ronda.';
+      h += `<h2 role="status">${mensaje}</h2>${modelo}${it.leer ? '<p>Esta vez has practicado la lectura. Volverás a escucharla sin texto.</p>' : ''}
+        <button class="btn primary wide" data-act="oral-sigue">${s.i + 1 < s.q.length ? 'Continuar' : 'Ver mis palabras'} ${I.next}</button>`;
+    } else if (voz) {
+      h += `<h2>¿Cómo dices «${esc(w.es)}» en polaco?</h2>`;
+      if (it.comparar) h += modelo + `<p>¿Te salió antes de mirar?</p><div class="row-btns"><button class="btn primary" data-act="oral-si">Sí, la dije</button><button class="btn" data-act="oral-no">Me costó</button></div>`;
+      else if (microOral) h += '<button class="btn primary wide" data-act="oral-parar">Escuchando… Terminar</button>';
+      else h += `<p role="status">${esc(avisoOral || 'Dilo en voz alta. Después compara con el audio.')}</p>
+        <button class="btn primary wide" data-act="oral-comparar">Comparar sin micro</button>
+        ${micOk('pl') ? `<button class="btn wide" data-act="oral-micro">${I.mic} Comprobar con micro</button><p class="small muted">Opcional. El reconocimiento del navegador puede enviar tu voz a su proveedor. Solo comprueba si reconoce la expresión.</p>` : ''}
+        <button class="btn ghost wide" data-act="oral-no">No me sale</button>`;
+    } else {
+      h += `<h2>${frase ? esc(pregunta) : '¿Qué significa?'}</h2>
+        <div class="row-btns"><button class="btn primary" data-act="oral-oir">${I.play}${it.played ? 'Repetir' : 'Escuchar'}</button>
+        ${it.played ? '<button class="btn" data-act="oral-lento">Más despacio</button>' : ''}</div>`;
+      if (it.played) {
+        const opciones = frase ? [a, b, c] : w.opciones;
+        h += `${it.leer ? `<p class="big" lang="pl">${esc(it.pl)}</p>` : ''}
+          <div class="opts">${it.orden.map(j => `<button class="opt" data-act="oral-elegir" data-op="${j}">${esc(opciones[j])}</button>`).join('')}</div>
+          <div class="row-btns">${!frase && !it.leer ? '<button class="btn ghost" data-act="oral-leer">Ver palabra</button>' : ''}
+          <button class="btn ghost" data-act="oral-no">No lo sé</button></div>`;
+      } else h += '<p class="muted">Escucha primero. Intenta captar la idea antes de elegir.</p>';
+    }
+    return h + '</div>';
+  }
+  function accionOral(act, el) {
+    if (ui.view !== 'consolidar' || ui.param !== 'oido' || silent()) return;
+    const m = memoriaOral(), s = m.sesion;
+    if (!s || s.dia !== today()) { microOral = null; VO.STT.stop(); avisoOral = ''; render(); return; }
+    const it = s.q[s.i], res = s.resultados[s.i];
+    const guardar = () => { ST.mark('pl'); render({ top: true }); };
+    if (!it) {
+      if (act === 'oral-nueva') { m.sesion = null; guardar(); }
+      return;
+    }
+    const voz = it.tipo === 'voz', contexto = it.tipo === 'contexto', w = oral.porPalabra.get(it.pl);
+    const escuchar = lento => {
+      if (!it.played) it.orden = K.shuffle([0, 1, 2], Math.floor(Math.random() * 233279) + 1);
+      it.played = true;
+      if (lento) it.ayuda = true;
+      say('pl', contexto ? w.escenas[it.v][0] : w.pl, lento ? { rate: P().ajustes.rate * 0.75 } : {});
+      guardar();
+    };
+    const completar = ok => {
+      avisoOral = '';
+      const x = oral.terminarPaso(m.datos, s, ok, it.ayuda);
+      if (!x) return;
+      logEx('pl', ok, 'oral-' + (it.leer ? 'leer' : it.tipo));
+      guardar();
+      if (P().ajustes.autoAudio) say('pl', contexto ? w.escenas[it.v][0] : w.pl);
+    };
+    if (res) {
+      if (act !== 'oral-sigue') return;
+      VO.TTS.stop();
+      s.i++;
+      guardar();
+      if (s.q[s.i] && P().ajustes.autoAudio) {
+        if (s.q[s.i].tipo === 'voz') sayEs(oral.porPalabra.get(s.q[s.i].pl).es);
+        else accionOral('oral-oir');
+      }
+      return;
+    }
+    if (microOral) { if (act === 'oral-parar') VO.STT.stop(); return; }
+    if (act === 'oral-no') return completar(false);
+    if (!voz) {
+      if (act === 'oral-oir' || act === 'oral-lento') return escuchar(act === 'oral-lento');
+      if (!it.played) return;
+      if (act === 'oral-elegir') return completar(el.dataset.op === '0');
+      if (act === 'oral-leer' && !contexto && !it.leer) {
+        oral.anotar(m.datos, it.pl, 'oido', s.dia, false, false);
+        it.leer = true;
+        guardar();
+      }
+      return;
+    }
+    if (it.comparar) { if (act === 'oral-si') completar(true); return; }
+    if (act === 'oral-comparar') { it.comparar = true; guardar(); say('pl', w.pl); return; }
+    if (act !== 'oral-micro' || !micOk('pl')) return;
+    VO.TTS.stop();
+    const token = microOral = {};
+    let oidas = [];
+    render();
+    VO.STT.listen(courseOf('pl').oido, {
+      onresult: alts => { oidas = alts; },
+      onend: () => {
+        if (microOral !== token) return;
+        microOral = null;
+        if (s !== m.sesion || it !== s.q[s.i] || today() !== s.dia) { render(); return; }
+        if (oidas.some(t => K.plFold(t) === K.plFold(it.pl))) { completar(true); return; }
+        avisoOral = (oidas.length ? `El micro entendió «${oidas[0]}».` : 'No he podido oírte.') + ' Prueba otra vez o compara con el audio. No cuenta como fallo.';
+        render();
+      }
+    });
+  }
+
+
   function vSabes() {
     const c = ui.course, g = sabesGrupos(c), B = buscadas(c), bs = Object.keys(B).map(k => B[k]).sort((a, z) => ((z.u || '') > (a.u || '') ? 1 : (z.u || '') < (a.u || '') ? -1 : 0));
     let h = backBtn('practicar', 'Practicar') + `<h1 class="page">Lo que sabes</h1>`;
     const total = g.cuestan.length + g.casi.length + g.salen.length;
-    if (!total && !bs.length) return h + `<div class="card center empty"><p class="big">Aún no hay nada.</p><p class="muted">Repasa tus tarjetas: aquí verás qué te sale y qué no.</p><button class="btn primary" data-go="repasar">Ir a las tarjetas</button></div>`;
+    if (c === 'pl') h += progresoOral();
+    if (!total && !bs.length && c !== 'pl') return h + `<div class="card center empty"><p class="big">Aún no hay nada.</p><p class="muted">Repasa tus tarjetas: aquí verás qué te sale y qué no.</p><button class="btn primary" data-go="repasar">Ir a las tarjetas</button></div>`;
     const li = x => { const pl = plainOf(x.t) || x.t; return `<li>${sayBtn(c, pl)}<span class="t" lang="${c}">${esc(x.t)}</span><span class="muted">${esc(x.es)}</span></li>`; };
     const lista = (xs, max) => `<ul class="mini-cards sabes-l">${xs.slice(0, max).map(li).join('')}</ul>${xs.length > max ? `<p class="small muted">y ${xs.length - max} más.</p>` : ''}`;
     if (total) {
@@ -2495,7 +2654,7 @@
         <div class="sabes-bar" aria-hidden="true"><i class="mal" style="width:${pct(g.cuestan.length, total)}%"></i><i class="casi" style="width:${pct(g.casi.length, total)}%"></i><i class="bien" style="width:${pct(g.salen.length, total)}%"></i></div>`;
       h += `<section class="card sabes-g"><h2><span class="dot mal"></span>Te cuestan <span class="num muted">${g.cuestan.length}</span></h2><p class="small muted">Las que has fallado y aún no has acertado (también al decirlas, la última vez), las que acabas de olvidar, las que marcas «Difícil» y las que el micro no te entiende.</p>
         ${g.cuestan.length ? `<button class="btn primary wide" data-act="ses-new" data-kind="consolidar" data-ficha="cuestan">Practicar estas</button>` + lista(g.cuestan, 60) : '<p class="hint">Ninguna. ¡Bien!</p>'}</section>`;
-      h += `<section class="card sabes-g"><h2><span class="dot casi"></span>Casi <span class="num muted">${g.casi.length}</span></h2><p class="small muted">Las vas sabiendo, pero aún no del todo: las reconoces, pero no te han salido al decirlas del español${g.sinDecir ? ` (${g.sinDecir} no las has dicho nunca)` : ''}, o aún no las has acertado dos veces seguidas en las tarjetas.</p>
+      h += `<section class="card sabes-g"><h2><span class="dot casi"></span>Casi <span class="num muted">${g.casi.length}</span></h2><p class="small muted">Las vas sabiendo, pero aún no del todo: las reconoces, pero no te han salido al decirlas del español${g.sinDecir ? ` (${g.sinDecir} sin intento registrado)` : ''}, o aún no las has acertado dos veces seguidas en las tarjetas.</p>
         ${g.casi.some(x => !x.rec) ? `<button class="btn wide" data-act="ses-new" data-kind="consolidar" data-ficha="casi">Decir estas</button>` : ''}<details data-keep data-key="sabes-casi"><summary class="small">Verlas</summary>${lista(g.casi, 80)}</details></section>`;
       h += `<details class="card sabes-g" data-keep data-key="sabes-bien"><summary><h2><span class="dot bien"></span>Te salen <span class="num muted">${g.salen.length}</span></h2></summary><p class="small muted">Las reconoces (dos repasos o más seguidos bien) y, la última vez que las dijiste del español, te salieron a la primera. Lo que basta con entender, con reconocerlo. En Consolidar también salen, de vez en cuando, para que no se vayan.</p>${lista(g.salen, 120)}</details>`;
     }
@@ -2515,9 +2674,11 @@
     h += `<div class="hub">`;
     if (canWrite(c)) {
       const cs = PLY['C:' + c], pendientes = c === 'pl' ? pendientesPl().length : 0;
-      h += `<section class="card hub-card consolidar-card"><div class="hub-top"><span class="hub-ico">${I.mic}</span><div><h2>Consolidar</h2><p class="muted">Del español al ${esc(lower(c))}, en rondas de 10, con todo lo que has visto. Primero lo que fallas, lo que tardas en decir y las palabras que has buscado. Lo que no te sale vuelve a los pocos ejercicios y en la ronda siguiente.</p></div></div>
+      h += `<section class="card hub-card consolidar-card"><div class="hub-top"><span class="hub-ico">${I.mic}</span><div><h2>Consolidar</h2>${c === 'pl' ? '<p class="muted">Hasta tres palabras. Escucha, entiende una conversación y di lo que recuerdes sin escribir.</p>' : `<p class="muted">Del español al ${esc(lower(c))}, en rondas de 10, con todo lo que has visto. Primero lo que fallas, lo que tardas en decir y las palabras que has buscado. Lo que no te sale vuelve a los pocos ejercicios y en la ronda siguiente.</p>`}</div></div>
+        ${c === 'pl' ? botonOral() + '<details data-keep data-key="otras-rondas"><summary>Repaso de frases y escritura</summary>' : ''}
         ${!has ? '<p class="hint">Termina tu primera lección para tener con qué practicar.</p>' : cs && !cs.done ? `<div class="row-btns"><button class="btn primary" data-go="consolidar">Seguir (${Object.keys(cs.fin).length}/${cs.items.length})</button><button class="btn" data-act="ses-new" data-kind="consolidar">Empezar otra</button></div>` : `<button class="btn primary wide" data-act="ses-new" data-kind="consolidar">Empezar</button>`}
         ${pendientes && !(cs && !cs.done) ? `<button class="btn wide" data-act="ses-new" data-kind="consolidar" data-ficha="palabras">Solo palabras pendientes (${pendientes})</button>` : ''}
+        ${c === 'pl' ? '</details>' : ''}
         <button class="btn ghost wide" data-go="sabes">Lo que sabes y lo que no</button></section>`;
     }
     const pend = cc.due + cc.fresh;
@@ -3446,6 +3607,7 @@
     let h = `<h1 class="page">Progreso</h1><div class="card streak"><span class="bignum num">${sk}</span><span><strong>${sk === 1 ? 'día seguido' : 'días seguidos'}</strong><span class="muted small">con al menos 20 minutos · hoy llevas ${tot} min: ${skTxt}${np ? ` · ${np} ${np === 1 ? 'sesión' : 'sesiones'} con ${esc(ella())}` : ''}</span></span></div>`;
     const tabsC = ACTIVE.filter(co => enCurso(co.id) || co.id === c);
     if (tabsC.length > 1) h += `<div class="chips" role="group" aria-label="Idioma">${tabsC.map(co => `<button class="chip ${co.id === c ? 'on' : ''}" data-course="${co.id}" data-course-set="${co.id}" aria-pressed="${co.id === c}">${esc(co.nombre)}</button>`).join('')}</div>`;
+    if (c === 'pl') h += progresoOral();
     const lvN = curLevelNum(c), lv = niveles(c).find(x => x.n === lvN) || {}, ls = levelStats(c, lvN), cc = cardCounts(c), acc = accuracy(c, 7);
     h += `<div class="pgrid" data-course="${c}">`;
     h += `<section class="card stat"><p class="eyebrow">${esc(lv.nombre || 'Nivel ' + lvN)}</p><p class="bignum num">${pct(ls.done, ls.total)} %</p><p class="muted small">${ls.total ? `${ls.done} de ${ls.total} lecciones${ls.rtotal ? ` · ${ls.rdone} de ${ls.rtotal} lecturas` : ''}` : 'Las lecciones se están preparando'}</p><div class="bar"><i style="width:${pct(ls.done, ls.total)}%"></i></div></section>`;
@@ -3767,11 +3929,13 @@
   function setSilencio(on) {
     P().ajustes.silencio = !!on; ST.mark('perfil');
     VO.TTS.muted = !!on;
+    if (on) { microOral = null; avisoOral = ''; }
     if (on) { VO.TTS.stop(); VO.STT.stop(); vocStop(); drillStop(); hfStop(); }
     toast(on ? 'Modo silencio: no suena nada, «Dilo» se escribe y los ejercicios de oído se saltan.' : 'Sonido activado.');
   }
   function onAct(act, el) {
     const c = ui.course;
+    if (act && act.startsWith('oral-')) return accionOral(act, el);
     if (silent() && SOUND_ACTS.has(act)) { silentToast(); return; }
     if (act === 'card-say' && silent()) return;
     switch (act) {
